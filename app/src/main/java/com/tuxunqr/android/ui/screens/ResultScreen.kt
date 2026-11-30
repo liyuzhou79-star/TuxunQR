@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /** Shows a decoded payload and the actions that make sense for its type. */
 @Composable
-fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
+fun ResultScreen(content: ScanContent, format: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -48,10 +48,11 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
         is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
     }
-    val formatLabel = when (content) {
-        is ScanContent.PlainText -> content.format
-        else -> "QR_CODE"
-    }
+    // The real symbology that was scanned (QR, Data Matrix, PDF417,
+    // ...), shown in human words — never a hardcoded "QR_CODE".
+    val formatLabel = com.tuxunqr.android.qr.FormatNames.displayName(
+        format ?: (content as? ScanContent.PlainText)?.format
+    )
 
     Scaffold(
         topBar = { BackTopBar("掃描結果", onBack) },
@@ -66,7 +67,7 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
         ) {
             AssistChip(
                 onClick = { },
-                label = { Text("$typeLabel · ${formatLabel ?: "QR_CODE"}") }
+                label = { Text("$typeLabel · $formatLabel") }
             )
             Spacer(Modifier.height(16.dp))
 

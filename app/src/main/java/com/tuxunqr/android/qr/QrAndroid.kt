@@ -98,19 +98,33 @@ object QrAndroid {
      * where an escaping exception kills the process. The whole body is
      * guarded; any failure (odd buffer geometry, a decoder edge case)
      * simply means "nothing decoded in this frame" and returns null.
-     * QR codes decode at any rotation natively; for 1D barcodes the
-     * rotated variants are tried as fallbacks. When [tryInverted] is
-     * on, one inverted attempt follows so white-on-black codes read.
+     *
+     * Attempts follow [DecodePlan]: most frames only try the plain
+     * orientation (2D symbologies do not care about rotation), every
+     * fourth frame also tries the rotated orientations for sideways
+     * 1D barcodes, and the inverted pass runs when [tryInverted] is
+     * on so white-on-black codes read. [onLuminance], when given,
+     * receives the frame's average luminance for the low-light hint.
      */
-    fun decodeImageProxy(image: ImageProxy, tryInverted: Boolean = true): DecodedCode? {
+    fun decodeImageProxy(
+        image: ImageProxy,
+        tryInverted: Boolean = true,
+        frameIndex: Long = 0L,
+        onLuminance: ((Int) -> Unit)? = null
+    ): DecodedCode? {
         return try {
-            decodeFrame(image, tryInverted)
+            decodeFrame(image, tryInverted, frameIndex, onLuminance)
         } catch (e: Exception) {
             null
         }
     }
 
-    private fun decodeFrame(image: ImageProxy, tryInverted: Boolean): DecodedCode? {
+    private fun decodeFrame(
+        image: ImageProxy,
+        tryInverted: Boolean,
+        frameIndex: Long,
+        onLuminance: ((Int) -> Unit)?
+    ): DecodedCode? {
         val plane = image.planes.firstOrNull() ?: return null
         val width = image.width
         val height = image.height
@@ -147,32 +161,51 @@ object QrAndroid {
             }
         }
 
-        var source: LuminanceSource =
-            PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
-        val reader = MultiFormatReader().apply { setHints(cameraHints) }
-        try {
-            for (attempt in 0..3) {
-                try {
-                    val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
-                    return DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
-                } catch (e: Exception) {
-                    // rotate 90 degrees and try again
-                } finally {
-                    reader.reset()
-                }
-                source = source.rotateCounterClockwise()
+        if (onLuminance != null) {
+            try {
+                onLuminance(averageLuminance(bytes))
+            } catch (e: Exception) {
+                // luminance reporting is best-effort only
             }
-            if (tryInverted) {
-                try {
-                    val inverted = PlanarYUVLuminanceSource(
-                        bytes, width, height, 0, 0, width, height, false
-                    ).invert()
-                    val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(inverted)))
-                    return DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
-                } catch (e: Exception) {
-                    // not an inverted code either
-                } finally {
-                    reader.reset()
+        }
+
+        val reader = MultiFormatReader().apply { setHints(cameraHints) }
+        fun tryDecode(source: LuminanceSource): DecodedCode? {
+            return try {
+                val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+                DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
+            } catch (e: Exception) {
+                null
+            } finally {
+                reader.reset()
+            }
+        }
+        try {
+            for (attempt in DecodePlan.attemptsFor(frameIndex, tryInverted)) {
+                when (attempt) {
+                    DecodePlan.Attempt.NORMAL -> {
+                        val source = PlanarYUVLuminanceSource(
+                            bytes, width, height, 0, 0, width, height, false
+                        )
+                        tryDecode(source)?.let { return it }
+                    }
+                    DecodePlan.Attempt.ROTATED -> {
+                        var source: LuminanceSource = PlanarYUVLuminanceSource(
+                            bytes, width, height, 0, 0, width, height, false
+                        )
+                        // The plain orientation already failed; try the
+                        // other three for sideways 1D barcodes.
+                        repeat(3) {
+                            source = source.rotateCounterClockwise()
+                            tryDecode(source)?.let { return it }
+                        }
+                    }
+                    DecodePlan.Attempt.INVERTED -> {
+                        val inverted = PlanarYUVLuminanceSource(
+                            bytes, width, height, 0, 0, width, height, false
+                        ).invert()
+                        tryDecode(inverted)?.let { return it }
+                    }
                 }
             }
         } finally {

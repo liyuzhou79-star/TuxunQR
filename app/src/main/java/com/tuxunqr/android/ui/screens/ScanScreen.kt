@@ -177,6 +177,11 @@ fun ScanScreen(
     var useFrontCamera by remember { mutableStateOf(false) }
     val rig = remember { CameraRig() }
 
+    // Low-light hint: fed by throttled luminance samples from the
+    // analyzer; the tracker needs a few dark samples in a row.
+    val lowLightTracker = remember { com.tuxunqr.android.qr.LowLightTracker() }
+    var lowLight by remember { mutableStateOf(false) }
+
     var continuous by rememberSaveable { mutableStateOf(false) }
     var batch by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
     var batchExpanded by remember { mutableStateOf(false) }
@@ -337,6 +342,7 @@ fun ScanScreen(
                 enabled = continuous || successCode == null,
                 invertScan = invertScan,
                 onBindState = { bindState = it },
+                onLuminance = { avg -> lowLight = lowLightTracker.record(avg) },
                 onFrameDecoded = { handleDecoded(it) }
             )
             // Gesture layer: pinch to zoom, tap to focus.
@@ -449,6 +455,31 @@ fun ScanScreen(
         ) {
             SnackbarHost(snackbar)
             Spacer(Modifier.height(8.dp))
+            if (lowLight && !torchOn &&
+                rig.camera?.cameraInfo?.hasFlashUnit() == true
+            ) {
+                Card(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.FlashlightOff, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "太暗了，開手電筒看得更清",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { torchOn = true }) { Text("開啟") }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             if (continuous) {
                 BatchBar(
                     batch = batch,
@@ -580,13 +611,19 @@ private fun BatchBar(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                item.text.replace("\n", " "),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    item.text.replace("\n", " "),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    com.tuxunqr.android.qr.FormatNames.displayName(item.format),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             IconButton(onClick = { onDeleteItem(item) }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "刪除這一條")
                             }
@@ -736,6 +773,7 @@ private fun CameraPreview(
     enabled: Boolean,
     invertScan: Boolean,
     onBindState: (CameraBindState) -> Unit,
+    onLuminance: (Int) -> Unit,
     onFrameDecoded: (DecodedCode) -> Unit
 ) {
     val context = LocalContext.current
@@ -750,6 +788,10 @@ private fun CameraPreview(
     enabledRef.value = enabled
     val invertRef = remember { mutableStateOf(invertScan) }
     invertRef.value = invertScan
+    val luminanceRef = remember { mutableStateOf(onLuminance) }
+    luminanceRef.value = onLuminance
+    val frameCounter = remember { java.util.concurrent.atomic.AtomicLong(0) }
+    val lastLuminanceMs = remember { java.util.concurrent.atomic.AtomicLong(0) }
     var providerRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     LaunchedEffect(lifecycleOwner, selector, bindKey) {
@@ -763,14 +805,30 @@ private fun CameraPreview(
             }
             val analysis = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                // 720p frames decode noticeably faster than full-sensor
+                // frames and are plenty for every supported symbology.
+                .setTargetResolution(android.util.Size(1280, 720))
                 .build()
             analysis.setAnalyzer(executor) { imageProxy ->
                 // The analyzer thread must never let an exception
                 // escape: an uncaught one kills the whole process.
                 try {
                     if (enabledRef.value) {
-                        QrAndroid.decodeImageProxy(imageProxy, invertRef.value)
-                            ?.let { decodedRef.value(it) }
+                        val frameIndex = frameCounter.getAndIncrement()
+                        val nowMs = System.currentTimeMillis()
+                        val reportLuminance =
+                            if (nowMs - lastLuminanceMs.get() >= 500) {
+                                lastLuminanceMs.set(nowMs)
+                                luminanceRef.value
+                            } else {
+                                null
+                            }
+                        QrAndroid.decodeImageProxy(
+                            imageProxy,
+                            invertRef.value,
+                            frameIndex,
+                            reportLuminance
+                        )?.let { decodedRef.value(it) }
                     }
                 } catch (e: Exception) {
                     // a bad frame is just a frame with no code in it

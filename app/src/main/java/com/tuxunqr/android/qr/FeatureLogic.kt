@@ -148,3 +148,106 @@ class MinIntervalGate(private val intervalMs: Long) {
         return true
     }
 }
+
+/**
+ * Human-readable names for ZXing format ids. One implementation used
+ * by the result page, the history list, the batch bar and exports, so
+ * a Data Matrix never shows up labelled as a QR code anywhere.
+ */
+object FormatNames {
+
+    fun displayName(format: String?): String = when (format) {
+        null, "" -> "QR 碼"
+        "QR_CODE" -> "QR 碼"
+        "DATA_MATRIX" -> "Data Matrix"
+        "PDF_417" -> "PDF417"
+        "AZTEC" -> "Aztec"
+        "EAN_13" -> "EAN-13"
+        "EAN_8" -> "EAN-8"
+        "UPC_A" -> "UPC-A"
+        "UPC_E" -> "UPC-E"
+        "CODE_128" -> "Code 128"
+        "CODE_39" -> "Code 39"
+        "CODE_93" -> "Code 93"
+        "ITF" -> "ITF"
+        "CODABAR" -> "Codabar"
+        else -> format
+    }
+}
+
+/** Mean luminance (0–255) of a Y plane, sampling every [step]-th byte. */
+fun averageLuminance(yPlane: ByteArray, step: Int = 16): Int {
+    if (yPlane.isEmpty()) return 0
+    val stride = if (step < 1) 1 else step
+    var sum = 0L
+    var count = 0L
+    var i = 0
+    while (i < yPlane.size) {
+        sum += yPlane[i].toInt() and 0xFF
+        count++
+        i += stride
+    }
+    return if (count == 0L) 0 else (sum / count).toInt()
+}
+
+/**
+ * Decides when the scene counts as "too dark" for scanning. Needs
+ * [neededStreak] consecutive dark samples before switching on, and a
+ * single clearly-bright sample switches it back off — the gap between
+ * the two thresholds (hysteresis) keeps the hint from flickering.
+ */
+class LowLightTracker(
+    private val darkThreshold: Int = 55,
+    private val brightThreshold: Int = 80,
+    private val neededStreak: Int = 3
+) {
+    private var darkStreak = 0
+
+    var isLowLight: Boolean = false
+        private set
+
+    /** Feed one average-luminance sample; returns the current verdict. */
+    fun record(avgLuminance: Int): Boolean {
+        when {
+            avgLuminance >= brightThreshold -> {
+                darkStreak = 0
+                isLowLight = false
+            }
+            avgLuminance < darkThreshold -> {
+                darkStreak++
+                if (darkStreak >= neededStreak) isLowLight = true
+            }
+            else -> darkStreak = 0
+        }
+        return isLowLight
+    }
+
+    fun reset() {
+        darkStreak = 0
+        isLowLight = false
+    }
+}
+
+/**
+ * Which decode attempts one camera frame gets. Most 2D symbologies
+ * (QR, Data Matrix, Aztec, PDF417) decode at any rotation, so running
+ * three rotated retries on every frame was the main waste: ordinary
+ * frames only try the plain orientation (plus the inverted pass when
+ * enabled), and every [fullPlanEvery]-th frame runs the full plan
+ * with rotations for sideways 1D barcodes.
+ */
+object DecodePlan {
+
+    enum class Attempt { NORMAL, ROTATED, INVERTED }
+
+    const val FULL_PLAN_EVERY = 4L
+
+    fun attemptsFor(frameIndex: Long, tryInverted: Boolean): List<Attempt> {
+        val full = frameIndex % FULL_PLAN_EVERY == 0L
+        return buildList {
+            add(Attempt.NORMAL)
+            if (full) add(Attempt.ROTATED)
+            if (tryInverted) add(Attempt.INVERTED)
+        }
+    }
+}

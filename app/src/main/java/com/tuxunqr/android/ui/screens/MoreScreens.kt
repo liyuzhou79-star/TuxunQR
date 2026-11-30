@@ -212,31 +212,17 @@ fun AboutScreen(onBack: () -> Unit) {
                     ) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Text("修復", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "· 打開相機閃退的問題修好了\n" +
-                                    "· 生成的圖片改存到下載目錄，圖庫和文件管理器都能找到，保存結果會告訴你文件名",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 連續掃描：一口氣掃一批，自動去重、自動進歷史\n" +
-                                    "· 製作多了條碼（Code128、EAN-13、UPC-A、Code39）和電話、郵箱、短信、位置四種 QR\n" +
-                                    "· 掃描結果多了電話、郵箱、短信、位置、日曆事件，都能一鍵撥號、寫信、打開地圖、加日曆\n" +
-                                    "· 黑底白字的反色碼也能認了（設置裡可關）\n" +
-                                    "· 歷史可以收藏、按今天和更早分組，還能導出成 CSV 或 TXT\n" +
-                                    "· 製作 QR 能選顏色、糾錯等級，還能把 App 圖標放中間\n" +
-                                    "· 掃描頁能放大縮小、切換前後攝像頭、點哪裡對焦哪裡\n" +
-                                    "· 長按桌面圖標可以直接進掃描或製作",
+                                "· 新增識別 Data Matrix、PDF417、Aztec 三種碼\n" +
+                                    "· 結果頁、歷史和導出文件都會寫清掃到的是哪種碼",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Spacer(Modifier.height(12.dp))
                             Text("體驗", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 權限在第一次打開時一次說清、一次授好，之後不再反覆問\n" +
-                                    "· 設置改成分組菜單，找東西更快\n" +
-                                    "· 主頁介紹變短了，一眼看完",
+                                "· 掃描更快了：相機畫面改用更省力的解碼方式，對準就出結果\n" +
+                                    "· 環境太暗時會提醒你開手電筒，點一下就開",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

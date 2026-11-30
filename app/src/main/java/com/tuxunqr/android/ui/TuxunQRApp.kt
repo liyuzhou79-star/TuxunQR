@@ -85,7 +85,12 @@ fun TuxunQRApp() {
 
     fun onScanDecoded(decoded: DecodedCode) {
         recordScan(decoded)
-        navigate(Screen.Result(classifyContent(decoded.text, decoded.format)))
+        navigate(
+            Screen.Result(
+                classifyContent(decoded.text, decoded.format),
+                decoded.format
+            )
+        )
     }
 
     fun onBatchFinish(items: List<DecodedCode>) {
@@ -186,6 +191,7 @@ fun TuxunQRApp() {
                     )
                     is Screen.Result -> ResultScreen(
                         content = screen.content,
+                        format = screen.format,
                         onBack = { back() }
                     )
                     is Screen.Create -> CreateScreen(
@@ -211,7 +217,8 @@ fun TuxunQRApp() {
                         onOpenScan = { entry ->
                             navigate(
                                 Screen.Result(
-                                    classifyContent(entry.content, entry.format)
+                                    classifyContent(entry.content, entry.format),
+                                    entry.format
                                 )
                             )
                         },

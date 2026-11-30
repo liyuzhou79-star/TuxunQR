@@ -264,9 +264,16 @@ fun classifyContent(raw: String, format: String?): ScanContent {
             description = parsed.description
         )
         is URIParsedResult -> {
-            // Only treat QR payloads as openable URLs; a product barcode
-            // whose digits happen to parse as a URI stays plain text.
-            if (barcodeFormat == null || barcodeFormat == BarcodeFormat.QR_CODE) {
+            // 2D symbologies (QR, Data Matrix, Aztec, PDF417) carry
+            // real URL payloads, so they classify as openable URLs.
+            // 1D product barcodes stay plain text: their digits can
+            // happen to parse as a URI and must not become links.
+            if (barcodeFormat == null ||
+                barcodeFormat == BarcodeFormat.QR_CODE ||
+                barcodeFormat == BarcodeFormat.DATA_MATRIX ||
+                barcodeFormat == BarcodeFormat.AZTEC ||
+                barcodeFormat == BarcodeFormat.PDF_417
+            ) {
                 ScanContent.Url(raw, parsed.uri)
             } else {
                 ScanContent.PlainText(raw, format)

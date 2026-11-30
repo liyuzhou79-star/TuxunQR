@@ -11,7 +11,7 @@ sealed interface Screen {
     data object PermissionsIntro : Screen
     data object Home : Screen
     data object Scan : Screen
-    data class Result(val content: ScanContent) : Screen
+    data class Result(val content: ScanContent, val format: String? = null) : Screen
     data class Create(val prefill: String? = null) : Screen
     data class QrView(val text: String, val format: String? = "QR_CODE") : Screen
     data object More : Screen

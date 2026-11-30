@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.qr.FormatNames
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,7 +27,7 @@ object HistoryExport {
         sb.append("類型,格式,內容,時間,收藏\n")
         for (entry in entries) {
             sb.append(csvCell(kindLabel(entry))).append(',')
-                .append(csvCell(entry.format ?: "QR_CODE")).append(',')
+                .append(csvCell(FormatNames.displayName(entry.format))).append(',')
                 .append(csvCell(entry.content)).append(',')
                 .append(csvCell(timeText(entry.timestamp))).append(',')
                 .append(csvCell(if (entry.favorite) "是" else "否"))
@@ -42,7 +43,7 @@ object HistoryExport {
         for (entry in entries) {
             sb.append("\n———\n")
             sb.append("類型：").append(kindLabel(entry))
-                .append(" · ").append(entry.format ?: "QR_CODE")
+                .append(" · ").append(FormatNames.displayName(entry.format))
                 .append(" · ").append(timeText(entry.timestamp))
             if (entry.favorite) sb.append(" · 已收藏")
             sb.append('\n')

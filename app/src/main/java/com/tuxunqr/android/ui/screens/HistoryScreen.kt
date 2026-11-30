@@ -380,7 +380,11 @@ private fun HistoryRow(
             },
             supportingContent = {
                 val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
-                Text("$kindLabel · ${entry.format ?: "QR_CODE"} · $timeText")
+                Text(
+                    "$kindLabel · " +
+                        com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
+                        " · $timeText"
+                )
             },
             leadingContent = {
                 Icon(
