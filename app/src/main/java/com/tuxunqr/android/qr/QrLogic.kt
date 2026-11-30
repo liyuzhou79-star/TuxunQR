@@ -11,7 +11,6 @@ import com.google.zxing.Result
 import com.google.zxing.client.result.AddressBookParsedResult
 import com.google.zxing.client.result.CalendarParsedResult
 import com.google.zxing.client.result.EmailAddressParsedResult
-import com.google.zxing.client.result.EmailDoCoMoParsedResult
 import com.google.zxing.client.result.GeoParsedResult
 import com.google.zxing.client.result.ResultParser
 import com.google.zxing.client.result.SMSParsedResult
@@ -189,25 +188,19 @@ fun classifyContent(raw: String, format: String?): ScanContent {
         is TelParsedResult -> ScanContent.Phone(raw, parsed.number ?: "")
         is EmailAddressParsedResult -> ScanContent.Email(
             raw = raw,
-            address = parsed.address ?: "",
-            subject = parsed.subject,
-            body = parsed.body
-        )
-        is EmailDoCoMoParsedResult -> ScanContent.Email(
-            raw = raw,
-            address = parsed.to?.firstOrNull() ?: "",
+            address = parsed.tos?.firstOrNull() ?: parsed.emailAddress ?: "",
             subject = parsed.subject,
             body = parsed.body
         )
         is SMSParsedResult -> ScanContent.Sms(
             raw = raw,
-            number = parsed.phoneNumbers?.firstOrNull() ?: "",
+            number = parsed.numbers?.firstOrNull() ?: "",
             body = parsed.body
         )
         is GeoParsedResult -> ScanContent.Geo(
             raw = raw,
-            latitude = parsed.lat,
-            longitude = parsed.lng,
+            latitude = parsed.latitude,
+            longitude = parsed.longitude,
             query = parsed.query
         )
         is CalendarParsedResult -> ScanContent.CalendarEvent(

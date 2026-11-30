@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ fun PermissionIntroScreen(
     }
 
     var queue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var asking by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -99,12 +101,18 @@ fun PermissionIntroScreen(
             val rest = queue.drop(1)
             queue = rest
             refresh()
-            if (rest.isNotEmpty()) {
-                // next one in line
-                launcher.launch(rest.first())
-            } else {
+            if (rest.isEmpty()) {
+                asking = false
                 finish()
             }
+        }
+    }
+    // State-driven chain: whenever the queue head changes while we
+    // are asking, fire the system prompt for it. (The launcher cannot
+    // reference itself inside its own result callback.)
+    LaunchedEffect(queue, asking) {
+        if (asking && queue.isNotEmpty()) {
+            launcher.launch(queue.first())
         }
     }
 
@@ -158,7 +166,7 @@ fun PermissionIntroScreen(
                     finish()
                 } else {
                     queue = missing
-                    launcher.launch(missing.first())
+                    asking = true
                 }
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
