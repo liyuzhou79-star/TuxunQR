@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -90,12 +92,90 @@ private fun ClipboardEntry(
 }
 
 /**
+ * Display-only "today" card under the three entry cards: today's
+ * scan/create counts plus the newest history entry's summary (the
+ * wording comes from RecentHistoryLogic, the same place the scan
+ * page's recent strip gets it). Not clickable in this version —
+ * tapping it does nothing by design. A null summary (no history
+ * at all) renders nothing.
+ */
+@Composable
+private fun TodayCard(
+    summary: com.tuxunqr.android.data.TodayCardLogic.TodaySummary
+) {
+    val latestSummary = remember(summary.latest) {
+        com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+            summary.latest,
+            java.text.SimpleDateFormat(
+                "MM-dd HH:mm", java.util.Locale.getDefault()
+            ).format(java.util.Date(summary.latest.timestamp))
+        )
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Today,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "今日",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            if (summary.scansToday == 0 && summary.createsToday == 0) {
+                Text(
+                    "今天還沒有記錄",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    "已掃 ${summary.scansToday} 條 · 已做 ${summary.createsToday} 條",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            if (latestSummary != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "最近一條：${latestSummary.contentPreview}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    latestSummary.metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
  * Home page in the layout fixed by the product owner: icon + name +
  * version on top, a two-line description, then three big entry cards
  * in order: 識別QR / 製作QR / 更多功能. A small clipboard entry sits
  * under the scan card: it recognises a clipboard image, prefills
  * the create page from clipboard text, and greys out when the
- * clipboard holds neither.
+ * clipboard holds neither. Below the three cards sits the
+ * display-only today card (nothing at all without history).
  */
 @Composable
 fun HomeScreen(
@@ -103,7 +183,8 @@ fun HomeScreen(
     onCreate: () -> Unit,
     onCreateFromClipboard: (String) -> Unit,
     onClipboardImageDecoded: (com.tuxunqr.android.qr.DecodedCode) -> Unit = {},
-    onMore: () -> Unit
+    onMore: () -> Unit,
+    todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -249,6 +330,10 @@ fun HomeScreen(
             subtitle = "歷史記錄、主題、設置、關於",
             onClick = onMore
         )
+        if (todayCard != null) {
+            Spacer(Modifier.height(16.dp))
+            TodayCard(summary = todayCard)
+        }
         Spacer(Modifier.height(28.dp))
         Text(
             "開源軟件 · 本地識別 · 不收集任何數據",

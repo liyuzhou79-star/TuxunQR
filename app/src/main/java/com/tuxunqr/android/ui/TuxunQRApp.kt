@@ -266,13 +266,32 @@ fun TuxunQRApp() {
                             stack = listOf(Screen.Home)
                         }
                     )
-                    Screen.Home -> HomeScreen(
-                        onScan = { navigate(Screen.Scan) },
-                        onCreate = { navigate(Screen.Create()) },
-                        onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
-                        onClipboardImageDecoded = { onScanDecoded(it) },
-                        onMore = { navigate(Screen.More) }
-                    )
+                    Screen.Home -> {
+                        // Local start of today, same Calendar
+                        // arithmetic the history page uses; the
+                        // counts themselves are aggregated by
+                        // TodayCardLogic over the live history.
+                        val todayStart = remember {
+                            java.util.Calendar.getInstance().apply {
+                                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                set(java.util.Calendar.MINUTE, 0)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                        }
+                        val todayCard = remember(history, todayStart) {
+                            com.tuxunqr.android.data.TodayCardLogic
+                                .aggregate(history, todayStart)
+                        }
+                        HomeScreen(
+                            onScan = { navigate(Screen.Scan) },
+                            onCreate = { navigate(Screen.Create()) },
+                            onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
+                            onClipboardImageDecoded = { onScanDecoded(it) },
+                            onMore = { navigate(Screen.More) },
+                            todayCard = todayCard
+                        )
+                    }
                     Screen.Scan -> ScanScreen(
                         vibrateOnScan = settings.vibrateOnScan,
                         soundOnScan = settings.soundOnScan,
