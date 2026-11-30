@@ -672,7 +672,7 @@ fun CreateScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                     }
-                    CodeBitmapCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
+                    ZoomableCodeCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
                     Spacer(Modifier.height(16.dp))
                     SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
                     Spacer(Modifier.height(12.dp))
@@ -705,6 +705,20 @@ fun CreateScreen(
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享") }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = generatedBitmap ?: return@FilledTonalButton
+                            val toPrint = bmp.scaledForSave(generatedFormat, saveSize)
+                            if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
+                                scope.launch {
+                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text("打印") }
                 }
             }
 
@@ -858,7 +872,7 @@ private fun BatchResultCard(
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    CodeBitmapCard(bitmap = bitmap, wide = isBarcode)
+                    ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
                     Spacer(Modifier.height(8.dp))
                     Text(item.payload, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
@@ -893,6 +907,22 @@ private fun BatchResultCard(
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享") }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = bitmap ?: return@FilledTonalButton
+                            if (!com.tuxunqr.android.util.CodePrint.print(
+                                    context, bmp.scaledForSave(format, saveSize)
+                                )
+                            ) {
+                                scope.launch {
+                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text("打印") }
                     SnackbarHost(snackbar)
                 }
             }
@@ -1106,7 +1136,7 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-            CodeBitmapCard(bitmap = bitmap, wide = isBarcode)
+            ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
             Spacer(Modifier.height(16.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1152,6 +1182,23 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("分享") }
             }
+            Spacer(Modifier.height(12.dp))
+            FilledTonalButton(
+                onClick = {
+                    val bmp = bitmap ?: return@FilledTonalButton
+                    val toPrint = bmp.scaledForSave(
+                        format ?: "QR_CODE",
+                        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                    )
+                    if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
+                        scope.launch {
+                            snackbar.showSnackbar("打印沒能打開，請再試一次")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.extraLarge
+            ) { Text("打印") }
             Spacer(Modifier.height(24.dp))
         }
     }

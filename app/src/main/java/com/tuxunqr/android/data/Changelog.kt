@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.19",
+            section(
+                "新功能",
+                "碼圖能點開全屏放大看：雙指捏合縮放、拖動查看、雙擊恢復，製作頁、批量結果、查看頁和結果頁的同款碼都行",
+                "上面這些地方都加了「打印」：走系統打印把碼圖打到紙上，不用先存成圖片再找 App 打"
+            )
+        ),
+        entry(
             "1.0.18",
             section(
                 "掃描",

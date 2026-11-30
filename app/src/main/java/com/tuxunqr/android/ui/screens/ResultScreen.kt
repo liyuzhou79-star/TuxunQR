@@ -279,7 +279,7 @@ fun ResultScreen(
                     }
                 }
                 if (showRecreate && recreateBitmap != null) {
-                    CodeBitmapCard(bitmap = recreateBitmap, wide = recreateWide)
+                    ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
@@ -315,6 +315,18 @@ fun ResultScreen(
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享同款碼") }
                     }
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = recreateBitmap ?: return@FilledTonalButton
+                            if (!com.tuxunqr.android.util.CodePrint.print(context, bmp)) {
+                                scope.launch {
+                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text("打印同款碼") }
                 }
                 SecondaryAction("存成圖片卡") {
                     scope.launch {
