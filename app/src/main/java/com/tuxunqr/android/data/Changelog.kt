@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.21",
+            section(
+                "歷史",
+                "歷史記錄能長按了：長按一條記錄會彈出菜單，打開、複製、分享、收藏、刪除都能一步到位；自己製作的記錄還多一項「再做一個」"
+            )
+        ),
+        entry(
             "1.0.20",
             section(
                 "檢查與修復",

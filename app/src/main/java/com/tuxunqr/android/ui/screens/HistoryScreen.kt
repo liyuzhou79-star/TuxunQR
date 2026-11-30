@@ -3,6 +3,9 @@ package com.tuxunqr.android.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileUpload
@@ -29,6 +35,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -557,7 +565,18 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
-                                onRecreate = { onRecreate(entry) }
+                                onRecreate = { onRecreate(entry) },
+                                onCopyContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .copyText(context, entry.content)
+                                    scope.launch {
+                                        snackbar.showSnackbar("已複製")
+                                    }
+                                },
+                                onShareContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .shareText(context, entry.content)
+                                }
                             )
                         }
                     }
@@ -589,7 +608,18 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
-                                onRecreate = { onRecreate(entry) }
+                                onRecreate = { onRecreate(entry) },
+                                onCopyContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .copyText(context, entry.content)
+                                    scope.launch {
+                                        snackbar.showSnackbar("已複製")
+                                    }
+                                },
+                                onShareContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .shareText(context, entry.content)
+                                }
                             )
                         }
                     }
@@ -618,7 +648,18 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
-                                onRecreate = { onRecreate(entry) }
+                                onRecreate = { onRecreate(entry) },
+                                onCopyContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .copyText(context, entry.content)
+                                    scope.launch {
+                                        snackbar.showSnackbar("已複製")
+                                    }
+                                },
+                                onShareContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .shareText(context, entry.content)
+                                }
                             )
                         }
                     }
@@ -748,70 +789,161 @@ private fun HistoryRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onRecreate: () -> Unit = {}
+    onRecreate: () -> Unit = {},
+    onCopyContent: () -> Unit = {},
+    onShareContent: () -> Unit = {}
 ) {
     val timeText = remember(entry.timestamp) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.timestamp))
     }
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
-        ListItem(
-            headlineContent = {
-                Text(
-                    entry.content.replace("\n", " "),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            supportingContent = {
-                val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
-                Text(
-                    "$kindLabel · " +
-                        com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
-                        " · $timeText"
-                )
-            },
-            leadingContent = {
-                Icon(
-                    if (entry.kind == HistoryEntry.KIND_CREATE) Icons.Filled.QrCode2
-                    else Icons.Filled.QrCodeScanner,
-                    contentDescription = null
-                )
-            },
-            trailingContent = {
-                if (selectionMode) {
-                    androidx.compose.material3.Checkbox(
-                        checked = selected,
-                        onCheckedChange = { onClick() }
-                    )
-                } else Row {
-                    if (entry.kind == HistoryEntry.KIND_CREATE) {
-                        IconButton(onClick = onRecreate) {
-                            Icon(
-                                Icons.Filled.Replay,
-                                contentDescription = "再做一個"
-                            )
-                        }
-                    }
-                    IconButton(onClick = onToggleFavorite) {
-                        Icon(
-                            if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            contentDescription = if (entry.favorite) "取消收藏" else "收藏",
-                            tint = if (entry.favorite) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "刪除")
+    val menuActions = com.tuxunqr.android.data.HistoryMenuLogic
+        .actionsFor(entry, selectionMode)
+    var menuOpen by remember(entry.id) { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+                onClick = onClick,
+                onLongClick = {
+                    // Multi-select has no menu: a long press there
+                    // just toggles the checkbox, like a tap.
+                    if (menuActions.isNotEmpty()) {
+                        menuOpen = true
+                    } else {
+                        onClick()
                     }
                 }
+            ),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            ListItem(
+                headlineContent = {
+                    Text(
+                        entry.content.replace("\n", " "),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                supportingContent = {
+                    val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+                    Text(
+                        "$kindLabel · " +
+                            com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
+                            " · $timeText"
+                    )
+                },
+                leadingContent = {
+                    Icon(
+                        if (entry.kind == HistoryEntry.KIND_CREATE) Icons.Filled.QrCode2
+                        else Icons.Filled.QrCodeScanner,
+                        contentDescription = null
+                    )
+                },
+                trailingContent = {
+                    if (selectionMode) {
+                        androidx.compose.material3.Checkbox(
+                            checked = selected,
+                            onCheckedChange = { onClick() }
+                        )
+                    } else Row {
+                        if (entry.kind == HistoryEntry.KIND_CREATE) {
+                            IconButton(onClick = onRecreate) {
+                                Icon(
+                                    Icons.Filled.Replay,
+                                    contentDescription = "再做一個"
+                                )
+                            }
+                        }
+                        IconButton(onClick = onToggleFavorite) {
+                            Icon(
+                                if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                contentDescription = if (entry.favorite) "取消收藏" else "收藏",
+                                tint = if (entry.favorite) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Filled.Delete, contentDescription = "刪除")
+                        }
+                    }
+                }
+            )
+        }
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false }
+        ) {
+            menuActions.forEach { action ->
+                when (action) {
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.OPEN ->
+                        DropdownMenuItem(
+                            text = { Text("打開") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.OpenInNew, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; onClick() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.COPY ->
+                        DropdownMenuItem(
+                            text = { Text("複製內容") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; onCopyContent() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.SHARE ->
+                        DropdownMenuItem(
+                            text = { Text("分享內容") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Share, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; onShareContent() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_FAVORITE ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (entry.favorite) "取消收藏" else "收藏")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (entry.favorite) Icons.Filled.Star
+                                    else Icons.Outlined.StarBorder,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = { menuOpen = false; onToggleFavorite() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.RECREATE ->
+                        DropdownMenuItem(
+                            text = { Text("再做一個") },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Replay, contentDescription = null)
+                            },
+                            onClick = { menuOpen = false; onRecreate() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.DELETE ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "刪除",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = { menuOpen = false; onDelete() }
+                        )
+                }
             }
-        )
+        }
     }
 }
