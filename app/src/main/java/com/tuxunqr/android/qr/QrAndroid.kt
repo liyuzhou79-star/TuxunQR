@@ -5,6 +5,7 @@ import androidx.camera.core.ImageProxy
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.BitMatrix
@@ -78,7 +79,8 @@ object QrAndroid {
             buffer.get(row, 0, toRead)
             System.arraycopy(row, 0, bytes, y * width, minOf(width, toRead))
         }
-        var source = PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
+        var source: LuminanceSource =
+            PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
         val reader = MultiFormatReader().apply { setHints(cameraHints) }
         try {
             for (attempt in 0..3) {

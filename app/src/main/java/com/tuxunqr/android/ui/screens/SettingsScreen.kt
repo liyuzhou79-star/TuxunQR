@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -63,7 +64,7 @@ fun SettingsScreen(
 
     val activity = remember(context) { context.findActivityOrNull() }
     DisposableEffect(activity) {
-        val lifecycle = activity?.lifecycle ?: return@DisposableEffect onDispose { }
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 cameraGranted = ContextCompat.checkSelfPermission(

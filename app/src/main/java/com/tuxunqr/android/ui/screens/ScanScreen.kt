@@ -76,6 +76,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import com.tuxunqr.android.qr.DecodedCode
 import com.tuxunqr.android.qr.QrAndroid
@@ -129,7 +130,7 @@ fun ScanScreen(
     // Returning from the system settings page must refresh the state.
     val activity = remember(context) { context.findActivity() }
     DisposableEffect(activity) {
-        val lifecycle = activity?.lifecycle ?: return@DisposableEffect onDispose { }
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = ContextCompat.checkSelfPermission(
