@@ -49,7 +49,17 @@ fun TuxunQRApp() {
     val historyStore = remember { HistoryStore(context.applicationContext) }
 
     var theme by remember { mutableStateOf(settings.theme ?: ThemeChoice.PURPLE) }
-    var history by remember { mutableStateOf(historyStore.load()) }
+    // History loads off the first frame: the home screen renders
+    // immediately and the list fills in when the file read lands.
+    // Every mutation goes through HistoryStore (which re-reads the
+    // file), so a late load can only fill a still-empty state.
+    var history by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            historyStore.load()
+        }
+        if (history.isEmpty()) history = loaded
+    }
 
     val startScreen = when {
         settings.theme == null -> Screen.ThemePick

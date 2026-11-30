@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -451,7 +452,7 @@ fun CreateScreen(
             Button(
                 onClick = { generate() },
                 enabled = canGenerate,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Text(
@@ -497,14 +498,14 @@ fun CreateScreen(
                                         scope.launch { snackbar.showSnackbar(result.reason) }
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(52.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
                                 generatedBitmap?.let { Actions.shareBitmap(context, it) }
                             },
-                            modifier = Modifier.weight(1f).height(52.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享") }
                     }
@@ -619,12 +620,12 @@ private fun BatchResultCard(
                                         scope.launch { snackbar.showSnackbar(result.reason) }
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享") }
                     }
@@ -881,12 +882,12 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                                 scope.launch { snackbar.showSnackbar(result.reason) }
                         }
                     },
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("保存到下載") }
                 FilledTonalButton(
                     onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("分享") }
             }

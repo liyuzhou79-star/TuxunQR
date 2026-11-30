@@ -89,6 +89,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -144,6 +146,7 @@ private class CameraRig {
     var zoom by mutableStateOf(1f)
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScanScreen(
     vibrateOnScan: Boolean,
@@ -501,6 +504,7 @@ fun ScanScreen(
                         onValueChange = { setZoom(it) },
                         valueRange = 1f..rig.maxZoom,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                            .semantics { contentDescription = "掃描縮放" }
                     )
                     Text(
                         "${(rig.maxZoom * 10).roundToInt() / 10f}×",
@@ -509,10 +513,12 @@ fun ScanScreen(
                     )
                 }
             }
-            Row(
+            // FlowRow, not Row: at large font sizes the four controls
+            // wrap onto two lines instead of squeezing each other out.
+            androidx.compose.foundation.layout.FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilledTonalButton(onClick = openGallery) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
@@ -667,13 +673,13 @@ private fun CameraFailedCard(
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = onRetry,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("重試") }
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
                     onClick = onGallery,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("從相冊導入") }
             }
@@ -722,7 +728,7 @@ private fun NoPermissionContent(
                 if (permanentlyDenied) {
                     Button(
                         onClick = onOpenSettings,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
                         Text("去系統設置開啟")
@@ -730,7 +736,7 @@ private fun NoPermissionContent(
                 } else {
                     Button(
                         onClick = onRequest,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
                         Text("授予相機權限")
@@ -739,7 +745,7 @@ private fun NoPermissionContent(
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
                     onClick = onGallery,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text("從相冊導入")

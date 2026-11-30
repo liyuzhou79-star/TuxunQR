@@ -214,8 +214,15 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 批量生成：製作頁打開「批量生成」，一行一個內容，一次做一批 QR 碼或條碼，每個都能單獨保存、分享，也會進歷史\n" +
-                                    "· 歷史備份與恢復：歷史頁可以把全部記錄備份成一個文件，也能從備份文件恢復，換手機不丟記錄",
+                                "· 掃描結果可以存成一張圖片卡，也能直接分享圖片卡，發給朋友一眼看清內容",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text("體驗", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 啟動更快了：打開先進主頁，歷史記錄在後台載入\n" +
+                                    "· 大字體下各頁面不再擠：按鈕會自動增高，掃描頁的按鈕放不下會換行\n" +
+                                    "· 圖標按鈕補齊了無障礙說明，讀屏軟件也能順利使用",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

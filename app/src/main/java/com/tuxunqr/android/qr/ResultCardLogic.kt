@@ -1,0 +1,100 @@
+package com.tuxunqr.android.qr
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * What goes on a shareable result card image. Pure logic: given the
+ * scanned content it decides the badge, the field rows, the body text
+ * and the footer, with length clamps so a huge payload cannot make
+ * an absurdly tall card. The Android renderer only draws this model.
+ */
+data class ResultCardModel(
+    val badge: String,
+    val fields: List<Pair<String, String>>,
+    val body: String?,
+    val rawText: String?,
+    val footer: String
+)
+
+object ResultCardLogic {
+
+    const val MAX_FIELD_CHARS = 400
+    const val MAX_BODY_CHARS = 800
+    const val MAX_RAW_CHARS = 300
+
+    /** Truncate with an ellipsis marker so the card stays a sane size. */
+    fun clamp(text: String, maxChars: Int): String =
+        if (text.length <= maxChars) text else text.substring(0, maxChars) + "…"
+
+    /** Same type words the result page uses. */
+    fun typeLabel(content: ScanContent): String = when (content) {
+        is ScanContent.Url -> "網址"
+        is ScanContent.Wifi -> "WiFi"
+        is ScanContent.Contact -> "名片"
+        is ScanContent.Phone -> "電話"
+        is ScanContent.Email -> "郵箱"
+        is ScanContent.Sms -> "短信"
+        is ScanContent.Geo -> "位置"
+        is ScanContent.CalendarEvent -> "日曆事件"
+        is ScanContent.PlainText -> "文字"
+    }
+
+    private fun timeText(ms: Long): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+
+    fun build(content: ScanContent, format: String?, generatedAtMs: Long): ResultCardModel {
+        val badge = typeLabel(content) + " · " + FormatNames.displayName(
+            format ?: (content as? ScanContent.PlainText)?.format
+        )
+        val fields = mutableListOf<Pair<String, String>>()
+        var body: String? = null
+        when (content) {
+            is ScanContent.Wifi -> {
+                fields += "名稱" to content.ssid
+                fields += "密碼" to (content.password ?: "（無密碼）")
+                fields += "加密" to content.security
+            }
+            is ScanContent.Contact -> {
+                fields += "姓名" to content.name
+                content.phones.forEach { fields += "電話" to it }
+                content.emails.forEach { fields += "郵箱" to it }
+                content.org?.takeIf { it.isNotBlank() }?.let { fields += "公司" to it }
+            }
+            is ScanContent.Phone -> fields += "號碼" to content.number
+            is ScanContent.Email -> {
+                fields += "郵箱" to content.address
+                content.subject?.takeIf { it.isNotBlank() }?.let { fields += "主題" to it }
+                content.body?.takeIf { it.isNotBlank() }?.let { fields += "正文" to it }
+            }
+            is ScanContent.Sms -> {
+                fields += "號碼" to content.number
+                content.body?.takeIf { it.isNotBlank() }?.let { fields += "內容" to it }
+            }
+            is ScanContent.Geo -> {
+                fields += "緯度" to content.latitude.toString()
+                fields += "經度" to content.longitude.toString()
+                content.query?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
+            }
+            is ScanContent.CalendarEvent -> {
+                fields += "標題" to content.title
+                content.beginMs?.let { fields += "開始" to timeText(it) }
+                content.endMs?.let { fields += "結束" to timeText(it) }
+                content.location?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
+                content.description?.takeIf { it.isNotBlank() }?.let { fields += "備註" to it }
+            }
+            is ScanContent.Url -> body = content.url
+            is ScanContent.PlainText -> body = content.raw
+        }
+        return ResultCardModel(
+            badge = badge,
+            fields = fields.map { (label, value) -> label to clamp(value, MAX_FIELD_CHARS) },
+            body = body?.let { clamp(it, MAX_BODY_CHARS) },
+            // With fields on the card, the raw payload rides along
+            // small at the bottom; without fields the body IS the raw.
+            rawText = if (fields.isNotEmpty()) clamp(content.raw, MAX_RAW_CHARS) else null,
+            footer = "TuxunQR · " + timeText(generatedAtMs)
+        )
+    }
+}

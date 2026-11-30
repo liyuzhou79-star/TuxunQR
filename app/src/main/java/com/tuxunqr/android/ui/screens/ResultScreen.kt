@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -225,6 +226,53 @@ fun ResultScreen(content: ScanContent, format: String? = null, onBack: () -> Uni
                 SecondaryAction("分享") {
                     Actions.shareText(context, content.raw)
                 }
+                SecondaryAction("存成圖片卡") {
+                    scope.launch {
+                        val bitmap = kotlinx.coroutines.withContext(
+                            kotlinx.coroutines.Dispatchers.IO
+                        ) {
+                            com.tuxunqr.android.util.ResultCardRenderer.render(
+                                com.tuxunqr.android.qr.ResultCardLogic.build(
+                                    content, format, System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        if (bitmap == null) {
+                            snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
+                        } else {
+                            val fileName = com.tuxunqr.android.util.FileNames
+                                .codeImageFileName(System.currentTimeMillis())
+                            when (
+                                val result = Actions.saveBitmapToDownloads(
+                                    context, bitmap, fileName
+                                )
+                            ) {
+                                is Actions.SaveImageResult.Ok ->
+                                    snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                is Actions.SaveImageResult.Failed ->
+                                    snackbar.showSnackbar(result.reason)
+                            }
+                        }
+                    }
+                }
+                SecondaryAction("分享圖片卡") {
+                    scope.launch {
+                        val bitmap = kotlinx.coroutines.withContext(
+                            kotlinx.coroutines.Dispatchers.IO
+                        ) {
+                            com.tuxunqr.android.util.ResultCardRenderer.render(
+                                com.tuxunqr.android.qr.ResultCardLogic.build(
+                                    content, format, System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        if (bitmap == null) {
+                            snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
+                        } else {
+                            Actions.shareBitmap(context, bitmap)
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -265,7 +313,11 @@ private fun InfoCard(lines: List<Pair<String, String>>) {
 private fun BigAction(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        // min height, not fixed: large font scales the label up
+        // instead of clipping it.
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(vertical = 4.dp),
         shape = MaterialTheme.shapes.extraLarge
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium)
@@ -276,7 +328,9 @@ private fun BigAction(label: String, onClick: () -> Unit) {
 private fun SecondaryAction(label: String, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(50.dp),
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .padding(vertical = 4.dp),
         shape = MaterialTheme.shapes.extraLarge
     ) {
         Text(label)
