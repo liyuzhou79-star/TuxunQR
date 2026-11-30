@@ -782,24 +782,12 @@ fun CreateScreen(
     }
 }
 
-/** Render one payload to a bitmap; the one renderer every save path uses. */
+/** Render one payload to a bitmap; delegates to the shared CodeRender. */
 private fun renderCodeBitmap(
     payload: String,
     format: String,
     ecLevel: ErrorCorrectionLevel
-): Bitmap? = try {
-    if (format == "QR_CODE") {
-        QrAndroid.matrixToBitmap(
-            QrCodec.encodeQrMatrix(payload, size = 320, ecLevel = ecLevel)
-        )
-    } else {
-        QrAndroid.matrixToBitmap(
-            QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
-        )
-    }
-} catch (e: Exception) {
-    null
-}
+): Bitmap? = com.tuxunqr.android.util.CodeRender.render(payload, format, ecLevel)
 
 /** Scale a rendered bitmap to the chosen save size (aspect kept). */
 private fun Bitmap.scaledForSave(format: String, saveSize: Int): Bitmap {
@@ -1105,17 +1093,7 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val isBarcode = format != null && format != "QR_CODE"
     val bitmap = remember(text, format) {
-        try {
-            if (isBarcode) {
-                QrAndroid.matrixToBitmap(
-                    QrCodec.encodeBarcodeMatrix(text, BarcodeFormat.valueOf(format!!))
-                )
-            } else {
-                QrAndroid.matrixToBitmap(QrCodec.encodeQrMatrix(text))
-            }
-        } catch (e: Exception) {
-            null
-        }
+        com.tuxunqr.android.util.CodeRender.render(text, format ?: "QR_CODE")
     }
     Scaffold(
         topBar = { BackTopBar(if (isBarcode) "查看條碼" else "查看 QR 碼", onBack) },

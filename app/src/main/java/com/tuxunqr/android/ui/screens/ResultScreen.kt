@@ -2,6 +2,7 @@ package com.tuxunqr.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +22,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -231,6 +235,86 @@ fun ResultScreen(
                 }
                 SecondaryAction("分享") {
                     Actions.shareText(context, content.raw)
+                }
+                // Recreate the same code from the raw payload, so the
+                // user can show or forward the very code they scanned.
+                var showRecreate by remember { mutableStateOf(false) }
+                var recreateBitmap by remember {
+                    mutableStateOf<android.graphics.Bitmap?>(null)
+                }
+                var recreateWide by remember { mutableStateOf(false) }
+                SecondaryAction(if (showRecreate) "收起同款碼" else "生成同款碼") {
+                    if (showRecreate) {
+                        showRecreate = false
+                    } else {
+                        when (
+                            val plan = com.tuxunqr.android.qr.RecreateCodeLogic.plan(
+                                format
+                                    ?: (content as? ScanContent.PlainText)?.format,
+                                content.raw
+                            )
+                        ) {
+                            is com.tuxunqr.android.qr.RecreateCodeLogic.Plan.Blocked ->
+                                scope.launch { snackbar.showSnackbar(plan.reason) }
+                            is com.tuxunqr.android.qr.RecreateCodeLogic.Plan.Render ->
+                                scope.launch {
+                                    val bmp = kotlinx.coroutines.withContext(
+                                        kotlinx.coroutines.Dispatchers.IO
+                                    ) {
+                                        com.tuxunqr.android.util.CodeRender.render(
+                                            content.raw, plan.format
+                                        )
+                                    }
+                                    if (bmp == null) {
+                                        snackbar.showSnackbar(
+                                            "這個條碼的內容沒法原樣重新生成"
+                                        )
+                                    } else {
+                                        recreateBitmap = bmp
+                                        recreateWide = plan.wide
+                                        showRecreate = true
+                                    }
+                                }
+                        }
+                    }
+                }
+                if (showRecreate && recreateBitmap != null) {
+                    CodeBitmapCard(bitmap = recreateBitmap, wide = recreateWide)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                val bmp = recreateBitmap
+                                    ?: return@FilledTonalButton
+                                val fileName = com.tuxunqr.android.util.FileNames
+                                    .codeImageFileName(System.currentTimeMillis())
+                                when (
+                                    val result = Actions.saveBitmapToDownloads(
+                                        context, bmp, fileName
+                                    )
+                                ) {
+                                    is Actions.SaveImageResult.Ok ->
+                                        scope.launch {
+                                            snackbar.showSnackbar(
+                                                "已保存到下載目錄：${result.fileName}"
+                                            )
+                                        }
+                                    is Actions.SaveImageResult.Failed ->
+                                        scope.launch {
+                                            snackbar.showSnackbar(result.reason)
+                                        }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text("保存同款碼") }
+                        FilledTonalButton(
+                            onClick = {
+                                recreateBitmap?.let { Actions.shareBitmap(context, it) }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text("分享同款碼") }
+                    }
                 }
                 SecondaryAction("存成圖片卡") {
                     scope.launch {

@@ -128,6 +128,19 @@ object QrCodec {
         return MultiFormatWriter().encode(text, format, width, height, hints)
     }
 
+    /**
+     * Encode [text] as a 2D symbology other than QR (Data Matrix,
+     * Aztec, PDF417) through the generic writer. PDF417 is naturally
+     * rectangular; the others render square.
+     */
+    fun encodeMatrix(text: String, format: BarcodeFormat, width: Int, height: Int): BitMatrix {
+        val hints = mapOf(
+            EncodeHintType.CHARACTER_SET to "UTF-8",
+            EncodeHintType.MARGIN to 2
+        )
+        return MultiFormatWriter().encode(text, format, width, height, hints)
+    }
+
     /** Decode a code from packed ARGB pixels. Pure JVM: safe to unit test. */
     fun decodeFromPixels(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val source = RGBLuminanceSource(width, height, pixels)

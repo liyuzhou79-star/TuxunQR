@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.15",
+            section(
+                "新功能",
+                "結果頁新增「生成同款碼」：掃到的內容能當場重新生成一張一樣的碼（QR 還是 QR，條碼還是原來的條碼），能保存到下載目錄，也能直接分享給別人掃"
+            )
+        ),
+        entry(
             "1.0.14",
             section(
                 "更新記錄",
