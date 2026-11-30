@@ -5,26 +5,27 @@
          on-device. Opening a scanned URL hands off to the browser,
          and joining a scanned Wi-Fi goes through the system. -->
 
-    <!-- Runtime permissions (asked in-app, with explanations) -->
+    <!-- The only runtime permission: the camera, asked in-app with
+         an explanation. Photo import goes through the system photo
+         picker and file import/backup through the system document
+         picker; both hand over a per-file grant, so no media or
+         storage permission is needed. The v1.0.70 permission audit
+         removed the speculative POST_NOTIFICATIONS, READ_MEDIA_IMAGES,
+         READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE declarations:
+         nothing in the app ever used them (WRITE_EXTERNAL_STORAGE was
+         even capped at maxSdkVersion 28, below the app's minSdk 29,
+         so it never applied to any installable device). -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
 
     <!-- Normal permissions: granted automatically at install time.
-         Declared up front so future features never need a new one. -->
+         VIBRATE drives the scan feedback; the Wi-Fi/network four are
+         the cluster the Wi-Fi join path (WifiNetworkSpecifier plus
+         ConnectivityManager.requestNetwork) sits on. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Saving images into the public Download folder on API 28 and
-         below (the app's minSdk is 29; kept for completeness). -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
 
     <uses-feature
         android:name="android.hardware.camera.any"

@@ -4,13 +4,17 @@ import android.Manifest
 import android.os.Build
 
 /**
- * The full permission catalogue. Everything the app uses now — and
- * what already-announced features (continuous scan, barcode creation,
- * history export) will use — is declared in the manifest up front,
- * so future features never need to ask for a new permission.
+ * The full permission catalogue: everything the app actually uses,
+ * nothing speculative. The v1.0.70 permission audit traced every
+ * manifest declaration back to real code and removed the ones with
+ * no use point (notifications, media/storage reads, the legacy
+ * write permission), so what is listed here is what the app holds.
  *
- * Only a few are runtime permissions the user must approve; the rest
- * are normal permissions Android grants automatically at install.
+ * The camera is the only runtime permission the user must approve;
+ * the rest are normal permissions Android grants automatically at
+ * install. Photo and file picking need no permission at all — the
+ * system pickers hand over a per-file grant — and are listed as
+ * explanatory rows so the permissions page can say so.
  */
 object PermissionCatalog {
 
@@ -31,20 +35,10 @@ object PermissionCatalog {
             autoNote = ""
         ),
         Entry(
-            title = "通知",
-            description = "之後有需要提醒你的功能時用，先授了以後就不用再問。",
-            runtimePermission = if (sdkInt >= 33) Manifest.permission.POST_NOTIFICATIONS else null,
-            autoNote = "這個系統版本不用問，系統自動給"
-        ),
-        Entry(
             title = "相冊圖片",
-            description = "從相冊挑圖片做識別時會用到；平時導入也可以用系統照片選擇器，不給也能用。",
-            runtimePermission = if (sdkInt >= 33) {
-                Manifest.permission.READ_MEDIA_IMAGES
-            } else {
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            },
-            autoNote = ""
+            description = "從相冊挑圖片做識別時會用到。挑圖由系統照片選擇器管，你選哪張就只給哪張，不用先授權。",
+            runtimePermission = null,
+            autoNote = "用系統照片選擇器，不用授權"
         ),
         Entry(
             title = "震動",
@@ -67,8 +61,8 @@ object PermissionCatalog {
         Entry(
             title = "保存圖片",
             description = "把生成好的碼存進下載目錄，圖庫和文件管理器都能找到。",
-            runtimePermission = if (sdkInt <= 28) Manifest.permission.WRITE_EXTERNAL_STORAGE else null,
-            autoNote = "新系統存下載目錄不用問，系統自動給"
+            runtimePermission = null,
+            autoNote = "存下載目錄不用問，系統自動給"
         )
     )
 

@@ -307,9 +307,13 @@ object Actions {
 
     @Suppress("DEPRECATION")
     private fun saveViaLegacyDownloads(bitmap: Bitmap, fileName: String): SaveImageResult {
-        // API 28 and below only (the app's minSdk is 29, so this is a
-        // safety net): write into the public Download/TuxunQR folder,
-        // which needs the maxSdk-28 WRITE_EXTERNAL_STORAGE declaration.
+        // API 28 and below only — unreachable while minSdk is 29,
+        // kept purely as a safety net in case minSdk ever drops.
+        // The matching WRITE_EXTERNAL_STORAGE declaration was removed
+        // by the v1.0.70 permission audit (its maxSdkVersion 28 cap
+        // meant it never applied to any installable device); if
+        // minSdk ever drops below 29, that declaration must come back
+        // together with this branch becoming reachable.
         return try {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
