@@ -44,6 +44,12 @@ object ResultCardLogic {
     private fun timeText(ms: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
 
+    /** Dates for all-day events are UTC midnights; format in UTC. */
+    private fun dateText(ms: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            .format(Date(ms))
+
     fun build(
         content: ScanContent,
         format: String?,
@@ -87,9 +93,21 @@ object ResultCardLogic {
                 content.query?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
             }
             is ScanContent.CalendarEvent -> {
+                // Same all-day treatment as the result page: an
+                // all-day event shows dates and its last covered
+                // day, not the exclusive stored end.
+                val insertFields = CalendarInsertLogic.fieldsFor(content)
                 fields += "標題" to content.title
-                content.beginMs?.let { fields += "開始" to timeText(it) }
-                content.endMs?.let { fields += "結束" to timeText(it) }
+                if (insertFields.allDay) {
+                    fields += "時間" to "全天"
+                    insertFields.beginMs?.let { fields += "開始日期" to dateText(it) }
+                    CalendarInsertLogic.lastDayMs(insertFields)?.let {
+                        fields += "結束日期" to dateText(it)
+                    }
+                } else {
+                    content.beginMs?.let { fields += "開始" to timeText(it) }
+                    content.endMs?.let { fields += "結束" to timeText(it) }
+                }
                 content.location?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
                 content.description?.takeIf { it.isNotBlank() }?.let { fields += "備註" to it }
             }

@@ -164,11 +164,28 @@ fun ResultScreen(
                     )
                 }
                 is ScanContent.CalendarEvent -> {
+                    // All-day events show dates, not moments, and
+                    // their end date is the last covered day (the
+                    // stored end is exclusive) — same assembly the
+                    // add-to-calendar intent uses.
+                    val insertFields =
+                        com.tuxunqr.android.qr.CalendarInsertLogic.fieldsFor(content)
                     InfoCard(
                         lines = buildList {
                             add("標題" to content.title)
-                            content.beginMs?.let { add("開始" to formatTime(it)) }
-                            content.endMs?.let { add("結束" to formatTime(it)) }
+                            if (insertFields.allDay) {
+                                add("時間" to "全天")
+                                insertFields.beginMs?.let {
+                                    add("開始日期" to formatDate(it))
+                                }
+                                com.tuxunqr.android.qr.CalendarInsertLogic
+                                    .lastDayMs(insertFields)?.let {
+                                        add("結束日期" to formatDate(it))
+                                    }
+                            } else {
+                                content.beginMs?.let { add("開始" to formatTime(it)) }
+                                content.endMs?.let { add("結束" to formatTime(it)) }
+                            }
                             content.location?.takeIf { it.isNotBlank() }?.let { add("地點" to it) }
                             content.description?.takeIf { it.isNotBlank() }
                                 ?.let { add("備註" to it) }
@@ -513,6 +530,13 @@ fun ResultScreen(
 
 private fun formatTime(ms: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(ms))
+
+private fun formatDate(ms: Long): String =
+    // All-day boundaries are UTC midnights; format in UTC so the
+    // date shown is the date in the payload, not a local shift.
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         .format(java.util.Date(ms))
 
 @Composable

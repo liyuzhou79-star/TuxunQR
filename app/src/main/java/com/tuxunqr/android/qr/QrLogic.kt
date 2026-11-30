@@ -78,7 +78,11 @@ sealed interface ScanContent {
         val beginMs: Long?,
         val endMs: Long?,
         val location: String?,
-        val description: String?
+        val description: String?,
+        /** True when the payload named dates, not moments
+         *  (VEVENT DTSTART;VALUE=DATE): the event spans whole
+         *  days and must reach the calendar as an all-day event. */
+        val allDay: Boolean = false
     ) : ScanContent
 
     data class PlainText(override val raw: String, val format: String?) : ScanContent
@@ -280,7 +284,8 @@ fun classifyContent(raw: String, format: String?): ScanContent {
             beginMs = parsed.start?.time,
             endMs = parsed.end?.time,
             location = parsed.location,
-            description = parsed.description
+            description = parsed.description,
+            allDay = parsed.isStartAllDay
         )
         is URIParsedResult -> {
             // 2D symbologies (QR, Data Matrix, Aztec, PDF417) carry

@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.54",
+            section(
+                "改進",
+                "掃到全天活動的碼（只有日期、沒有時刻的那種），加入日曆時會按全天活動加進去，日期不會偏；結果頁也會標明這是全天活動。普通定時活動跟以前一樣"
+            )
+        ),
+        entry(
             "1.0.53",
             section(
                 "檢查與修復",

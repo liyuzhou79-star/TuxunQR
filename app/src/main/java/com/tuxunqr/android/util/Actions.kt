@@ -319,15 +319,20 @@ object Actions {
     }
 
     fun addCalendarEvent(context: Context, event: ScanContent.CalendarEvent): Boolean = try {
+        // Field decisions (blank filtering, all-day anchoring to
+        // UTC day boundaries) live in CalendarInsertLogic; this
+        // only copies the assembled fields into the intent.
+        val fields = com.tuxunqr.android.qr.CalendarInsertLogic.fieldsFor(event)
         val intent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
-            if (event.title.isNotBlank()) putExtra(CalendarContract.Events.TITLE, event.title)
-            event.beginMs?.let { putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, it) }
-            event.endMs?.let { putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it) }
-            event.location?.takeIf { it.isNotBlank() }
-                ?.let { putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
-            event.description?.takeIf { it.isNotBlank() }
-                ?.let { putExtra(CalendarContract.Events.DESCRIPTION, it) }
+            fields.title?.let { putExtra(CalendarContract.Events.TITLE, it) }
+            fields.beginMs?.let { putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, it) }
+            fields.endMs?.let { putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it) }
+            if (fields.allDay) {
+                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+            }
+            fields.location?.let { putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
+            fields.description?.let { putExtra(CalendarContract.Events.DESCRIPTION, it) }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
