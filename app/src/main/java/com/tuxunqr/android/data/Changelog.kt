@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.31",
+            section(
+                "識別",
+                "離得遠、碼在畫面裡顯得小的時候更容易掃到了：全幀沒認出來時，會再把取景框中心區域放大單獨認一遍；平常的掃描速度不受影響"
+            )
+        ),
+        entry(
             "1.0.30",
             section(
                 "新功能",

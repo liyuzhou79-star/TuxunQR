@@ -102,8 +102,9 @@ object QrAndroid {
      * Attempts follow [DecodePlan]: most frames only try the plain
      * orientation (2D symbologies do not care about rotation), every
      * fourth frame also tries the rotated orientations for sideways
-     * 1D barcodes, and the inverted pass runs when [tryInverted] is
-     * on so white-on-black codes read. [onLuminance], when given,
+     * 1D barcodes and a centre-crop pass for distant small codes,
+     * and the inverted pass runs when [tryInverted] is on so
+     * white-on-black codes read. [onLuminance], when given,
      * receives the frame's average luminance for the low-light hint.
      */
     fun decodeImageProxy(
@@ -198,6 +199,32 @@ object QrAndroid {
                         repeat(3) {
                             source = source.rotateCounterClockwise()
                             tryDecode(source)?.let { return it }
+                        }
+                    }
+                    DecodePlan.Attempt.CENTER_CROP -> {
+                        // Distant small code: decode the frame
+                        // centre (where the viewfinder sits) on
+                        // its own. Rect geometry is clamped by
+                        // CenterCropLogic; construction is still
+                        // guarded so a bad rect only skips this
+                        // pass, never the whole frame.
+                        val rect = CenterCropLogic.centerRect(width, height)
+                        if (rect.width in 1 until width || rect.height in 1 until height) {
+                            val cropped = try {
+                                PlanarYUVLuminanceSource(
+                                    bytes, width, height,
+                                    rect.left, rect.top, rect.width, rect.height,
+                                    false
+                                )
+                            } catch (e: Exception) {
+                                null
+                            }
+                            if (cropped != null) {
+                                tryDecode(cropped)?.let { return it }
+                                if (tryInverted) {
+                                    tryDecode(cropped.invert())?.let { return it }
+                                }
+                            }
                         }
                     }
                     DecodePlan.Attempt.INVERTED -> {

@@ -238,7 +238,7 @@ class LowLightTracker(
  */
 object DecodePlan {
 
-    enum class Attempt { NORMAL, ROTATED, INVERTED }
+    enum class Attempt { NORMAL, ROTATED, CENTER_CROP, INVERTED }
 
     const val FULL_PLAN_EVERY = 4L
 
@@ -247,6 +247,10 @@ object DecodePlan {
         return buildList {
             add(Attempt.NORMAL)
             if (full) add(Attempt.ROTATED)
+            // Distant small codes: on full-plan frames only, the
+            // frame centre gets one more pass on its own before
+            // the inverted attempt (v1.0.31).
+            if (full) add(Attempt.CENTER_CROP)
             if (tryInverted) add(Attempt.INVERTED)
         }
     }

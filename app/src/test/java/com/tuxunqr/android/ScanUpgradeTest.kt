@@ -81,13 +81,18 @@ class ScanUpgradeTest {
             listOf(
                 DecodePlan.Attempt.NORMAL,
                 DecodePlan.Attempt.ROTATED,
+                DecodePlan.Attempt.CENTER_CROP,
                 DecodePlan.Attempt.INVERTED
             ),
             full
         )
         val noInvert = DecodePlan.attemptsFor(0, tryInverted = false)
         assertEquals(
-            listOf(DecodePlan.Attempt.NORMAL, DecodePlan.Attempt.ROTATED),
+            listOf(
+                DecodePlan.Attempt.NORMAL,
+                DecodePlan.Attempt.ROTATED,
+                DecodePlan.Attempt.CENTER_CROP
+            ),
             noInvert
         )
     }
