@@ -214,8 +214,14 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 歷史可以多選了：一次批量刪除、批量收藏或批量取消收藏\n" +
-                                    "· 歷史多了按格式篩選，頂部小卡能看到總數、收藏數和今日條數",
+                                "· 保存生成圖可以選大小了：512、1024 或 2048 像素，條碼會按比例縮放不變形\n" +
+                                    "· 批量生成的結果可以一鍵全部保存到下載目錄，存好幾張、失敗幾張都會講清",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text("體驗", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 製作頁的輸入會自動留成草稿，離開再回來不丟，接著填就行",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

@@ -240,6 +240,11 @@ fun TuxunQRApp() {
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
+                        initialDraft = com.tuxunqr.android.data.CreateDraft
+                            .fromJson(settings.createDraftJson),
+                        onDraftChange = { draft ->
+                            settings.createDraftJson = draft.toJson()
+                        },
                         onBack = { back() },
                         onCreated = { text, format -> onCreated(text, format) },
                         onCreatedBatch = { items -> onCreatedBatch(items) }

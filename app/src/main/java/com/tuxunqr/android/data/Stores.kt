@@ -77,6 +77,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_EC_LEVEL, value).apply()
         }
 
+    /** Create-page form draft JSON (see CreateDraft); null when empty. */
+    var createDraftJson: String?
+        get() = prefs.getString(KEY_CREATE_DRAFT, null)
+        set(value) {
+            prefs.edit().putString(KEY_CREATE_DRAFT, value).apply()
+        }
+
     /** True once the first-launch集中 permission step has been shown. */
     var permissionsIntroDone: Boolean
         get() = prefs.getBoolean(KEY_PERMS_DONE, false)
@@ -100,6 +107,7 @@ class SettingsStore(context: Context) {
         const val KEY_AUTO_OPEN = "auto_open_url_on_scan"
         const val KEY_CONT_AUTO_SAVE = "continuous_auto_save"
         const val KEY_EC_LEVEL = "default_ec_level"
+        const val KEY_CREATE_DRAFT = "create_draft_json"
         const val KEY_PERMS_DONE = "permissions_intro_done"
         const val KEY_PERMS_DECLINED = "permissions_declined"
     }

@@ -11,9 +11,11 @@ object FileNames {
      * Timestamped PNG name so saving twice never overwrites:
      * tuxunqr-20251130-205501.png
      */
-    fun codeImageFileName(nowMs: Long): String {
+    fun codeImageFileName(nowMs: Long, index: Int = 0): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))
-        return "tuxunqr-$stamp.png"
+        // Batch saves within the same second get -2, -3, ... so no
+        // file silently overwrites the previous one.
+        return if (index <= 0) "tuxunqr-$stamp.png" else "tuxunqr-$stamp-${index + 1}.png"
     }
 
     /** History backup name: tuxunqr-backup-20251130-205501.json */

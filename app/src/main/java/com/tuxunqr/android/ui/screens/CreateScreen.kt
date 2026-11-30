@@ -101,6 +101,8 @@ private fun ecLevelOf(name: String): ErrorCorrectionLevel = when (name) {
 fun CreateScreen(
     prefill: String? = null,
     defaultEcLevel: String = "M",
+    initialDraft: com.tuxunqr.android.data.CreateDraft? = null,
+    onDraftChange: (com.tuxunqr.android.data.CreateDraft) -> Unit = {},
     onBack: () -> Unit,
     onCreated: (String, String) -> Unit,
     onCreatedBatch: (List<Pair<String, String>>) -> Unit
@@ -108,26 +110,34 @@ fun CreateScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val draft = initialDraft
 
-    var type by remember { mutableStateOf(CreateType.TEXT) }
-    var text by remember { mutableStateOf(prefill ?: "") }
-    var url by remember { mutableStateOf("") }
-    var ssid by remember { mutableStateOf("") }
-    var wifiPassword by remember { mutableStateOf("") }
-    var wifiSecurity by remember { mutableStateOf("WPA") }
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var org by remember { mutableStateOf("") }
-    var telNumber by remember { mutableStateOf("") }
-    var mailAddress by remember { mutableStateOf("") }
-    var mailSubject by remember { mutableStateOf("") }
-    var smsNumber by remember { mutableStateOf("") }
-    var smsBody by remember { mutableStateOf("") }
-    var latitude by remember { mutableStateOf("") }
-    var longitude by remember { mutableStateOf("") }
-    var barcodeFormat by remember { mutableStateOf("CODE_128") }
-    var barcodeInput by remember { mutableStateOf("") }
+    var type by remember {
+        mutableStateOf(
+            if (prefill != null) CreateType.TEXT
+            else draft?.type?.let { saved ->
+                CreateType.entries.firstOrNull { it.name == saved }
+            } ?: CreateType.TEXT
+        )
+    }
+    var text by remember { mutableStateOf(prefill ?: draft?.text ?: "") }
+    var url by remember { mutableStateOf(draft?.url ?: "") }
+    var ssid by remember { mutableStateOf(draft?.ssid ?: "") }
+    var wifiPassword by remember { mutableStateOf(draft?.wifiPassword ?: "") }
+    var wifiSecurity by remember { mutableStateOf(draft?.wifiSecurity ?: "WPA") }
+    var name by remember { mutableStateOf(draft?.name ?: "") }
+    var phone by remember { mutableStateOf(draft?.phone ?: "") }
+    var email by remember { mutableStateOf(draft?.email ?: "") }
+    var org by remember { mutableStateOf(draft?.org ?: "") }
+    var telNumber by remember { mutableStateOf(draft?.telNumber ?: "") }
+    var mailAddress by remember { mutableStateOf(draft?.mailAddress ?: "") }
+    var mailSubject by remember { mutableStateOf(draft?.mailSubject ?: "") }
+    var smsNumber by remember { mutableStateOf(draft?.smsNumber ?: "") }
+    var smsBody by remember { mutableStateOf(draft?.smsBody ?: "") }
+    var latitude by remember { mutableStateOf(draft?.latitude ?: "") }
+    var longitude by remember { mutableStateOf(draft?.longitude ?: "") }
+    var barcodeFormat by remember { mutableStateOf(draft?.barcodeFormat ?: "CODE_128") }
+    var barcodeInput by remember { mutableStateOf(draft?.barcodeInput ?: "") }
 
     var generatedPayload by remember { mutableStateOf<String?>(null) }
     var generatedFormat by remember { mutableStateOf("QR_CODE") }
@@ -135,7 +145,7 @@ fun CreateScreen(
     var formError by remember { mutableStateOf<String?>(null) }
 
     // Batch mode (text / barcode types): one input line, one code.
-    var batchMode by remember { mutableStateOf(false) }
+    var batchMode by remember { mutableStateOf(draft?.batchMode ?: false) }
     var batchResults by remember {
         mutableStateOf<List<com.tuxunqr.android.qr.BatchGenerateLogic.Planned>?>(null)
     }
@@ -143,9 +153,41 @@ fun CreateScreen(
     val batchSupported = type == CreateType.TEXT || type == CreateType.BARCODE
 
     // QR appearance options
-    var fgChoice by remember { mutableStateOf("THEME") }
-    var ecChoice by remember { mutableStateOf(defaultEcLevel) }
-    var centerIcon by remember { mutableStateOf(false) }
+    var fgChoice by remember { mutableStateOf(draft?.fgChoice ?: "THEME") }
+    var ecChoice by remember { mutableStateOf(draft?.ecChoice ?: defaultEcLevel) }
+    var centerIcon by remember { mutableStateOf(draft?.centerIcon ?: false) }
+    // Save size for generated images (preview size never changes).
+    var saveSize by remember {
+        mutableStateOf(
+            com.tuxunqr.android.qr.ImageSizeLogic.normalize(draft?.saveSize ?: 1024)
+        )
+    }
+    var savingAll by remember { mutableStateOf(false) }
+
+    // Draft persistence: any field change rewrites the local draft,
+    // so leaving and coming back restores the form as it was.
+    androidx.compose.runtime.LaunchedEffect(
+        type, text, url, ssid, wifiPassword, wifiSecurity, name, phone,
+        email, org, telNumber, mailAddress, mailSubject, smsNumber,
+        smsBody, latitude, longitude, barcodeFormat, barcodeInput,
+        batchMode, fgChoice, ecChoice, centerIcon, saveSize
+    ) {
+        onDraftChange(
+            com.tuxunqr.android.data.CreateDraft(
+                type = type.name,
+                text = text, url = url, ssid = ssid,
+                wifiPassword = wifiPassword, wifiSecurity = wifiSecurity,
+                name = name, phone = phone, email = email, org = org,
+                telNumber = telNumber, mailAddress = mailAddress,
+                mailSubject = mailSubject, smsNumber = smsNumber,
+                smsBody = smsBody, latitude = latitude, longitude = longitude,
+                barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
+                batchMode = batchMode, fgChoice = fgChoice,
+                ecChoice = ecChoice, centerIcon = centerIcon,
+                saveSize = saveSize
+            )
+        )
+    }
     val primaryColor = MaterialTheme.colorScheme.primary
     val fgColorInt = when (fgChoice) {
         "BLACK" -> 0xFF000000.toInt()
@@ -484,12 +526,18 @@ fun CreateScreen(
                     }
                     CodeBitmapCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
                     Spacer(Modifier.height(16.dp))
+                    SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
                                 val bmp = generatedBitmap ?: return@FilledTonalButton
                                 val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
-                                when (val result = Actions.saveBitmapToDownloads(context, bmp, fileName)) {
+                                when (val result = Actions.saveBitmapToDownloads(
+                                    context,
+                                    bmp.scaledForSave(generatedFormat, saveSize),
+                                    fileName
+                                )) {
                                     is Actions.SaveImageResult.Ok ->
                                         scope.launch {
                                             snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
@@ -524,12 +572,59 @@ fun CreateScreen(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(12.dp))
+                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        val format =
+                            if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                        val okItems = planned.filterIsInstance<
+                            com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                            >()
+                        savingAll = true
+                        scope.launch {
+                            val message = kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.IO
+                            ) {
+                                var saved = 0
+                                var failed = 0
+                                val now = System.currentTimeMillis()
+                                okItems.forEachIndexed { index, item ->
+                                    val bmp = renderCodeBitmap(
+                                        item.payload, format, ecLevelOf(ecChoice)
+                                    )
+                                    val ok = bmp != null && Actions
+                                        .saveBitmapToDownloads(
+                                            context,
+                                            bmp.scaledForSave(format, saveSize),
+                                            FileNames.codeImageFileName(now, index)
+                                        ) is Actions.SaveImageResult.Ok
+                                    if (ok) saved++ else failed++
+                                }
+                                if (failed == 0) {
+                                    "已全部保存到下載目錄，共 $saved 張"
+                                } else {
+                                    "保存完成：成功 $saved 張，失敗 $failed 張"
+                                }
+                            }
+                            savingAll = false
+                            snackbar.showSnackbar(message)
+                        }
+                    },
+                    enabled = okCount > 0 && !savingAll,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(if (savingAll) "正在保存…" else "全部保存到下載")
+                }
+                Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     planned.forEach { item ->
                         BatchResultCard(
                             item = item,
                             format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat,
-                            ecLevel = ecLevelOf(ecChoice)
+                            ecLevel = ecLevelOf(ecChoice),
+                            saveSize = saveSize
                         )
                     }
                 }
@@ -539,12 +634,57 @@ fun CreateScreen(
     }
 }
 
+/** Render one payload to a bitmap; the one renderer every save path uses. */
+private fun renderCodeBitmap(
+    payload: String,
+    format: String,
+    ecLevel: ErrorCorrectionLevel
+): Bitmap? = try {
+    if (format == "QR_CODE") {
+        QrAndroid.matrixToBitmap(
+            QrCodec.encodeQrMatrix(payload, size = 320, ecLevel = ecLevel)
+        )
+    } else {
+        QrAndroid.matrixToBitmap(
+            QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
+        )
+    }
+} catch (e: Exception) {
+    null
+}
+
+/** Scale a rendered bitmap to the chosen save size (aspect kept). */
+private fun Bitmap.scaledForSave(format: String, saveSize: Int): Bitmap {
+    val (w, h) = com.tuxunqr.android.qr.ImageSizeLogic
+        .targetDimensions(format, saveSize)
+    return if (width == w && height == h) this
+    else Bitmap.createScaledBitmap(this, w, h, false)
+}
+
+/** Save-size chip row shared by the single and batch result areas. */
+@Composable
+private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("保存尺寸（像素）", style = MaterialTheme.typography.titleSmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(com.tuxunqr.android.qr.ImageSizeLogic.CHOICES) { choice ->
+                FilterChip(
+                    selected = saveSize == choice,
+                    onClick = { onSelect(choice) },
+                    label = { Text("$choice") }
+                )
+            }
+        }
+    }
+}
+
 /** One batch result: its code image plus save/share, or the error why not. */
 @Composable
 private fun BatchResultCard(
     item: com.tuxunqr.android.qr.BatchGenerateLogic.Planned,
     format: String,
-    ecLevel: ErrorCorrectionLevel
+    ecLevel: ErrorCorrectionLevel,
+    saveSize: Int = 1024
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -572,21 +712,7 @@ private fun BatchResultCard(
         is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok -> {
             val isBarcode = format != "QR_CODE"
             val bitmap = remember(item.payload, format, ecLevel) {
-                try {
-                    if (isBarcode) {
-                        QrAndroid.matrixToBitmap(
-                            QrCodec.encodeBarcodeMatrix(
-                                item.payload, BarcodeFormat.valueOf(format)
-                            )
-                        )
-                    } else {
-                        QrAndroid.matrixToBitmap(
-                            QrCodec.encodeQrMatrix(item.payload, size = 320, ecLevel = ecLevel)
-                        )
-                    }
-                } catch (e: Exception) {
-                    null
-                }
+                renderCodeBitmap(item.payload, format, ecLevel)
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -609,7 +735,9 @@ private fun BatchResultCard(
                                 )
                                 when (
                                     val result = Actions.saveBitmapToDownloads(
-                                        context, bmp, fileName
+                                        context,
+                                        bmp.scaledForSave(format, saveSize),
+                                        fileName
                                     )
                                 ) {
                                     is Actions.SaveImageResult.Ok ->
@@ -873,7 +1001,14 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                     onClick = {
                         val bmp = bitmap ?: return@FilledTonalButton
                         val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
-                        when (val result = Actions.saveBitmapToDownloads(context, bmp, fileName)) {
+                        when (val result = Actions.saveBitmapToDownloads(
+                            context,
+                            bmp.scaledForSave(
+                                format ?: "QR_CODE",
+                                com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                            ),
+                            fileName
+                        )) {
                             is Actions.SaveImageResult.Ok ->
                                 scope.launch {
                                     snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
