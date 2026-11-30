@@ -832,9 +832,14 @@ private fun HistoryRow(
                 },
                 supportingContent = {
                     val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+                    // Product barcodes add their GS1 registration
+                    // place (v1.0.36); other entries are unchanged.
+                    val gs1Suffix = com.tuxunqr.android.qr.Gs1Prefix
+                        .historySuffix(entry.format, entry.content)
                     Text(
                         "$kindLabel · " +
                             com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
+                            (gs1Suffix?.let { " · $it" } ?: "") +
                             " · $timeText"
                     )
                 },

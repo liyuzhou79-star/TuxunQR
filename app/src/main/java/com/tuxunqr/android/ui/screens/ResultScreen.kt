@@ -63,6 +63,18 @@ fun ResultScreen(
     val formatLabel = com.tuxunqr.android.qr.FormatNames.displayName(
         format ?: (content as? ScanContent.PlainText)?.format
     )
+    // Product barcodes also get a GS1 registration-place line
+    // (v1.0.36): where the barcode number was issued — not where
+    // the product was made. Null for everything else.
+    val effectiveFormat = format ?: (content as? ScanContent.PlainText)?.format
+    val gs1Place = com.tuxunqr.android.qr.Gs1Prefix.registrationPlace(
+        effectiveFormat, content.raw
+    )
+    val gs1Special = if (gs1Place == null) {
+        com.tuxunqr.android.qr.Gs1Prefix.specialKind(effectiveFormat, content.raw)
+    } else {
+        null
+    }
 
     Scaffold(
         topBar = { BackTopBar("掃描結果", onBack) },
@@ -80,6 +92,16 @@ fun ResultScreen(
                 label = { Text("$typeLabel · $formatLabel") }
             )
             Spacer(Modifier.height(16.dp))
+
+            if (gs1Place != null || gs1Special != null) {
+                InfoCard(
+                    lines = listOfNotNull(
+                        gs1Place?.let { "條碼註冊地" to it },
+                        gs1Special?.let { "條碼種類" to it }
+                    )
+                )
+                Spacer(Modifier.height(16.dp))
+            }
 
             when (content) {
                 is ScanContent.Wifi -> {

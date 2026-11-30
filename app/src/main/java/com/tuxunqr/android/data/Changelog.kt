@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.36",
+            section(
+                "新功能",
+                "掃到商品條碼時會多告訴你一件事：結果頁和歷史記錄裡會顯示這個條碼的註冊地（例如中國、日本、美國），圖書和期刊的條碼會標明圖書（ISBN）或期刊（ISSN）；註冊地是條碼號碼的發放地，不代表商品是在哪裡生產的"
+            )
+        ),
+        entry(
             "1.0.35",
             section(
                 "檢查與修復",
