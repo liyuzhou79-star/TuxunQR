@@ -92,23 +92,26 @@ fun TuxunQRApp() {
         }
     }
 
-    fun recordScan(decoded: DecodedCode) {
+    fun recordScan(decoded: DecodedCode): HistoryEntry {
+        val now = System.currentTimeMillis()
         val entry = HistoryEntry(
-            id = System.currentTimeMillis(),
+            id = now,
             kind = HistoryEntry.KIND_SCAN,
             content = decoded.text,
             format = decoded.format,
-            timestamp = System.currentTimeMillis()
+            timestamp = now
         )
         history = historyStore.add(entry)
+        return entry
     }
 
     fun onScanDecoded(decoded: DecodedCode) {
-        recordScan(decoded)
+        val entry = recordScan(decoded)
         navigate(
             Screen.Result(
                 classifyContent(decoded.text, decoded.format),
-                decoded.format
+                decoded.format,
+                entry.id
             )
         )
     }
@@ -286,11 +289,23 @@ fun TuxunQRApp() {
                         onSingleResult = { onScanDecoded(it) },
                         onOpenResult = { decoded ->
                             // Already recorded by the import flow;
-                            // just show it, never record twice.
+                            // just show it, never record twice. The
+                            // note section attaches to the newest
+                            // matching scan entry — the one the
+                            // import just recorded; no match (batch
+                            // not auto-saved) means no note section.
+                            val entryId = history
+                                .filter {
+                                    it.kind == HistoryEntry.KIND_SCAN &&
+                                        it.content == decoded.text &&
+                                        it.format == decoded.format
+                                }
+                                .maxByOrNull { it.timestamp }?.id
                             navigate(
                                 Screen.Result(
                                     classifyContent(decoded.text, decoded.format),
-                                    decoded.format
+                                    decoded.format,
+                                    entryId
                                 )
                             )
                         },
@@ -303,26 +318,43 @@ fun TuxunQRApp() {
                             // open their result, creations open the
                             // code view. Nothing is recorded again.
                             if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                navigate(Screen.QrView(entry.content, entry.format))
+                                navigate(
+                                    Screen.QrView(entry.content, entry.format, entry.id)
+                                )
                             } else {
                                 navigate(
                                     Screen.Result(
                                         classifyContent(entry.content, entry.format),
-                                        entry.format
+                                        entry.format,
+                                        entry.id
                                     )
                                 )
                             }
                         }
                     )
-                    is Screen.Result -> ResultScreen(
-                        content = screen.content,
-                        format = screen.format,
-                        onBack = { back() },
-                        onScanAgain = { navigate(Screen.Scan) },
-                        onEditAsText = { text ->
-                            navigate(Screen.Create(prefill = text))
+                    is Screen.Result -> {
+                        // The note is read live from the history
+                        // state by entry id, so a save shows up
+                        // everywhere at once.
+                        val noteEntry = screen.entryId?.let { id ->
+                            history.firstOrNull { it.id == id }
                         }
-                    )
+                        ResultScreen(
+                            content = screen.content,
+                            format = screen.format,
+                            onBack = { back() },
+                            onScanAgain = { navigate(Screen.Scan) },
+                            onEditAsText = { text ->
+                                navigate(Screen.Create(prefill = text))
+                            },
+                            note = noteEntry?.note,
+                            onNoteChange = { saved ->
+                                noteEntry?.let {
+                                    history = historyStore.setNote(it.id, saved)
+                                }
+                            }
+                        )
+                    }
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
@@ -357,11 +389,22 @@ fun TuxunQRApp() {
                         onCreated = { text, format -> onCreated(text, format) },
                         onCreatedBatch = { items -> onCreatedBatch(items) }
                     )
-                    is Screen.QrView -> QrViewScreen(
-                        text = screen.text,
-                        format = screen.format,
-                        onBack = { back() }
-                    )
+                    is Screen.QrView -> {
+                        val noteEntry = screen.entryId?.let { id ->
+                            history.firstOrNull { it.id == id }
+                        }
+                        QrViewScreen(
+                            text = screen.text,
+                            format = screen.format,
+                            onBack = { back() },
+                            note = noteEntry?.note,
+                            onNoteChange = { saved ->
+                                noteEntry?.let {
+                                    history = historyStore.setNote(it.id, saved)
+                                }
+                            }
+                        )
+                    }
                     Screen.More -> MoreScreen(
                         onBack = { back() },
                         onGuide = { navigate(Screen.FeatureGuide) },
@@ -430,12 +473,15 @@ fun TuxunQRApp() {
                             navigate(
                                 Screen.Result(
                                     classifyContent(entry.content, entry.format),
-                                    entry.format
+                                    entry.format,
+                                    entry.id
                                 )
                             )
                         },
                         onOpenCreate = { entry ->
-                            navigate(Screen.QrView(entry.content, entry.format))
+                            navigate(
+                                Screen.QrView(entry.content, entry.format, entry.id)
+                            )
                         },
                         onRecreate = { entry ->
                             navigate(

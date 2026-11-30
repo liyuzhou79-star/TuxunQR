@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.51",
+            section(
+                "新功能",
+                "每條歷史記錄都能加一句備註了：在結果頁或查看碼的頁面點「備註」就能寫，寫清這條是幹嘛的，歷史列表裡也會跟著顯示這句備註，翻記錄時不用再猜"
+            )
+        ),
+        entry(
             "1.0.50",
             section(
                 "新功能",

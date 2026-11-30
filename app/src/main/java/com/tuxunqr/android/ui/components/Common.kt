@@ -32,7 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,5 +174,96 @@ fun ThemeCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * The history-entry note section shared by the result page and
+ * the code view (v1.0.51): a card showing the current note (or a
+ * grey invitation to add one); tapping it opens the editor
+ * dialog. Saving reports the [com.tuxunqr.android.data.NoteLogic]
+ * normalized value back through [onSave] — blank means cleared.
+ * The caller owns persistence and the snackbar.
+ */
+@Composable
+fun NoteSection(note: String, onSave: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    Card(
+        onClick = { editing = true },
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                "備註",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            if (note.isBlank()) {
+                Text(
+                    "加一條備註，寫清這條記錄是幹嘛的",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(note, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    if (editing) {
+        var draft by remember { mutableStateOf(note) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("備註") },
+            text = {
+                Column {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        placeholder = { Text("寫一句這條記錄是幹嘛的") },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "${com.tuxunqr.android.data.NoteLogic.normalize(draft).length}" +
+                            " / ${com.tuxunqr.android.data.NoteLogic.MAX_CHARS}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        editing = false
+                        onSave(
+                            com.tuxunqr.android.data.NoteLogic.normalize(draft)
+                        )
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                Row {
+                    if (note.isNotBlank()) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                editing = false
+                                onSave("")
+                            }
+                        ) { Text("清除備註") }
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = { editing = false }
+                    ) { Text("取消") }
+                }
+            }
+        )
     }
 }

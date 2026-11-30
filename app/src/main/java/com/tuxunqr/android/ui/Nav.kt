@@ -11,12 +11,23 @@ sealed interface Screen {
     data object PermissionsIntro : Screen
     data object Home : Screen
     data object Scan : Screen
-    data class Result(val content: ScanContent, val format: String? = null) : Screen
+    data class Result(
+        val content: ScanContent,
+        val format: String? = null,
+        /** The history entry this result belongs to, when one was
+         *  recorded; the note section only exists with an entry. */
+        val entryId: Long? = null
+    ) : Screen
     data class Create(
         val prefill: String? = null,
         val draftOverride: com.tuxunqr.android.data.CreateDraft? = null
     ) : Screen
-    data class QrView(val text: String, val format: String? = "QR_CODE") : Screen
+    data class QrView(
+        val text: String,
+        val format: String? = "QR_CODE",
+        /** Same note wiring as [Result]. */
+        val entryId: Long? = null
+    ) : Screen
     data object More : Screen
     data object FeatureGuide : Screen
     data object History : Screen

@@ -1031,17 +1031,32 @@ private fun HistoryRow(
                     )
                 },
                 supportingContent = {
-                    val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
-                    // Product barcodes add their GS1 registration
-                    // place (v1.0.36); other entries are unchanged.
-                    val gs1Suffix = com.tuxunqr.android.qr.Gs1Prefix
-                        .historySuffix(entry.format, entry.content)
-                    Text(
-                        "$kindLabel · " +
-                            com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
-                            (gs1Suffix?.let { " · $it" } ?: "") +
-                            " · $timeText"
-                    )
+                    Column {
+                        val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+                        // Product barcodes add their GS1 registration
+                        // place (v1.0.36); other entries are unchanged.
+                        val gs1Suffix = com.tuxunqr.android.qr.Gs1Prefix
+                            .historySuffix(entry.format, entry.content)
+                        Text(
+                            "$kindLabel · " +
+                                com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
+                                (gs1Suffix?.let { " · $it" } ?: "") +
+                                " · $timeText"
+                        )
+                        // The entry's note rides one small line
+                        // under the meta row (v1.0.51); note-less
+                        // rows render exactly as before.
+                        if (com.tuxunqr.android.data.NoteLogic.hasNote(entry.note)) {
+                            Text(
+                                "備註：" + com.tuxunqr.android.data.NoteLogic
+                                    .listLine(entry.note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 },
                 leadingContent = {
                     Icon(

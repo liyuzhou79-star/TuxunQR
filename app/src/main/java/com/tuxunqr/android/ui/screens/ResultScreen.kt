@@ -45,7 +45,11 @@ fun ResultScreen(
     format: String? = null,
     onBack: () -> Unit,
     onScanAgain: () -> Unit = {},
-    onEditAsText: (String) -> Unit = {}
+    onEditAsText: (String) -> Unit = {},
+    /** The backing history entry's note; null hides the note
+     *  section entirely (result not tied to a history entry). */
+    note: String? = null,
+    onNoteChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -252,6 +256,23 @@ fun ResultScreen(
                         }
                     }
                 }
+            }
+
+            // The entry's own note (v1.0.51): only when this
+            // result is backed by a history entry.
+            if (note != null) {
+                Spacer(Modifier.height(20.dp))
+                com.tuxunqr.android.ui.components.NoteSection(
+                    note = note,
+                    onSave = { saved ->
+                        onNoteChange(saved)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                if (saved.isBlank()) "備註已清除" else "備註已保存"
+                            )
+                        }
+                    }
+                )
             }
 
             Spacer(Modifier.height(24.dp))

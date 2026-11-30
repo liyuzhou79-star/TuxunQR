@@ -1497,7 +1497,14 @@ fun QrBitmapCard(bitmap: Bitmap?) = CodeBitmapCard(bitmap, wide = false)
 
 /** Reopen a created code from history: big image + raw text + save/share. */
 @Composable
-fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
+fun QrViewScreen(
+    text: String,
+    format: String?,
+    onBack: () -> Unit,
+    /** The backing history entry's note; null hides the section. */
+    note: String? = null,
+    onNoteChange: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -1531,6 +1538,22 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                     text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
+                )
+            }
+            // The entry's own note (v1.0.51), same section as the
+            // result page; only with a backing history entry.
+            if (note != null) {
+                Spacer(Modifier.height(16.dp))
+                com.tuxunqr.android.ui.components.NoteSection(
+                    note = note,
+                    onSave = { saved ->
+                        onNoteChange(saved)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                if (saved.isBlank()) "備註已清除" else "備註已保存"
+                            )
+                        }
+                    }
                 )
             }
             Spacer(Modifier.height(16.dp))

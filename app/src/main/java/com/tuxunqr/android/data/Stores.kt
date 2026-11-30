@@ -207,7 +207,14 @@ data class HistoryEntry(
     val content: String,
     val format: String?,
     val timestamp: Long,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    /**
+     * The user's own one-line reminder about this entry (v1.0.51).
+     * Only written to JSON when non-blank, so note-less entries
+     * keep the exact pre-v1.0.51 shape; a missing key reads back
+     * as "" for old data and old backups.
+     */
+    val note: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -216,6 +223,7 @@ data class HistoryEntry(
         put("format", format ?: JSONObject.NULL)
         put("timestamp", timestamp)
         put("favorite", favorite)
+        if (note.isNotBlank()) put("note", note)
     }
 
     companion object {
@@ -229,7 +237,8 @@ data class HistoryEntry(
             content = obj.optString("content", ""),
             format = if (obj.isNull("format")) null else obj.optString("format"),
             timestamp = obj.optLong("timestamp"),
-            favorite = obj.optBoolean("favorite", false)
+            favorite = obj.optBoolean("favorite", false),
+            note = obj.optString("note", "")
         )
 
         fun listToJson(entries: List<HistoryEntry>): String {
@@ -313,6 +322,15 @@ class HistoryStore(context: Context) {
     fun toggleFavorite(id: Long): List<HistoryEntry> {
         val updated = load().map {
             if (it.id == id) it.copy(favorite = !it.favorite) else it
+        }
+        save(updated)
+        return updated
+    }
+
+    /** Set (or clear, with a blank value) one entry's note. */
+    fun setNote(id: Long, note: String): List<HistoryEntry> {
+        val updated = load().map {
+            if (it.id == id) it.copy(note = note) else it
         }
         save(updated)
         return updated
