@@ -274,6 +274,7 @@ fun TuxunQRApp() {
                         viewfinderSizeDp = com.tuxunqr.android.qr.ViewfinderLogic
                             .dpFor(settings.viewfinderSize),
                         autoTorchOnLowLight = settings.autoTorchOnLowLight,
+                        keepScreenOnScan = settings.keepScreenOnScan,
                         onBack = { back() },
                         onSingleResult = { onScanDecoded(it) },
                         onOpenResult = { decoded ->

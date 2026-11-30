@@ -115,6 +115,7 @@ fun SettingsScanScreen(
     var sound by remember { mutableStateOf(settings.soundOnScan) }
     var invert by remember { mutableStateOf(settings.invertScan) }
     var autoTorch by remember { mutableStateOf(settings.autoTorchOnLowLight) }
+    var keepScreenOn by remember { mutableStateOf(settings.keepScreenOnScan) }
     var viewfinder by remember {
         mutableStateOf(
             com.tuxunqr.android.qr.ViewfinderLogic.normalize(settings.viewfinderSize)
@@ -162,6 +163,15 @@ fun SettingsScanScreen(
                 onCheckedChange = {
                     autoTorch = it
                     settings.autoTorchOnLowLight = it
+                }
+            )
+            SwitchRow(
+                title = "掃描時保持屏幕常亮",
+                subtitle = "在掃描頁時屏幕不會自動熄滅，離開掃描頁就恢復",
+                checked = keepScreenOn,
+                onCheckedChange = {
+                    keepScreenOn = it
+                    settings.keepScreenOnScan = it
                 }
             )
             Text(

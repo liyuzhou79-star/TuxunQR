@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.18",
+            section(
+                "掃描",
+                "設置 → 掃描新增「掃描時保持屏幕常亮」（默認開）：在掃描頁對著碼找角度時屏幕不會自動熄滅，離開掃描頁就恢復正常"
+            )
+        ),
+        entry(
             "1.0.17",
             section(
                 "新功能",

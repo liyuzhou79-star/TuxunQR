@@ -84,6 +84,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_AUTO_TORCH, value).apply()
         }
 
+    /** Keep the screen awake while the scan page is open. Default on. */
+    var keepScreenOnScan: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+        }
+
     /** Default QR error-correction level for the create page: L/M/Q/H. */
     var defaultEcLevel: String
         get() = prefs.getString(KEY_EC_LEVEL, "M") ?: "M"
@@ -130,7 +137,8 @@ class SettingsStore(context: Context) {
         continuousAutoSave = continuousAutoSave,
         viewfinderSize = viewfinderSize,
         autoTorchOnLowLight = autoTorchOnLowLight,
-        defaultEcLevel = defaultEcLevel
+        defaultEcLevel = defaultEcLevel,
+        keepScreenOnScan = keepScreenOnScan
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -145,6 +153,7 @@ class SettingsStore(context: Context) {
         viewfinderSize = snapshot.viewfinderSize
         autoTorchOnLowLight = snapshot.autoTorchOnLowLight
         defaultEcLevel = snapshot.defaultEcLevel
+        keepScreenOnScan = snapshot.keepScreenOnScan
     }
 
     private companion object {
@@ -158,6 +167,7 @@ class SettingsStore(context: Context) {
         const val KEY_EC_LEVEL = "default_ec_level"
         const val KEY_VIEWFINDER = "viewfinder_size"
         const val KEY_AUTO_TORCH = "auto_torch_on_low_light"
+        const val KEY_KEEP_SCREEN_ON = "keep_screen_on_scan"
         const val KEY_CREATE_DRAFT = "create_draft_json"
         const val KEY_CREATE_TEMPLATES = "create_templates_json"
         const val KEY_PERMS_DONE = "permissions_intro_done"

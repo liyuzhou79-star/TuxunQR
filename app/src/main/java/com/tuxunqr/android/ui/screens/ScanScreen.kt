@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -157,6 +158,7 @@ fun ScanScreen(
     continuousAutoSave: Boolean,
     viewfinderSizeDp: Int = 264,
     autoTorchOnLowLight: Boolean = false,
+    keepScreenOnScan: Boolean = true,
     onBack: () -> Unit,
     onSingleResult: (DecodedCode) -> Unit,
     onOpenResult: (DecodedCode) -> Unit,
@@ -168,6 +170,19 @@ fun ScanScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+
+    // Keep the screen awake while scanning (opt-out in settings):
+    // a plain window flag, no permission involved. Set on entry,
+    // cleared the moment the scan page leaves composition.
+    DisposableEffect(keepScreenOnScan) {
+        val window = context.findActivity()?.window
+        if (keepScreenOnScan) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     var hasPermission by remember {
         mutableStateOf(

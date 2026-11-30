@@ -19,7 +19,9 @@ data class SettingsSnapshot(
     val continuousAutoSave: Boolean,
     val viewfinderSize: String,
     val autoTorchOnLowLight: Boolean,
-    val defaultEcLevel: String
+    val defaultEcLevel: String,
+    /** Added in v1.0.18; defaults keep older constructions working. */
+    val keepScreenOnScan: Boolean = true
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("theme", theme ?: JSONObject.NULL)
@@ -32,6 +34,7 @@ data class SettingsSnapshot(
         put("viewfinderSize", viewfinderSize)
         put("autoTorchOnLowLight", autoTorchOnLowLight)
         put("defaultEcLevel", defaultEcLevel)
+        put("keepScreenOnScan", keepScreenOnScan)
     }
 
     companion object {
@@ -68,7 +71,11 @@ data class SettingsSnapshot(
                 continuousAutoSave = obj.getBoolean("continuousAutoSave"),
                 viewfinderSize = obj.optString("viewfinderSize", "MEDIUM"),
                 autoTorchOnLowLight = obj.getBoolean("autoTorchOnLowLight"),
-                defaultEcLevel = obj.optString("defaultEcLevel", "M")
+                defaultEcLevel = obj.optString("defaultEcLevel", "M"),
+                // Backups written before v1.0.18 have no such key:
+                // fall back to the setting's own default instead of
+                // dropping the whole settings block.
+                keepScreenOnScan = obj.optBoolean("keepScreenOnScan", true)
             )
         }
     }
