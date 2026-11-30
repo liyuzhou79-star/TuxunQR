@@ -34,7 +34,10 @@ object RecreateLogic {
                 name = parsed.name,
                 phone = parsed.phones.firstOrNull() ?: "",
                 email = parsed.emails.firstOrNull() ?: "",
-                org = parsed.org ?: ""
+                org = parsed.org ?: "",
+                contactAddress = parsed.address ?: "",
+                contactUrl = parsed.url ?: "",
+                contactNote = parsed.note ?: ""
             )
             is ScanContent.Phone -> CreateDraft(
                 type = "PHONE",

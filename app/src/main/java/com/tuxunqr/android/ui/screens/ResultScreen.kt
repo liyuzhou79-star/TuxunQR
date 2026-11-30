@@ -98,6 +98,9 @@ fun ResultScreen(
                             content.phones.forEach { add("電話" to it) }
                             content.emails.forEach { add("郵箱" to it) }
                             content.org?.takeIf { it.isNotBlank() }?.let { add("公司" to it) }
+                            content.address?.takeIf { it.isNotBlank() }?.let { add("地址" to it) }
+                            content.url?.takeIf { it.isNotBlank() }?.let { add("網址" to it) }
+                            content.note?.takeIf { it.isNotBlank() }?.let { add("備註" to it) }
                         }
                     )
                 }

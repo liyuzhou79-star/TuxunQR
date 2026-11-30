@@ -75,6 +75,33 @@ object Actions {
             contact.org?.takeIf { it.isNotBlank() }?.let {
                 putExtra(ContactsContract.Intents.Insert.COMPANY, it)
             }
+            contact.address?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.POSTAL, it)
+            }
+            contact.note?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.NOTES, it)
+            }
+            // A website has no simple Insert extra; it rides as a
+            // structured data row. Assembling it is best-effort: if
+            // anything goes wrong the website is dropped, never the
+            // whole contact.
+            contact.url?.takeIf { it.isNotBlank() }?.let { url ->
+                try {
+                    val row = ContentValues().apply {
+                        put(
+                            ContactsContract.Data.MIMETYPE,
+                            ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE
+                        )
+                        put(ContactsContract.CommonDataKinds.Website.URL, url)
+                    }
+                    putParcelableArrayListExtra(
+                        ContactsContract.Intents.Insert.DATA,
+                        arrayListOf(row)
+                    )
+                } catch (e: Exception) {
+                    // website prefill is a bonus, not a requirement
+                }
+            }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)

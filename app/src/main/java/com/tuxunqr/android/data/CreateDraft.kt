@@ -19,6 +19,9 @@ data class CreateDraft(
     val phone: String = "",
     val email: String = "",
     val org: String = "",
+    val contactAddress: String = "",
+    val contactUrl: String = "",
+    val contactNote: String = "",
     val telNumber: String = "",
     val mailAddress: String = "",
     val mailSubject: String = "",
@@ -50,6 +53,9 @@ data class CreateDraft(
         put("phone", phone)
         put("email", email)
         put("org", org)
+        put("contactAddress", contactAddress)
+        put("contactUrl", contactUrl)
+        put("contactNote", contactNote)
         put("telNumber", telNumber)
         put("mailAddress", mailAddress)
         put("mailSubject", mailSubject)
@@ -87,6 +93,9 @@ data class CreateDraft(
                     phone = obj.optString("phone", ""),
                     email = obj.optString("email", ""),
                     org = obj.optString("org", ""),
+                    contactAddress = obj.optString("contactAddress", ""),
+                    contactUrl = obj.optString("contactUrl", ""),
+                    contactNote = obj.optString("contactNote", ""),
                     telNumber = obj.optString("telNumber", ""),
                     mailAddress = obj.optString("mailAddress", ""),
                     mailSubject = obj.optString("mailSubject", ""),

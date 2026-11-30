@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.28",
+            section(
+                "製作",
+                "製作名片能填的更多了：多了地址、網址、備註三個選填項，生成的名片碼信息更全；掃到帶這些內容的名片，結果頁會顯示出來，存到聯繫人時也會一併帶過去"
+            )
+        ),
+        entry(
             "1.0.27",
             section(
                 "掃描",

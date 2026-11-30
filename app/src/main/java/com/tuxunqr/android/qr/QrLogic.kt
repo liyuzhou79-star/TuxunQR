@@ -44,7 +44,10 @@ sealed interface ScanContent {
         val name: String,
         val phones: List<String>,
         val emails: List<String>,
-        val org: String?
+        val org: String?,
+        val address: String? = null,
+        val url: String? = null,
+        val note: String? = null
     ) : ScanContent
 
     data class Phone(override val raw: String, val number: String) : ScanContent
@@ -248,7 +251,10 @@ fun classifyContent(raw: String, format: String?): ScanContent {
             name = parsed.names?.firstOrNull().orEmpty(),
             phones = parsed.phoneNumbers?.filterNotNull() ?: emptyList(),
             emails = parsed.emails?.filterNotNull() ?: emptyList(),
-            org = parsed.org
+            org = parsed.org,
+            address = parsed.addresses?.filterNotNull()?.firstOrNull(),
+            url = parsed.getURLs()?.filterNotNull()?.firstOrNull(),
+            note = parsed.note
         )
         is TelParsedResult -> ScanContent.Phone(raw, parsed.number ?: "")
         is EmailAddressParsedResult -> ScanContent.Email(
@@ -329,8 +335,23 @@ object QrBuilders {
             .replace(",", "\\,")
             .replace(";", "\\;")
 
-    /** Build a vCard 3.0 payload for the contact QR type. */
-    fun buildVCard(name: String, phone: String?, email: String?, org: String?): String {
+    /**
+     * Build a vCard 3.0 payload for the contact QR type. The three
+     * optional fields added in v1.0.28 (address / URL / note) use the
+     * standard ADR, URL and NOTE properties; the whole address goes
+     * in ADR's street slot, which is where this app's own parser
+     * (ZXing) reads it back from. Blank values write no line, so a
+     * card built without them is byte-identical to the old output.
+     */
+    fun buildVCard(
+        name: String,
+        phone: String?,
+        email: String?,
+        org: String?,
+        address: String? = null,
+        url: String? = null,
+        note: String? = null
+    ): String {
         val sb = StringBuilder()
         sb.append("BEGIN:VCARD\n")
         sb.append("VERSION:3.0\n")
@@ -339,6 +360,11 @@ object QrBuilders {
         if (!phone.isNullOrBlank()) sb.append("TEL;TYPE=CELL:").append(escapeVCardValue(phone)).append('\n')
         if (!email.isNullOrBlank()) sb.append("EMAIL:").append(escapeVCardValue(email)).append('\n')
         if (!org.isNullOrBlank()) sb.append("ORG:").append(escapeVCardValue(org)).append('\n')
+        if (!address.isNullOrBlank()) {
+            sb.append("ADR:;;").append(escapeVCardValue(address)).append(";;;;\n")
+        }
+        if (!url.isNullOrBlank()) sb.append("URL:").append(escapeVCardValue(url)).append('\n')
+        if (!note.isNullOrBlank()) sb.append("NOTE:").append(escapeVCardValue(note)).append('\n')
         sb.append("END:VCARD")
         return sb.toString()
     }

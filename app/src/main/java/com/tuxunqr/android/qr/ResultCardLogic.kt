@@ -61,6 +61,9 @@ object ResultCardLogic {
                 content.phones.forEach { fields += "電話" to it }
                 content.emails.forEach { fields += "郵箱" to it }
                 content.org?.takeIf { it.isNotBlank() }?.let { fields += "公司" to it }
+                content.address?.takeIf { it.isNotBlank() }?.let { fields += "地址" to it }
+                content.url?.takeIf { it.isNotBlank() }?.let { fields += "網址" to it }
+                content.note?.takeIf { it.isNotBlank() }?.let { fields += "備註" to it }
             }
             is ScanContent.Phone -> fields += "號碼" to content.number
             is ScanContent.Email -> {

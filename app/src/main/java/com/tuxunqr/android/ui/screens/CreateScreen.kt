@@ -138,6 +138,9 @@ fun CreateScreen(
     var phone by remember { mutableStateOf(draft?.phone ?: "") }
     var email by remember { mutableStateOf(draft?.email ?: "") }
     var org by remember { mutableStateOf(draft?.org ?: "") }
+    var contactAddress by remember { mutableStateOf(draft?.contactAddress ?: "") }
+    var contactUrl by remember { mutableStateOf(draft?.contactUrl ?: "") }
+    var contactNote by remember { mutableStateOf(draft?.contactNote ?: "") }
     var telNumber by remember { mutableStateOf(draft?.telNumber ?: "") }
     var mailAddress by remember { mutableStateOf(draft?.mailAddress ?: "") }
     var mailSubject by remember { mutableStateOf(draft?.mailSubject ?: "") }
@@ -185,6 +188,8 @@ fun CreateScreen(
         text = text, url = url, ssid = ssid,
         wifiPassword = wifiPassword, wifiSecurity = wifiSecurity,
         name = name, phone = phone, email = email, org = org,
+        contactAddress = contactAddress, contactUrl = contactUrl,
+        contactNote = contactNote,
         telNumber = telNumber, mailAddress = mailAddress,
         mailSubject = mailSubject, smsNumber = smsNumber,
         smsBody = smsBody, latitude = latitude, longitude = longitude,
@@ -203,6 +208,8 @@ fun CreateScreen(
         text = d.text; url = d.url; ssid = d.ssid
         wifiPassword = d.wifiPassword; wifiSecurity = d.wifiSecurity
         name = d.name; phone = d.phone; email = d.email; org = d.org
+        contactAddress = d.contactAddress; contactUrl = d.contactUrl
+        contactNote = d.contactNote
         telNumber = d.telNumber; mailAddress = d.mailAddress
         mailSubject = d.mailSubject; smsNumber = d.smsNumber
         smsBody = d.smsBody; latitude = d.latitude; longitude = d.longitude
@@ -222,7 +229,8 @@ fun CreateScreen(
     // so leaving and coming back restores the form as it was.
     androidx.compose.runtime.LaunchedEffect(
         type, text, url, ssid, wifiPassword, wifiSecurity, name, phone,
-        email, org, telNumber, mailAddress, mailSubject, smsNumber,
+        email, org, contactAddress, contactUrl, contactNote,
+        telNumber, mailAddress, mailSubject, smsNumber,
         smsBody, latitude, longitude, eventTitle, eventStart, eventEnd,
         eventLocation, eventDescription, barcodeFormat, barcodeInput,
         batchMode, fgChoice, ecChoice, centerIcon, saveSize
@@ -315,7 +323,9 @@ fun CreateScreen(
         }
         CreateType.CONTACT -> if (name.isNotBlank()) {
             QrBuilders.buildVCard(
-                name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null }
+                name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null },
+                contactAddress.ifBlank { null }, contactUrl.ifBlank { null },
+                contactNote.ifBlank { null }
             )
         } else {
             null
@@ -469,7 +479,9 @@ fun CreateScreen(
             }
             CreateType.CONTACT -> {
                 payload = QrBuilders.buildVCard(
-                    name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null }
+                    name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null },
+                    contactAddress.ifBlank { null }, contactUrl.ifBlank { null },
+                    contactNote.ifBlank { null }
                 )
                 format = "QR_CODE"
             }
@@ -684,6 +696,9 @@ fun CreateScreen(
                                 ValidationHintLine(it)
                             }
                             Field(value = org, onValueChange = { org = it }, label = "公司（可選）")
+                            Field(value = contactAddress, onValueChange = { contactAddress = it }, label = "地址（可選）")
+                            Field(value = contactUrl, onValueChange = { contactUrl = it }, label = "網址（可選）")
+                            Field(value = contactNote, onValueChange = { contactNote = it }, label = "備註（可選）", multiLine = true)
                         }
                         CreateType.PHONE -> {
                             Field(value = telNumber, onValueChange = { telNumber = it }, label = "電話號碼")
