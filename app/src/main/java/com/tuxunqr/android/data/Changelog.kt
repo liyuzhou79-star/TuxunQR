@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.20",
+            section(
+                "檢查與修復",
+                "本版沒有新功能，做了一輪全面檢查：設置和備份逐項對上、每一版的更新記錄逐版對齊，確保沒有遺漏",
+                "修了黑白主題下掃描取景框框線太暗、對著深色東西掃時幾乎看不清的問題，現在框線會自動換成白色"
+            )
+        ),
+        entry(
             "1.0.19",
             section(
                 "新功能",

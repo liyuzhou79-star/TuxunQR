@@ -97,3 +97,28 @@ class AutoTorchLogic {
         suppressed = false
     }
 }
+
+/**
+ * v1.0.20 audit fix: the viewfinder frame is drawn in the theme's
+ * primary colour over the camera preview and its black dim. One
+ * scheme's primary — the mono theme's light-scheme near-black —
+ * is nearly invisible against a dark scene (contrast ≈1.2), so a
+ * primary that cannot reach a 3:1 contrast against black falls
+ * back to white, which reads against any dark preview. Brighter
+ * primaries keep the theme colour untouched.
+ */
+object ScanOverlayLogic {
+
+    const val MIN_FRAME_CONTRAST = 3.0
+    const val BLACK_ARGB = 0xFF000000L
+    const val FALLBACK_FRAME_ARGB = 0xFFFFFFFFL
+
+    fun frameColorArgb(primaryArgb: Long): Long =
+        if (com.tuxunqr.android.ui.theme.ContrastLogic
+                .ratio(primaryArgb, BLACK_ARGB) >= MIN_FRAME_CONTRAST
+        ) {
+            primaryArgb
+        } else {
+            FALLBACK_FRAME_ARGB
+        }
+}

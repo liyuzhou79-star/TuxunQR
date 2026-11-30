@@ -88,6 +88,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -1028,7 +1029,12 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
     val frameSize = frameSizeDp.dp
     val frameColor by animateColorAsState(
         targetValue = if (success) Color(0xFF4CAF50)
-        else MaterialTheme.colorScheme.primary,
+        else Color(
+            com.tuxunqr.android.qr.ScanOverlayLogic.frameColorArgb(
+                MaterialTheme.colorScheme.primary.toArgb()
+                    .toLong() and 0xFFFFFFFFL
+            ).toInt()
+        ),
         animationSpec = tween(300),
         label = "frameColor"
     )
