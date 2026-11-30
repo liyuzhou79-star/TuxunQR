@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.tuxunqr.android.ui.NavTargetBus
 import com.tuxunqr.android.ui.ShareBus
+import com.tuxunqr.android.ui.TuxunQRApp
 
 class MainActivity : ComponentActivity() {
 
