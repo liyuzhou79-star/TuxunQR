@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.55",
+            section(
+                "新功能",
+                "掃到電話號碼或郵箱時，結果頁多了「存為聯繫人」：不用手抄，點一下就帶著號碼或郵箱跳到新建聯繫人頁，確認一下就存好了"
+            )
+        ),
+        entry(
             "1.0.54",
             section(
                 "改進",

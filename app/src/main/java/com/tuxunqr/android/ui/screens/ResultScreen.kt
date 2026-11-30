@@ -351,6 +351,21 @@ fun ResultScreen(
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryAction("再掃一個") { onScanAgain() }
+                // A bare phone number or email address can also be
+                // saved as a contact (a business card already has
+                // that as its primary action). ContactSaveLogic
+                // decides which types offer it.
+                val contactPrefill =
+                    com.tuxunqr.android.qr.ContactSaveLogic.prefillFor(content)
+                if (contactPrefill != null) {
+                    SecondaryAction("存為聯繫人") {
+                        if (!Actions.saveContactPrefill(context, contactPrefill)) {
+                            scope.launch {
+                                snackbar.showSnackbar("沒有找到聯繫人 App")
+                            }
+                        }
+                    }
+                }
                 if (content is ScanContent.Wifi) {
                     SecondaryAction("複製密碼") {
                         Actions.copyText(context, content.password ?: "")

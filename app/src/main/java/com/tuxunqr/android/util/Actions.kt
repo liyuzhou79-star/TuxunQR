@@ -111,6 +111,35 @@ object Actions {
     }
 
     /**
+     * Save a bare phone number or email address as a new contact:
+     * same insert-intent shape and same never-crash discipline as
+     * [saveContact] — the system's contact editor opens prefilled
+     * and the user confirms, so no contacts permission is needed.
+     */
+    fun saveContactPrefill(
+        context: Context,
+        prefill: com.tuxunqr.android.qr.ContactSaveLogic.Prefill
+    ): Boolean = try {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            type = ContactsContract.Contacts.CONTENT_TYPE
+            prefill.name?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.NAME, it)
+            }
+            prefill.phone?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.PHONE, it)
+            }
+            prefill.email?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.EMAIL, it)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
      * Ask the system to join a scanned Wi-Fi network. The system shows
      * its own confirmation UI; [onResult] reports back true/false.
      */
