@@ -651,9 +651,14 @@ fun ScanScreen(
                             if (summary.notFound > 0) {
                                 append("，${summary.notFound} 張沒找到碼")
                             }
-                            append("。點任意一條查看結果。")
+                            if (summary.kept.isEmpty()) {
+                                append("。換幾張清楚一點的圖再試試。")
+                            } else {
+                                append("。點任意一條查看結果。")
+                            }
                         }
                     )
+                    if (summary.kept.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
@@ -688,6 +693,7 @@ fun ScanScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             },
@@ -1045,6 +1051,22 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
         animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
         label = "lineFraction"
     )
+    // The frame border gently breathes while waiting for a code
+    // (design spec); once a code lands it stays fully opaque.
+    val breathFraction by transition.animateFloat(
+        initialValue = 0.6f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+        label = "frameBreath"
+    )
+    val checkScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (success) 1f else 0.4f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+        ),
+        label = "checkScale"
+    )
     val dim = Color.Black.copy(alpha = 0.45f)
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f).background(dim))
@@ -1053,7 +1075,11 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
             Box(
                 modifier = Modifier
                     .size(frameSize)
-                    .border(3.dp, frameColor, RoundedCornerShape(24.dp))
+                    .border(
+                        3.dp,
+                        frameColor.copy(alpha = if (success) 1f else breathFraction),
+                        RoundedCornerShape(24.dp)
+                    )
             ) {
                 if (!success) {
                     Box(
@@ -1072,7 +1098,7 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
                         modifier = Modifier
                             .align(Alignment.Center)
                             .size(72.dp)
-                            .scale(1f)
+                            .scale(checkScale)
                     )
                 }
             }

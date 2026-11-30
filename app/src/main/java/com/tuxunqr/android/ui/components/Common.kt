@@ -1,6 +1,11 @@
 package com.tuxunqr.android.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +77,25 @@ fun themeSwatch(choice: ThemeChoice): Color = when (choice) {
     ThemeChoice.BLUE -> Color(0xFF1565C0)
 }
 
+/**
+ * The design spec's press feedback for big cards and the primary
+ * button: a gentle 0.98 spring scale while pressed, on top of the
+ * official ripple. Returns the current scale for a graphicsLayer.
+ */
+@Composable
+fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "pressScale"
+    )
+    return scale
+}
+
 /** One selectable theme card: colour preview + name + check when active. */
 @Composable
 fun ThemeCard(
@@ -79,9 +106,16 @@ fun ThemeCard(
 ) {
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.outlineVariant
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(interactionSource)
     Card(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = borderColor,

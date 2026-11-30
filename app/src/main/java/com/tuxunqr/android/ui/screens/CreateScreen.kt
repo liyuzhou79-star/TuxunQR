@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -64,6 +66,7 @@ import com.tuxunqr.android.qr.QrAndroid
 import com.tuxunqr.android.qr.QrBuilders
 import com.tuxunqr.android.qr.QrCodec
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.rememberPressScale
 import com.tuxunqr.android.ui.components.themeSwatch
 import com.tuxunqr.android.data.ThemeChoice
 import com.tuxunqr.android.util.Actions
@@ -679,10 +682,17 @@ fun CreateScreen(
             }
 
             Spacer(Modifier.height(20.dp))
+            val generateInteraction = remember { MutableInteractionSource() }
+            val generateScale = rememberPressScale(generateInteraction)
             Button(
                 onClick = { generate() },
                 enabled = canGenerate,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                interactionSource = generateInteraction,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .graphicsLayer {
+                        scaleX = generateScale
+                        scaleY = generateScale
+                    },
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Text(
