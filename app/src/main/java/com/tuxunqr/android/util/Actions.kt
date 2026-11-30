@@ -438,6 +438,49 @@ object Actions {
     }
 
     /**
+     * Share a whole batch of QR bitmaps through the system chooser
+     * (ACTION_SEND_MULTIPLE), each via its own cache file planned by
+     * BatchShareLogic. All-or-nothing: if any image fails to write,
+     * nothing is sent and the caller hears false.
+     */
+    fun shareBitmaps(context: Context, bitmaps: List<Bitmap>): Boolean {
+        if (bitmaps.isEmpty()) return false
+        return try {
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            val names = com.tuxunqr.android.qr.BatchShareLogic
+                .fileNames(bitmaps.size, System.currentTimeMillis())
+            val uris = ArrayList<Uri>()
+            for ((index, bitmap) in bitmaps.withIndex()) {
+                val file = File(dir, names[index])
+                val written = file.outputStream().use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                if (!written) return false
+                uris += FileProvider.getUriForFile(
+                    context, "${context.packageName}.fileprovider", file
+                )
+            }
+            val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/png"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // Some receivers only honour grants carried on the
+                // ClipData, not the intent flag alone.
+                clipData = ClipData.newRawUri("TuxunQR", uris.first()).apply {
+                    for (uri in uris.drop(1)) addItem(ClipData.Item(uri))
+                }
+            }
+            context.startActivity(
+                Intent.createChooser(intent, "分享 QR 碼")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
      * Share a QR bitmap through the system chooser via a cache file.
      * Returns false when anything along the way fails (cache write,
      * provider, no receiver) instead of letting it crash the caller.

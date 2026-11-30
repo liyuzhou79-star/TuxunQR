@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.58",
+            section(
+                "新功能",
+                "批量生成的結果多了「分享全部」：一次把整批碼圖發出去，不用再一張一張點著分享"
+            )
+        ),
+        entry(
             "1.0.57",
             section(
                 "新功能",

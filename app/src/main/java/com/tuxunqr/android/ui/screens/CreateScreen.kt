@@ -240,6 +240,7 @@ fun CreateScreen(
         )
     }
     var savingAll by remember { mutableStateOf(false) }
+    var sharingAll by remember { mutableStateOf(false) }
     // Optional one-line caption printed under a saved/shared single
     // code image. Ephemeral by design: not part of the draft, the
     // templates or the history — it only rides along with the image.
@@ -1116,6 +1117,43 @@ fun CreateScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text(if (savingAll) "正在保存…" else "全部保存到下載")
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        val format =
+                            if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                        val okItems = planned.filterIsInstance<
+                            com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                            >()
+                        sharingAll = true
+                        scope.launch {
+                            // Same render channel as save-all
+                            // (render + scaledForSave); batch images
+                            // carry no caption, same as batch saves.
+                            val shared = kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.IO
+                            ) {
+                                val bitmaps = okItems.mapNotNull { item ->
+                                    renderCodeBitmap(
+                                        item.payload, format, ecLevelOf(ecChoice)
+                                    )?.scaledForSave(format, saveSize)
+                                }
+                                bitmaps.size == okItems.size &&
+                                    Actions.shareBitmaps(context, bitmaps)
+                            }
+                            sharingAll = false
+                            if (!shared) {
+                                snackbar.showSnackbar("分享沒能打開，請再試一次")
+                            }
+                        }
+                    },
+                    enabled = com.tuxunqr.android.qr.BatchShareLogic
+                        .canShare(okCount) && !sharingAll && !savingAll,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(if (sharingAll) "正在準備…" else "分享全部")
                 }
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
