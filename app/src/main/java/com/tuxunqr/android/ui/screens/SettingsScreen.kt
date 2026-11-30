@@ -121,6 +121,7 @@ fun SettingsScanScreen(
     var invert by remember { mutableStateOf(settings.invertScan) }
     var autoTorch by remember { mutableStateOf(settings.autoTorchOnLowLight) }
     var keepScreenOn by remember { mutableStateOf(settings.keepScreenOnScan) }
+    var powerSave by remember { mutableStateOf(settings.powerSaveScan) }
     var viewfinder by remember {
         mutableStateOf(
             com.tuxunqr.android.qr.ViewfinderLogic.normalize(settings.viewfinderSize)
@@ -177,6 +178,15 @@ fun SettingsScanScreen(
                 onCheckedChange = {
                     keepScreenOn = it
                     settings.keepScreenOnScan = it
+                }
+            )
+            SwitchRow(
+                title = "節能掃描",
+                subtitle = "長時間沒掃到碼時自動降低掃描頻率省電，掃到立刻恢復全速",
+                checked = powerSave,
+                onCheckedChange = {
+                    powerSave = it
+                    settings.powerSaveScan = it
                 }
             )
             Text(

@@ -84,6 +84,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_AUTO_TORCH, value).apply()
         }
 
+    /** Adaptive decode throttling while scanning. Default off. */
+    var powerSaveScan: Boolean
+        get() = prefs.getBoolean(KEY_POWER_SAVE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_POWER_SAVE, value).apply()
+        }
+
     /** Keep the screen awake while the scan page is open. Default on. */
     var keepScreenOnScan: Boolean
         get() = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
@@ -138,7 +145,8 @@ class SettingsStore(context: Context) {
         viewfinderSize = viewfinderSize,
         autoTorchOnLowLight = autoTorchOnLowLight,
         defaultEcLevel = defaultEcLevel,
-        keepScreenOnScan = keepScreenOnScan
+        keepScreenOnScan = keepScreenOnScan,
+        powerSaveScan = powerSaveScan
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -154,6 +162,7 @@ class SettingsStore(context: Context) {
         autoTorchOnLowLight = snapshot.autoTorchOnLowLight
         defaultEcLevel = snapshot.defaultEcLevel
         keepScreenOnScan = snapshot.keepScreenOnScan
+        powerSaveScan = snapshot.powerSaveScan
     }
 
     private companion object {
@@ -168,6 +177,7 @@ class SettingsStore(context: Context) {
         const val KEY_VIEWFINDER = "viewfinder_size"
         const val KEY_AUTO_TORCH = "auto_torch_on_low_light"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on_scan"
+        const val KEY_POWER_SAVE = "power_save_scan"
         const val KEY_CREATE_DRAFT = "create_draft_json"
         const val KEY_CREATE_TEMPLATES = "create_templates_json"
         const val KEY_PERMS_DONE = "permissions_intro_done"

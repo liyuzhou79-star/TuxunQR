@@ -281,6 +281,7 @@ fun TuxunQRApp() {
                             .dpFor(settings.viewfinderSize),
                         autoTorchOnLowLight = settings.autoTorchOnLowLight,
                         keepScreenOnScan = settings.keepScreenOnScan,
+                        powerSaveScan = settings.powerSaveScan,
                         onBack = { back() },
                         onSingleResult = { onScanDecoded(it) },
                         onOpenResult = { decoded ->

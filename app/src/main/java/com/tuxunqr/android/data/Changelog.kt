@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.38",
+            section(
+                "新功能",
+                "設置→掃描多了「節能掃描」（默認關）：打開後長時間沒掃到碼時會自動降低掃描頻率省電，一掃到碼立刻恢復全速；關掉時和以前完全一樣"
+            )
+        ),
+        entry(
             "1.0.37",
             section(
                 "新功能",

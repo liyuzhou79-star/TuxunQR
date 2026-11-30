@@ -169,6 +169,7 @@ fun ScanScreen(
     viewfinderSizeDp: Int = 264,
     autoTorchOnLowLight: Boolean = false,
     keepScreenOnScan: Boolean = true,
+    powerSaveScan: Boolean = false,
     onBack: () -> Unit,
     onSingleResult: (DecodedCode) -> Unit,
     onOpenResult: (DecodedCode) -> Unit,
@@ -477,6 +478,7 @@ fun ScanScreen(
                 torchOn = torchOn,
                 enabled = continuous || successCode == null,
                 invertScan = invertScan,
+                powerSaveScan = powerSaveScan,
                 onBindState = { bindState = it },
                 onLuminance = { avg ->
                     lowLight = lowLightTracker.record(avg)
@@ -1055,6 +1057,7 @@ private fun CameraPreview(
     torchOn: Boolean,
     enabled: Boolean,
     invertScan: Boolean,
+    powerSaveScan: Boolean = false,
     onBindState: (CameraBindState) -> Unit,
     onLuminance: (Int) -> Unit,
     onFrameDecoded: (DecodedCode) -> Unit
@@ -1071,6 +1074,11 @@ private fun CameraPreview(
     enabledRef.value = enabled
     val invertRef = remember { mutableStateOf(invertScan) }
     invertRef.value = invertScan
+    val powerSaveRef = remember { mutableStateOf(powerSaveScan) }
+    powerSaveRef.value = powerSaveScan
+    // Power-save throttle (v1.0.38): consulted only when the
+    // setting is on; off means every frame decodes, as before.
+    val powerSaveThrottle = remember { com.tuxunqr.android.qr.PowerSaveThrottle() }
     val luminanceRef = remember { mutableStateOf(onLuminance) }
     luminanceRef.value = onLuminance
     val frameCounter = remember { java.util.concurrent.atomic.AtomicLong(0) }
@@ -1080,6 +1088,7 @@ private fun CameraPreview(
     LaunchedEffect(lifecycleOwner, selector, bindKey) {
         onBindState(CameraBindState.Binding)
         rig.camera = null
+        powerSaveThrottle.reset()
         try {
             val provider = awaitCameraProvider(context)
             providerRef = provider
@@ -1097,21 +1106,34 @@ private fun CameraPreview(
                 // escape: an uncaught one kills the whole process.
                 try {
                     if (enabledRef.value) {
-                        val frameIndex = frameCounter.getAndIncrement()
                         val nowMs = System.currentTimeMillis()
-                        val reportLuminance =
-                            if (nowMs - lastLuminanceMs.get() >= 500) {
-                                lastLuminanceMs.set(nowMs)
-                                luminanceRef.value
-                            } else {
-                                null
+                        // Power-save: idle stretches skip frames
+                        // wholesale; the frame index only advances
+                        // on frames that really decode, so the
+                        // DecodePlan cadence counts attempts.
+                        val mayDecode = !powerSaveRef.value ||
+                            powerSaveThrottle.shouldDecode(nowMs)
+                        if (mayDecode) {
+                            val frameIndex = frameCounter.getAndIncrement()
+                            val reportLuminance =
+                                if (nowMs - lastLuminanceMs.get() >= 500) {
+                                    lastLuminanceMs.set(nowMs)
+                                    luminanceRef.value
+                                } else {
+                                    null
+                                }
+                            QrAndroid.decodeImageProxy(
+                                imageProxy,
+                                invertRef.value,
+                                frameIndex,
+                                reportLuminance
+                            )?.let { decoded ->
+                                powerSaveThrottle.onDecoded(
+                                    System.currentTimeMillis()
+                                )
+                                decodedRef.value(decoded)
                             }
-                        QrAndroid.decodeImageProxy(
-                            imageProxy,
-                            invertRef.value,
-                            frameIndex,
-                            reportLuminance
-                        )?.let { decodedRef.value(it) }
+                        }
                     }
                 } catch (e: Exception) {
                     // a bad frame is just a frame with no code in it

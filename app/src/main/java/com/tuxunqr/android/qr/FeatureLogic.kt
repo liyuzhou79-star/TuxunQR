@@ -255,3 +255,71 @@ object DecodePlan {
         }
     }
 }
+
+/**
+ * Power-save scan throttle (v1.0.38): when nothing has decoded
+ * for a while, decode attempts space out in steps instead of
+ * running on every camera frame; one successful decode restores
+ * full speed immediately. Time-based (the caller feeds wall-clock
+ * milliseconds), so the whole state machine is unit-testable
+ * with a fake clock.
+ *
+ * It sits in front of [DecodePlan], never inside it: the
+ * throttle decides WHICH frames get decoded at all, DecodePlan
+ * decides what a decoded frame tries. The frame index only
+ * advances on frames that pass the throttle, so the full-plan
+ * cadence counts real decode attempts.
+ */
+class PowerSaveThrottle {
+
+    private var idleSinceMs: Long = -1L
+    private var lastAttemptMs: Long = -1L
+
+    /** Minimum spacing between decode attempts at [nowMs]. */
+    fun intervalMs(nowMs: Long): Long {
+        if (idleSinceMs < 0L) return 0L
+        val idle = nowMs - idleSinceMs
+        return when {
+            idle < TIER1_AFTER_MS -> 0L
+            idle < TIER2_AFTER_MS -> TIER1_INTERVAL_MS
+            idle < TIER3_AFTER_MS -> TIER2_INTERVAL_MS
+            else -> TIER3_INTERVAL_MS
+        }
+    }
+
+    /** Ask about one frame; a yes also records the attempt. */
+    fun shouldDecode(nowMs: Long): Boolean {
+        if (idleSinceMs < 0L) {
+            idleSinceMs = nowMs
+            lastAttemptMs = nowMs
+            return true
+        }
+        val interval = intervalMs(nowMs)
+        if (interval <= 0L || nowMs - lastAttemptMs >= interval) {
+            lastAttemptMs = nowMs
+            return true
+        }
+        return false
+    }
+
+    /** A code just decoded: idle time restarts from zero. */
+    fun onDecoded(nowMs: Long) {
+        idleSinceMs = nowMs
+        lastAttemptMs = nowMs
+    }
+
+    /** Camera rebound / switched: start from a clean slate. */
+    fun reset() {
+        idleSinceMs = -1L
+        lastAttemptMs = -1L
+    }
+
+    companion object {
+        const val TIER1_AFTER_MS = 10_000L
+        const val TIER2_AFTER_MS = 30_000L
+        const val TIER3_AFTER_MS = 60_000L
+        const val TIER1_INTERVAL_MS = 150L
+        const val TIER2_INTERVAL_MS = 400L
+        const val TIER3_INTERVAL_MS = 1_000L
+    }
+}
