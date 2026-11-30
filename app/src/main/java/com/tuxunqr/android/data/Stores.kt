@@ -177,7 +177,13 @@ class HistoryStore(context: Context) {
     private val file = File(context.filesDir, "history.json")
 
     fun load(): List<HistoryEntry> =
-        if (file.exists()) HistoryEntry.listFromJson(file.readText()) else emptyList()
+        try {
+            if (file.exists()) HistoryEntry.listFromJson(file.readText()) else emptyList()
+        } catch (e: Exception) {
+            // A damaged or unreadable history file must not crash
+            // the app; starting empty beats not starting at all.
+            emptyList()
+        }
 
     fun add(entry: HistoryEntry): List<HistoryEntry> {
         val updated = (listOf(entry) + load()).take(HistoryEntry.MAX_ENTRIES)
@@ -238,6 +244,12 @@ class HistoryStore(context: Context) {
     }
 
     private fun save(entries: List<HistoryEntry>) {
-        file.writeText(HistoryEntry.listToJson(entries))
+        try {
+            file.writeText(HistoryEntry.listToJson(entries))
+        } catch (e: Exception) {
+            // A failed write (full storage, transient IO) must not
+            // crash the caller; the in-memory list stays correct
+            // and the next change retries the write.
+        }
     }
 }

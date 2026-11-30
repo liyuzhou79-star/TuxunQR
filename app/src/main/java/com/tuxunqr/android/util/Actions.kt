@@ -35,18 +35,29 @@ object Actions {
     }
 
     fun copyText(context: Context, text: String) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("TuxunQR", text))
+        try {
+            val clipboard =
+                context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    ?: return
+            clipboard.setPrimaryClip(ClipData.newPlainText("TuxunQR", text))
+        } catch (e: Exception) {
+            // clipboard access can be denied in odd states; copying
+            // is a convenience, never worth crashing the result page
+        }
     }
 
     fun shareText(context: Context, text: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
+        try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(
+                Intent.createChooser(intent, "分享").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            // no receiver available; the user still has copy
         }
-        context.startActivity(
-            Intent.createChooser(intent, "分享").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
     }
 
     fun saveContact(context: Context, contact: ScanContent.Contact): Boolean = try {
@@ -298,20 +309,34 @@ object Actions {
         false
     }
 
-    /** Share a QR bitmap through the system chooser via a cache file. */
-    fun shareBitmap(context: Context, bitmap: Bitmap) {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(dir, "tuxunqr-${System.currentTimeMillis()}.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    /**
+     * Share a QR bitmap through the system chooser via a cache file.
+     * Returns false when anything along the way fails (cache write,
+     * provider, no receiver) instead of letting it crash the caller.
+     */
+    fun shareBitmap(context: Context, bitmap: Bitmap): Boolean {
+        return try {
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            val file = File(dir, "tuxunqr-${System.currentTimeMillis()}.png")
+            val written = file.outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            if (!written) return false
+            val uri = FileProvider.getUriForFile(
+                context, "${context.packageName}.fileprovider", file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(
+                Intent.createChooser(intent, "分享 QR 碼")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } catch (e: Exception) {
+            false
         }
-        context.startActivity(
-            Intent.createChooser(intent, "分享 QR 碼")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
     }
 }

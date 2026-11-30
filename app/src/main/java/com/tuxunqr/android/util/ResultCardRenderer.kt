@@ -36,7 +36,10 @@ object ResultCardRenderer {
             val valuePaint = paint(50f, Color.rgb(17, 17, 17))
             val bodyPaint = paint(50f, Color.rgb(17, 17, 17))
             val rawPaint = paint(38f, Color.rgb(110, 110, 110))
-            val footerPaint = paint(36f, Color.rgb(150, 150, 150))
+            // Footer grey matches the label grey: the old 150 grey
+            // only reached ~3:1 on white, below WCAG AA; 110 grey
+            // reaches ~5:1 (asserted in AuditTest).
+            val footerPaint = paint(36f, Color.rgb(110, 110, 110))
             val brandPaint = paint(40f, Color.rgb(110, 110, 110), bold = true)
 
             data class Block(val layout: StaticLayout, val gapAfter: Int)

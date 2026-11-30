@@ -212,10 +212,15 @@ fun AboutScreen(onBack: () -> Unit) {
                     ) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Text("新功能", style = MaterialTheme.typography.titleMedium)
+                            Text("穩定性", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 歷史里的製作記錄多了「再做一個」：點一下，原來的內容自動填回製作頁，改不改都能直接再生成一張\n" +
-                                    "· 常用製作可以存成模板，就放在製作頁，點一下就填好整張表單",
+                                "· 全 App 做了一輪兜底複查：分享圖片、保存文件、讀取記錄遇到異常時不再閃退，會給出大白話提示或安全跳過",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text("細節", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 結果圖片卡的頁腳文字加深了，在淺色背景上看得更清；四種主題的文字對比度逐項核對過，都達到易讀標準",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
