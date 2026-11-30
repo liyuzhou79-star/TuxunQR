@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.27",
+            section(
+                "掃描",
+                "連續掃描能導出這一批量到的內容了：本批列表會顯示每種碼各掃了幾個，還能把這一批按格式、內容、時間導出成 TXT 或 CSV 文件，格式和歷史導出一樣；這一批還沒掃到東西時，導出按鈕是灰的"
+            )
+        ),
+        entry(
             "1.0.26",
             section(
                 "數據",

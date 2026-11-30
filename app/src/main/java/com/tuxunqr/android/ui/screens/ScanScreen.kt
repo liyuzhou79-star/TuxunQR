@@ -131,8 +131,14 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-/** One item collected during a continuous-scan batch. */
-data class BatchItem(val id: Long, val text: String, val format: String)
+/** One item collected during a continuous-scan batch. [timestamp]
+ *  is when it was scanned (or imported); the batch export prints it. */
+data class BatchItem(
+    val id: Long,
+    val text: String,
+    val format: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
 
 private sealed interface CameraBindState {
     data object Binding : CameraBindState
@@ -246,7 +252,7 @@ fun ScanScreen(
         val now = System.currentTimeMillis()
         if (continuous) {
             if (!deduper.tryRecord(decoded.text, decoded.format, now)) return
-            batch = batch + BatchItem(System.nanoTime(), decoded.text, decoded.format)
+            batch = batch + BatchItem(System.nanoTime(), decoded.text, decoded.format, now)
             if (continuousAutoSave) onRecord(decoded)
             if (feedbackGate.tryPass(now)) {
                 Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
@@ -332,7 +338,8 @@ fun ScanScreen(
                         decoded.text, decoded.format, System.currentTimeMillis()
                     )
                     batch = batch + BatchItem(
-                        System.nanoTime() + index, decoded.text, decoded.format
+                        System.nanoTime() + index, decoded.text, decoded.format,
+                        System.currentTimeMillis()
                     )
                     if (continuousAutoSave) onRecord(decoded)
                 } else {
@@ -350,6 +357,56 @@ fun ScanScreen(
     val openGallery = {
         galleryLauncher.launch(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    // Batch export: same shape as the history export (one shared
+    // formatting implementation in HistoryExport), written to the
+    // document the user picks. No new permission.
+    var pendingBatchExt by remember { mutableStateOf<String?>(null) }
+    val batchExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        val ext = pendingBatchExt
+        pendingBatchExt = null
+        if (uri == null || ext == null) return@rememberLauncherForActivityResult
+        val rows = batch.map {
+            com.tuxunqr.android.data.HistoryExport.ExportRow(
+                kind = com.tuxunqr.android.data.HistoryEntry.KIND_SCAN,
+                format = it.format,
+                content = it.text,
+                timestamp = it.timestamp
+            )
+        }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val text = if (ext == "csv") {
+                        com.tuxunqr.android.data.HistoryExport.formatCsvRows(rows)
+                    } else {
+                        com.tuxunqr.android.data.HistoryExport.formatTxtRows(
+                            rows, "TuxunQR 連續掃描本批（共 ${rows.size} 條）"
+                        )
+                    }
+                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            snackbar.showSnackbar(
+                if (ok) "已導出本批 ${rows.size} 條" else "導出失敗，請再試一次"
+            )
+        }
+    }
+    val exportBatch = { ext: String ->
+        pendingBatchExt = ext
+        batchExportLauncher.launch(
+            com.tuxunqr.android.data.HistoryExport.batchFileName(
+                System.currentTimeMillis(), ext
+            )
         )
     }
 
@@ -570,7 +627,8 @@ fun ScanScreen(
                     expanded = batchExpanded,
                     onToggleExpand = { batchExpanded = !batchExpanded },
                     onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
-                    onFinish = { finishBatch() }
+                    onFinish = { finishBatch() },
+                    onExport = exportBatch
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -735,8 +793,10 @@ private fun BatchBar(
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onDeleteItem: (BatchItem) -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    onExport: (String) -> Unit
 ) {
+    var showExportDialog by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -755,6 +815,32 @@ private fun BatchBar(
                 }
                 Button(onClick = onFinish, shape = MaterialTheme.shapes.extraLarge) {
                     Text("完成")
+                }
+            }
+            // Per-format counts (real data, recomputed as items come
+            // and go) plus this batch's export entry. An empty batch
+            // shows no stats line and a disabled export button.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val statsText = remember(batch) {
+                    com.tuxunqr.android.qr.BatchStatsLogic.summaryText(
+                        batch.map { it.format }
+                    )
+                }
+                if (statsText.isNotEmpty()) {
+                    Text(
+                        statsText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                TextButton(
+                    onClick = { showExportDialog = true },
+                    enabled = batch.isNotEmpty()
+                ) {
+                    Text("導出本批")
                 }
             }
             if (expanded && batch.isNotEmpty()) {
@@ -787,6 +873,28 @@ private fun BatchBar(
                 }
             }
         }
+    }
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("導出本批") },
+            text = { Text("把這一批量到的 ${batch.size} 條存成文件，格式、內容、時間都帶上。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExportDialog = false
+                    onExport("txt")
+                }) { Text("TXT") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showExportDialog = false
+                        onExport("csv")
+                    }) { Text("CSV") }
+                    TextButton(onClick = { showExportDialog = false }) { Text("取消") }
+                }
+            }
+        )
     }
 }
 

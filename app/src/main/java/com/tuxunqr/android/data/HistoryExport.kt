@@ -6,48 +6,69 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * History export formatting (CSV / TXT). Pure functions of the entry
- * list so the exact output is unit-testable; the UI only writes the
- * resulting text to the document the user picked.
+ * Export formatting (CSV / TXT) for history entries and for a
+ * continuous-scan batch. One row model and one pair of formatting
+ * functions serve both: callers only assemble [ExportRow]s, so the
+ * exact output shape can never drift between the two exports.
+ * Pure functions, unit-testable; the UI only writes the resulting
+ * text to the document the user picked.
  */
 object HistoryExport {
+
+    /** One exportable row: the fields every export prints. */
+    data class ExportRow(
+        val kind: String,
+        val format: String?,
+        val content: String,
+        val timestamp: Long,
+        val favorite: Boolean = false
+    )
+
+    fun rowsOf(entries: List<HistoryEntry>): List<ExportRow> = entries.map {
+        ExportRow(it.kind, it.format, it.content, it.timestamp, it.favorite)
+    }
 
     private fun timeText(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timestamp))
 
-    private fun kindLabel(entry: HistoryEntry): String =
-        if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+    private fun kindLabel(kind: String): String =
+        if (kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
 
     private fun csvCell(value: String): String =
         "\"" + value.replace("\"", "\"\"") + "\""
 
     /** CSV with a header row; every cell quoted, so any content is safe. */
-    fun formatCsv(entries: List<HistoryEntry>): String {
+    fun formatCsv(entries: List<HistoryEntry>): String = formatCsvRows(rowsOf(entries))
+
+    fun formatCsvRows(rows: List<ExportRow>): String {
         val sb = StringBuilder()
         sb.append("類型,格式,內容,時間,收藏\n")
-        for (entry in entries) {
-            sb.append(csvCell(kindLabel(entry))).append(',')
-                .append(csvCell(FormatNames.displayName(entry.format))).append(',')
-                .append(csvCell(entry.content)).append(',')
-                .append(csvCell(timeText(entry.timestamp))).append(',')
-                .append(csvCell(if (entry.favorite) "是" else "否"))
+        for (row in rows) {
+            sb.append(csvCell(kindLabel(row.kind))).append(',')
+                .append(csvCell(FormatNames.displayName(row.format))).append(',')
+                .append(csvCell(row.content)).append(',')
+                .append(csvCell(timeText(row.timestamp))).append(',')
+                .append(csvCell(if (row.favorite) "是" else "否"))
                 .append('\n')
         }
         return sb.toString()
     }
 
     /** Human-readable TXT: one block per entry. */
-    fun formatTxt(entries: List<HistoryEntry>): String {
+    fun formatTxt(entries: List<HistoryEntry>): String =
+        formatTxtRows(rowsOf(entries), "TuxunQR 歷史記錄（共 ${entries.size} 條）")
+
+    fun formatTxtRows(rows: List<ExportRow>, header: String): String {
         val sb = StringBuilder()
-        sb.append("TuxunQR 歷史記錄（共 ${entries.size} 條）\n")
-        for (entry in entries) {
+        sb.append(header).append('\n')
+        for (row in rows) {
             sb.append("\n———\n")
-            sb.append("類型：").append(kindLabel(entry))
-                .append(" · ").append(FormatNames.displayName(entry.format))
-                .append(" · ").append(timeText(entry.timestamp))
-            if (entry.favorite) sb.append(" · 已收藏")
+            sb.append("類型：").append(kindLabel(row.kind))
+                .append(" · ").append(FormatNames.displayName(row.format))
+                .append(" · ").append(timeText(row.timestamp))
+            if (row.favorite) sb.append(" · 已收藏")
             sb.append('\n')
-            sb.append(entry.content).append('\n')
+            sb.append(row.content).append('\n')
         }
         return sb.toString()
     }
@@ -56,5 +77,11 @@ object HistoryExport {
     fun exportFileName(nowMs: Long, extension: String): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))
         return "tuxunqr-history-$stamp.$extension"
+    }
+
+    /** Suggested file name for a continuous-scan batch export. */
+    fun batchFileName(nowMs: Long, extension: String): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))
+        return "tuxunqr-batch-$stamp.$extension"
     }
 }
