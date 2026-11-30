@@ -35,17 +35,17 @@ object StartDestinationLogic {
 
     /**
      * The first screen of a cold start, as a key: [THEME_PICK],
-     * [PERMISSIONS], [SCAN] or [HOME]. First-launch state is
-     * checked before the preference, in the order the steps run.
+     * [PERMISSIONS], [SCAN] or [HOME]. The first-launch steps are
+     * checked before the preference, in the order they run — that
+     * order and the next-step decision live in [FirstLaunchLogic]
+     * (v1.0.72); only once both steps are done does the preference
+     * decide between [SCAN] and [HOME].
      */
     fun startKey(
         themeChosen: Boolean,
         permissionsIntroDone: Boolean,
         storedPreference: String?
-    ): String = when {
-        !themeChosen -> THEME_PICK
-        !permissionsIntroDone -> PERMISSIONS
-        preference(storedPreference) == SCAN -> SCAN
-        else -> HOME
-    }
+    ): String =
+        FirstLaunchLogic.nextStep(themeChosen, permissionsIntroDone)
+            ?: if (preference(storedPreference) == SCAN) SCAN else HOME
 }

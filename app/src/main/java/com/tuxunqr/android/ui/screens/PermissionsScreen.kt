@@ -62,8 +62,10 @@ private fun RefreshOnResume(refresh: () -> Unit) {
 
 /**
  * First-launch permission step (after the theme pick, shown once):
- * every runtime permission is listed with a plain-language reason
- * before anything is asked, then the system prompts come one by one.
+ * the runtime permissions are listed with a plain-language reason
+ * before anything is asked, then the system prompts come one by
+ * one. Since v1.0.70 the camera is the only runtime permission, so
+ * the list is one card and the copy says exactly that (v1.0.72).
  * Declining is remembered — the app never nags twice.
  */
 @Composable
@@ -128,10 +130,10 @@ fun PermissionIntroScreen(
         Spacer(Modifier.height(16.dp))
         AppIconImage(72.dp)
         Spacer(Modifier.height(14.dp))
-        Text("先把權限一次授好", style = MaterialTheme.typography.headlineMedium)
+        Text("先授權相機", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "下面是這個 App 會用到的權限，先說清幹嘛用，再逐項問你。授好這一次，之後加功能也不會再拿新權限煩你。不想給的可以跳過，用到的功能會再單獨問。",
+            "掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -162,8 +164,11 @@ fun PermissionIntroScreen(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
-                val missing = PermissionCatalog.runtimePermissions()
-                    .filter { !isGranted(context, it) }
+                val missing = com.tuxunqr.android.data.FirstLaunchLogic
+                    .pendingRequests(
+                        PermissionCatalog.runtimePermissions(),
+                        statuses.filterValues { it }.keys
+                    )
                 if (missing.isEmpty()) {
                     finish()
                 } else {
@@ -174,7 +179,7 @@ fun PermissionIntroScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = MaterialTheme.shapes.extraLarge
         ) {
-            Text("逐項授權", style = MaterialTheme.typography.titleMedium)
+            Text("授權相機", style = MaterialTheme.typography.titleMedium)
         }
         TextButton(onClick = { finish() }) {
             Text("先跳過，進主頁")
