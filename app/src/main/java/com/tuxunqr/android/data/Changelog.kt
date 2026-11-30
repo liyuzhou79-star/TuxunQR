@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.69",
+            section(
+                "優化",
+                "權限頁補了一個後路：哪項權限還沒授權，現在除了點「去授權」彈窗問，還能直接點「去系統設置」跳到系統設置裡開。以前要是在彈窗裡勾過「不再詢問」，去授權點了沒反應、就沒路可走了；從系統設置回來，權限頁的狀態會自己刷新，不用重開 App"
+            )
+        ),
+        entry(
             "1.0.68",
             section(
                 "優化",

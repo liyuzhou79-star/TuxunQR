@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tuxunqr.android.data.PermissionActionLogic
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.AppIconImage
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -202,6 +203,14 @@ fun PermissionsSettingsScreen(
     }
     RefreshOnResume { refresh() }
 
+    fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
     var pendingPermission by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -257,23 +266,30 @@ fun PermissionsSettingsScreen(
                             )
                         },
                         trailingContent = {
-                            when {
-                                granted -> Text(
+                            when (PermissionActionLogic.actionFor(granted, declined)) {
+                                PermissionActionLogic.Action.NONE -> Text(
                                     "已授權",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                declined -> TextButton(onClick = {
-                                    val intent = Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null)
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    context.startActivity(intent)
-                                }) { Text("去設置") }
-                                else -> TextButton(onClick = {
-                                    pendingPermission = permission
-                                    launcher.launch(permission)
-                                }) { Text("去授權") }
+                                PermissionActionLogic.Action.SETTINGS_ONLY ->
+                                    TextButton(onClick = { openAppSettings() }) {
+                                        Text("去系統設置")
+                                    }
+                                PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    TextButton(onClick = {
+                                        pendingPermission = permission
+                                        launcher.launch(permission)
+                                    }) { Text("去授權") }
+                                    TextButton(onClick = { openAppSettings() }) {
+                                        Text(
+                                            "去系統設置",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
                             }
                         }
                     )
