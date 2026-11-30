@@ -271,6 +271,10 @@ fun TuxunQRApp() {
                             navigate(Screen.QrView(entry.content, entry.format))
                         },
                         onDelete = { entry -> history = historyStore.remove(entry.id) },
+                        onDeleteMany = { ids -> history = historyStore.removeMany(ids) },
+                        onSetFavoriteMany = { ids, fav ->
+                            history = historyStore.setFavoriteMany(ids, fav)
+                        },
                         onToggleFavorite = { entry ->
                             history = historyStore.toggleFavorite(entry.id)
                         },

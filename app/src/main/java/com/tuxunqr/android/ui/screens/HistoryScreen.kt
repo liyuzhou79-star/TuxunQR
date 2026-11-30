@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Restore
@@ -86,6 +87,8 @@ fun HistoryScreen(
     onOpenScan: (HistoryEntry) -> Unit,
     onOpenCreate: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
+    onDeleteMany: (Set<Long>) -> Unit,
+    onSetFavoriteMany: (Set<Long>, Boolean) -> Unit,
     onToggleFavorite: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
     onScan: () -> Unit
@@ -95,6 +98,9 @@ fun HistoryScreen(
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
+    var formatFilter by remember { mutableStateOf<String?>(null) }
+    var selectMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmClear by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<HistoryEntry?>(null) }
     var exportChoice by remember { mutableStateOf(false) }
@@ -109,18 +115,6 @@ fun HistoryScreen(
         if (pendingDelete == entry) pendingDelete = null
     }
 
-    val visible = entries
-        .filter { it.id != pendingDelete?.id }
-        .filter {
-            when (filter) {
-                HistoryFilter.ALL -> true
-                HistoryFilter.FAVORITES -> it.favorite
-                HistoryFilter.SCANS -> it.kind == HistoryEntry.KIND_SCAN
-                HistoryFilter.CREATES -> it.kind == HistoryEntry.KIND_CREATE
-            }
-        }
-        .filter { query.isBlank() || it.content.contains(query, ignoreCase = true) }
-
     val todayStart = remember {
         Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -128,6 +122,29 @@ fun HistoryScreen(
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
+    }
+    val stats = com.tuxunqr.android.data.HistoryLogic.stats(entries, todayStart)
+    val formatOptions = com.tuxunqr.android.data.HistoryLogic.distinctFormats(entries)
+    // A format filter whose format no longer exists falls back to all.
+    val effectiveFormat = formatFilter?.takeIf { it in formatOptions }
+    val visible = com.tuxunqr.android.data.HistoryLogic.filter(
+        entries.filter { it.id != pendingDelete?.id },
+        when (filter) {
+            HistoryFilter.ALL -> com.tuxunqr.android.data.HistoryLogic.Mode.ALL
+            HistoryFilter.FAVORITES -> com.tuxunqr.android.data.HistoryLogic.Mode.FAVORITES
+            HistoryFilter.SCANS -> com.tuxunqr.android.data.HistoryLogic.Mode.SCANS
+            HistoryFilter.CREATES -> com.tuxunqr.android.data.HistoryLogic.Mode.CREATES
+        },
+        effectiveFormat,
+        query
+    )
+
+    // Leaving multi-select whenever the history empties out.
+    LaunchedEffect(entries.isEmpty()) {
+        if (entries.isEmpty() && selectMode) {
+            selectMode = false
+            selectedIds = emptySet()
+        }
     }
     val todayEntries = visible.filter { it.timestamp >= todayStart }
     val earlierEntries = visible.filter { it.timestamp < todayStart }
@@ -230,13 +247,92 @@ fun HistoryScreen(
 
     Scaffold(
         topBar = { BackTopBar("歷史記錄", onBack) },
-        snackbarHost = { SnackbarHost(snackbar) }
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selectMode) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text(
+                            "已選 ${selectedIds.size} 條",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    val count = selectedIds.size
+                                    onDeleteMany(selectedIds)
+                                    selectedIds = emptySet()
+                                    selectMode = false
+                                    scope.launch {
+                                        snackbar.showSnackbar("已刪除 $count 條記錄")
+                                    }
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) {
+                                Text(
+                                    "批量刪除",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onSetFavoriteMany(selectedIds, true)
+                                    selectedIds = emptySet()
+                                    selectMode = false
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) { Text("批量收藏") }
+                            TextButton(
+                                onClick = {
+                                    onSetFavoriteMany(selectedIds, false)
+                                    selectedIds = emptySet()
+                                    selectMode = false
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) { Text("取消收藏") }
+                            TextButton(onClick = {
+                                selectMode = false
+                                selectedIds = emptySet()
+                            }) { Text("退出多選") }
+                        }
+                    }
+                }
+            }
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            if (entries.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        StatCell("總數", stats.total)
+                        StatCell("收藏", stats.favorites)
+                        StatCell("今日", stats.today)
+                    }
+                }
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -258,6 +354,33 @@ fun HistoryScreen(
                         onClick = { filter = item },
                         label = { Text(item.label) }
                     )
+                }
+            }
+            if (formatOptions.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = effectiveFormat == null,
+                            onClick = { formatFilter = null },
+                            label = { Text("全部格式") }
+                        )
+                    }
+                    items(formatOptions) { format ->
+                        FilterChip(
+                            selected = effectiveFormat == format,
+                            onClick = { formatFilter = format },
+                            label = {
+                                Text(
+                                    com.tuxunqr.android.qr.FormatNames
+                                        .displayName(format)
+                                )
+                            }
+                        )
+                    }
                 }
             }
             Row(
@@ -299,6 +422,12 @@ fun HistoryScreen(
                         Icon(Icons.Filled.Delete, contentDescription = null)
                         Text("清空全部")
                     }
+                    if (!selectMode) {
+                        TextButton(onClick = { selectMode = true }) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                            Text("多選")
+                        }
+                    }
                 }
             }
             if (visible.isEmpty()) {
@@ -317,8 +446,16 @@ fun HistoryScreen(
                             HistoryRow(
                                 entry = entry,
                                 modifier = Modifier.animateItem(),
+                                selectionMode = selectMode,
+                                selected = entry.id in selectedIds,
                                 onClick = {
-                                    if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                    if (selectMode) {
+                                        selectedIds = if (entry.id in selectedIds) {
+                                            selectedIds - entry.id
+                                        } else {
+                                            selectedIds + entry.id
+                                        }
+                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
                                         onOpenCreate(entry)
                                     } else {
                                         onOpenScan(entry)
@@ -340,8 +477,16 @@ fun HistoryScreen(
                             HistoryRow(
                                 entry = entry,
                                 modifier = Modifier.animateItem(),
+                                selectionMode = selectMode,
+                                selected = entry.id in selectedIds,
                                 onClick = {
-                                    if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                    if (selectMode) {
+                                        selectedIds = if (entry.id in selectedIds) {
+                                            selectedIds - entry.id
+                                        } else {
+                                            selectedIds + entry.id
+                                        }
+                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
                                         onOpenCreate(entry)
                                     } else {
                                         onOpenScan(entry)
@@ -450,9 +595,23 @@ private fun EmptyHistory(onScan: () -> Unit, hasAny: Boolean) {
 }
 
 @Composable
+private fun StatCell(label: String, value: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$value", style = MaterialTheme.typography.titleLarge)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun HistoryRow(
     entry: HistoryEntry,
     modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit
@@ -492,7 +651,12 @@ private fun HistoryRow(
                 )
             },
             trailingContent = {
-                Row {
+                if (selectionMode) {
+                    androidx.compose.material3.Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onClick() }
+                    )
+                } else Row {
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
                             if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,

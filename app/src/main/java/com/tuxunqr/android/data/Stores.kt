@@ -191,6 +191,24 @@ class HistoryStore(context: Context) {
         return merged
     }
 
+    /** Remove several entries at once (multi-select batch delete). */
+    fun removeMany(ids: Set<Long>): List<HistoryEntry> {
+        if (ids.isEmpty()) return load()
+        val updated = load().filterNot { it.id in ids }
+        save(updated)
+        return updated
+    }
+
+    /** Set the favourite flag on several entries at once. */
+    fun setFavoriteMany(ids: Set<Long>, favorite: Boolean): List<HistoryEntry> {
+        if (ids.isEmpty()) return load()
+        val updated = load().map {
+            if (it.id in ids) it.copy(favorite = favorite) else it
+        }
+        save(updated)
+        return updated
+    }
+
     fun toggleFavorite(id: Long): List<HistoryEntry> {
         val updated = load().map {
             if (it.id == id) it.copy(favorite = !it.favorite) else it

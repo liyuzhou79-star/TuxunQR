@@ -214,8 +214,8 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 相冊可以一次選多張圖批量識別，結果匯總成列表，點哪條看哪條，重複的圖會自動跳過\n" +
-                                    "· 結果頁加了「再掃一個」，掃完一張接着掃下一張不用繞路",
+                                "· 歷史可以多選了：一次批量刪除、批量收藏或批量取消收藏\n" +
+                                    "· 歷史多了按格式篩選，頂部小卡能看到總數、收藏數和今日條數",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
