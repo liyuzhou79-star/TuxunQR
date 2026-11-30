@@ -40,6 +40,18 @@ object NavTargetBus {
 }
 
 /**
+ * One-shot in-app navigation requests between screens: the More
+ * page's "我的收藏" shortcut arms [favoritesRequest] right before
+ * navigating to the history page, which consumes it once when it
+ * first composes and preselects its favourites filter. Nothing
+ * here is permanent screen state — entering history from anywhere
+ * else finds the flag already cleared.
+ */
+object HistoryNavBus {
+    val favoritesRequest = com.tuxunqr.android.data.OneShotFlag()
+}
+
+/**
  * One-shot payloads from system shares (ACTION_SEND): an image Uri
  * string to recognise, or plain text to prefill the create page.
  * MainActivity fills these; TuxunQRApp consumes and clears them.

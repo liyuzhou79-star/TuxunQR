@@ -118,13 +118,21 @@ fun HistoryScreen(
     onSetFavoriteMany: (Set<Long>, Boolean) -> Unit,
     onToggleFavorite: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    initialFavoritesOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(HistoryFilter.ALL) }
+    // One-shot seed from the More page's favourites shortcut:
+    // captured once when this page first composes, never stored.
+    var filter by remember {
+        mutableStateOf(
+            if (initialFavoritesOnly) HistoryFilter.FAVORITES
+            else HistoryFilter.ALL
+        )
+    }
     var formatFilter by remember { mutableStateOf<String?>(null) }
     var timeRange by remember {
         mutableStateOf(com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL)

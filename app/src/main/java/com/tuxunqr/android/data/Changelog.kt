@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.49",
+            section(
+                "新功能",
+                "更多頁多了一個「我的收藏」入口：點一下直接進歷史記錄並且只看收藏的那幾條，收藏了多少入口上就寫著多少；還沒有收藏時點進去是空的，照著提示去點星標就行"
+            )
+        ),
+        entry(
             "1.0.48",
             section(
                 "新功能",

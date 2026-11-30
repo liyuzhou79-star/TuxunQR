@@ -367,7 +367,15 @@ fun TuxunQRApp() {
                         onGuide = { navigate(Screen.FeatureGuide) },
                         onHistory = { navigate(Screen.History) },
                         onSettings = { navigate(Screen.Settings) },
-                        onAbout = { navigate(Screen.About) }
+                        onAbout = { navigate(Screen.About) },
+                        favoritesCount = history.count { it.favorite },
+                        onFavorites = {
+                            // Arm the one-shot request, then go:
+                            // the history page consumes it once
+                            // when it first composes.
+                            HistoryNavBus.favoritesRequest.request()
+                            navigate(Screen.History)
+                        }
                     )
                     Screen.FeatureGuide -> FeatureGuideScreen(
                         onBack = { back() },
@@ -388,7 +396,15 @@ fun TuxunQRApp() {
                             }
                         }
                     )
-                    Screen.History -> HistoryScreen(
+                    Screen.History -> {
+                        // Consumed exactly once, when this branch
+                        // first composes; later entries from other
+                        // doors find the flag cleared.
+                        val favoritesSeed = remember {
+                            HistoryNavBus.favoritesRequest.consume()
+                        }
+                        HistoryScreen(
+                        initialFavoritesOnly = favoritesSeed,
                         entries = history,
                         onImportBackup = { imported -> onImportBackup(imported) },
                         backupSettings = settings.snapshot(),
@@ -443,7 +459,8 @@ fun TuxunQRApp() {
                             history = emptyList()
                         },
                         onScan = { navigate(Screen.Scan) }
-                    )
+                        )
+                    }
                     Screen.Themes -> ThemesScreen(
                         current = theme,
                         onPick = {

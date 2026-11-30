@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +58,9 @@ fun MoreScreen(
     onGuide: () -> Unit,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
-    onAbout: () -> Unit
+    onAbout: () -> Unit,
+    favoritesCount: Int = 0,
+    onFavorites: () -> Unit = {}
 ) {
     Scaffold(topBar = { BackTopBar("更多功能", onBack) }) { padding ->
         Column(
@@ -70,6 +73,16 @@ fun MoreScreen(
         ) {
             MoreEntry(Icons.Filled.Apps, "功能導覽", "主要功能都在這裡，能直達的點一下就過去", onGuide)
             MoreEntry(Icons.Filled.History, "歷史記錄", "掃過和做過的都在這裡，可搜、可刪、可導出", onHistory)
+            MoreEntry(
+                Icons.Filled.Star,
+                "我的收藏",
+                if (favoritesCount > 0) {
+                    "收藏的 $favoritesCount 條都在這裡"
+                } else {
+                    "還沒有收藏，點歷史記錄裡的星標就能收進來"
+                },
+                onFavorites
+            )
             MoreEntry(Icons.Filled.Settings, "設置", "掃描、製作、外觀、數據、權限，都分好組了", onSettings)
             MoreEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
         }
