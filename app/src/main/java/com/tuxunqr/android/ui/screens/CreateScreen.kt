@@ -2,6 +2,9 @@ package com.tuxunqr.android.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -170,6 +173,59 @@ fun CreateScreen(
     }
     var lastBatchKey by remember { mutableStateOf<String?>(null) }
     val batchSupported = type == CreateType.TEXT || type == CreateType.BARCODE
+
+    // Batch import (v1.0.37): a picked text file's lines append
+    // into the same batch box state manual typing uses. Reading
+    // runs on IO with every failure funnelled into a snackbar;
+    // the merge rules live in BatchImportLogic.
+    val batchImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val outcome = kotlinx.coroutines.withContext(
+                kotlinx.coroutines.Dispatchers.IO
+            ) {
+                try {
+                    val bytes = context.contentResolver.openInputStream(uri)
+                        ?.use { it.readBytes() }
+                    if (bytes == null ||
+                        bytes.size > com.tuxunqr.android.qr.BatchImportLogic.MAX_FILE_BYTES
+                    ) {
+                        null
+                    } else {
+                        com.tuxunqr.android.qr.BatchImportLogic.merge(
+                            if (type == CreateType.TEXT) text else barcodeInput,
+                            String(bytes, Charsets.UTF_8)
+                        )
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            if (outcome == null) {
+                snackbar.showSnackbar("讀不到這個文件，換一個試試")
+            } else {
+                if (type == CreateType.TEXT) {
+                    text = outcome.text
+                } else {
+                    barcodeInput = outcome.text
+                }
+                batchResults = null
+                snackbar.showSnackbar(
+                    when {
+                        outcome.addedLines == 0 && outcome.truncated ->
+                            "批量框已經滿了（一次最多 50 行），先清掉一些再導入"
+                        outcome.addedLines == 0 ->
+                            "這個文件裡沒有可用的內容"
+                        outcome.truncated ->
+                            "已導入 ${outcome.addedLines} 行，一次最多 50 行，多出的沒有收"
+                        else -> "已導入 ${outcome.addedLines} 行"
+                    }
+                )
+            }
+        }
+    }
 
     // QR appearance options
     var fgChoice by remember { mutableStateOf(draft?.fgChoice ?: "THEME") }
@@ -594,6 +650,13 @@ fun CreateScreen(
                         }
                     )
                 }
+            }
+            if (batchMode && batchSupported) {
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = { batchImportLauncher.launch(arrayOf("text/plain")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("從文件導入") }
             }
             Spacer(Modifier.height(16.dp))
             Row(

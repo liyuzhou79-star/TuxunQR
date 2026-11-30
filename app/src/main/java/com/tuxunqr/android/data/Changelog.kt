@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.37",
+            section(
+                "新功能",
+                "批量生成可以從文件導入了：在製作頁打開批量生成，選一個文本文件，一行一個內容直接讀進批量框，和手動粘貼一樣用；一次最多 50 行，多出來的會提示你"
+            )
+        ),
+        entry(
             "1.0.36",
             section(
                 "新功能",
