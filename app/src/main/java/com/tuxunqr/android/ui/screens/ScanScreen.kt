@@ -1361,7 +1361,13 @@ private fun CameraPreview(
             // no flash unit on this camera; ignore
         }
     }
-    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+    AndroidView(
+        factory = { previewView },
+        modifier = Modifier.fillMaxSize()
+            // The preview is the scan page's core surface; without a
+            // label a screen reader lands on it and hears nothing.
+            .semantics { contentDescription = "相機預覽畫面" }
+    )
 }
 
 @Composable

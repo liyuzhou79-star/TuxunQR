@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.qr.ScanContent
@@ -97,6 +99,12 @@ fun ResultScreen(
         ) {
             AssistChip(
                 onClick = { },
+                // Display-only badge (never an action): strip the
+                // button semantics so a screen reader reads it as
+                // plain text instead of a button that does nothing.
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = "$typeLabel · $formatLabel"
+                },
                 label = { Text("$typeLabel · $formatLabel") }
             )
             Spacer(Modifier.height(16.dp))

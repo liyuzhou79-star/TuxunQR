@@ -41,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.R
@@ -131,7 +133,12 @@ fun ThemeCard(
                 color = borderColor,
                 shape = MaterialTheme.shapes.large
             )
-            .animateContentSize(),
+            .animateContentSize()
+            // Expose the picked state the standard way (the check
+            // icon's "已選" label also rides along in the card's
+            // merged semantics; this is the belt-and-braces proper
+            // property, added by the v1.0.71 accessibility audit).
+            .semantics { this.selected = selected },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
