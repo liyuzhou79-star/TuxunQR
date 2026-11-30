@@ -10,7 +10,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -550,13 +552,11 @@ fun CreateScreen(
         topBar = { BackTopBar("製作QR", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-        ) {
+        // The page body is built as two sections so wide windows
+        // can split them into two columns (form left, preview
+        // right); narrow windows stack them in one scrolling
+        // column, in the original order, unchanged.
+        val formSection: @Composable () -> Unit = {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(CreateType.entries) { item ->
                     FilterChip(
@@ -854,6 +854,9 @@ fun CreateScreen(
                 )
             }
 
+        }
+
+        val previewSection: @Composable () -> Unit = {
             AnimatedVisibility(
                 visible = generatedBitmap != null,
                 enter = scaleIn(initialScale = 0.85f) + fadeIn()
@@ -991,6 +994,36 @@ fun CreateScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(padding)
+        ) {
+            if (com.tuxunqr.android.qr.LayoutLogic.isWide(maxWidth.value.toInt())) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier.weight(1.1f).fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.Top
+                    ) { formSection() }
+                    Column(
+                        modifier = Modifier.weight(0.9f).fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.Top
+                    ) { previewSection() }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp)
+                ) {
+                    formSection()
+                    previewSection()
+                }
+            }
         }
     }
 }

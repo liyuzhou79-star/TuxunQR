@@ -7,8 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -238,6 +241,7 @@ fun TuxunQRApp() {
                 },
                 label = "screen"
             ) { screen ->
+                val renderScreen: @Composable () -> Unit = {
                 when (screen) {
                     Screen.ThemePick -> ThemePickScreen(
                         current = theme,
@@ -482,6 +486,41 @@ fun TuxunQRApp() {
                         onBack = { back() }
                     )
                     Screen.About -> AboutScreen(onBack = { back() })
+                }
+                }
+                // Wide windows: list-type pages render in a centred
+                // column of readable width instead of stretching
+                // edge to edge. Portrait keeps the original layout.
+                val listPage = when (screen) {
+                    Screen.History, Screen.FeatureGuide, Screen.More,
+                    Screen.About, Screen.Themes, Screen.Settings,
+                    Screen.SettingsScan, Screen.SettingsScanHabits,
+                    Screen.SettingsCreate, Screen.SettingsData,
+                    Screen.SettingsPermissions -> true
+                    else -> false
+                }
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val maxContent = com.tuxunqr.android.qr.LayoutLogic
+                        .contentMaxWidthDp(
+                            com.tuxunqr.android.qr.LayoutLogic
+                                .tierFor(maxWidth.value.toInt())
+                        )
+                    if (maxContent != null && listPage) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .widthIn(max = maxContent.dp)
+                                    .fillMaxHeight()
+                            ) { renderScreen() }
+                        }
+                    } else {
+                        renderScreen()
+                    }
                 }
             }
             if (shareError) {

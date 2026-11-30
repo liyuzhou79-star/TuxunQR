@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.33",
+            section(
+                "適配",
+                "橫屏和寬屏下更好用了：掃描頁橫著拿時按鈕排到側邊不擋取景框，歷史記錄、設置這些列表頁在寬屏上內容居中不拉滿，製作QR寬屏時表單和預覽左右分開；豎屏的樣子沒有變"
+            )
+        ),
+        entry(
             "1.0.32",
             section(
                 "檢查與修復",

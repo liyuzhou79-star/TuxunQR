@@ -31,6 +31,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -455,7 +458,15 @@ fun ScanScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+    ) {
+        // Landscape: controls move to a side column so they never
+        // cover the viewfinder; portrait keeps the bottom layout.
+        val landscape = com.tuxunqr.android.qr.LayoutLogic
+            .isLandscape(maxWidth.value.toInt(), maxHeight.value.toInt())
+        val effectiveFrameDp = com.tuxunqr.android.qr.LayoutLogic
+            .scanFrameDp(viewfinderSizeDp, maxHeight.value.toInt(), landscape)
         if (hasPermission) {
             CameraPreview(
                 rig = rig,
@@ -498,7 +509,7 @@ fun ScanScreen(
             )
             ScanOverlay(
                 success = successCode != null || flashItem != null,
-                frameSizeDp = viewfinderSizeDp
+                frameSizeDp = effectiveFrameDp
             )
             focusMarker?.let { (offset, key) ->
                 val ringScale by animateFloatAsState(
@@ -586,12 +597,21 @@ fun ScanScreen(
             }
         }
 
-        // Bottom area: batch bar, zoom slider, controls
+        // Bottom area (portrait) / side column (landscape):
+        // batch bar, zoom slider, controls
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(20.dp),
+            modifier = if (landscape) {
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(340.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            } else {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SnackbarHost(snackbar)
