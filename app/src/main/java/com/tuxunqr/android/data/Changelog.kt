@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.43",
+            section(
+                "新功能",
+                "保存或分享碼圖時可以加一行標題了：製作頁和查看頁都有一個選填的「圖片標題」，填上之後標題會印在碼圖下方，發給別人一看就知道這張碼是幹什麼的；留空不填就還是原來的純碼圖"
+            )
+        ),
+        entry(
             "1.0.42",
             section(
                 "新功能",

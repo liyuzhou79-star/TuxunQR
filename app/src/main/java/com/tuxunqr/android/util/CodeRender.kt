@@ -1,7 +1,13 @@
 package com.tuxunqr.android.util
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.text.StaticLayout
+import android.text.TextPaint
 import com.google.zxing.BarcodeFormat
+import com.tuxunqr.android.qr.CaptionLogic
 import com.tuxunqr.android.qr.QrAndroid
 import com.tuxunqr.android.qr.QrCodec
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
@@ -35,5 +41,45 @@ object CodeRender {
         }
     } catch (e: Exception) {
         null
+    }
+
+    /**
+     * Returns [code] with a one-line caption band appended below it
+     * (white background, dark centred text), or [code] itself when
+     * the caption normalizes to blank. All geometry comes from
+     * CaptionLogic; the band only extends the image downward and
+     * never touches the code or its quiet zone. The caption is a
+     * print-time decoration only — nothing persists it.
+     */
+    fun withCaption(code: Bitmap, rawCaption: String): Bitmap {
+        val caption = CaptionLogic.normalize(rawCaption)
+        if (caption.isEmpty()) return code
+        val width = code.width
+        val textSize = CaptionLogic.textSizePx(width)
+        val band = CaptionLogic.bandHeightPx(width, textSize)
+        val out = Bitmap.createBitmap(
+            width,
+            CaptionLogic.outputHeightPx(code.height, width, caption),
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(code, 0f, 0f, null)
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1B1B1B.toInt()
+            this.textSize = textSize
+        }
+        val sideMargin = CaptionLogic.padPx(width) * 2
+        val layout = StaticLayout.Builder
+            .obtain(caption, 0, caption.length, paint, (width - sideMargin).coerceAtLeast(1))
+            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(1)
+            .setEllipsize(android.text.TextUtils.TruncateAt.END)
+            .build()
+        canvas.save()
+        canvas.translate(sideMargin / 2f, code.height + CaptionLogic.padPx(width).toFloat())
+        layout.draw(canvas)
+        canvas.restore()
+        return out
     }
 }

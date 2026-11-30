@@ -240,6 +240,10 @@ fun CreateScreen(
         )
     }
     var savingAll by remember { mutableStateOf(false) }
+    // Optional one-line caption printed under a saved/shared single
+    // code image. Ephemeral by design: not part of the draft, the
+    // templates or the history — it only rides along with the image.
+    var caption by remember { mutableStateOf("") }
 
     /** The whole form as a draft — used for draft persistence and
      *  for saving the form as a reusable template. */
@@ -992,6 +996,16 @@ fun CreateScreen(
                     Spacer(Modifier.height(16.dp))
                     SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
                     Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = caption,
+                        onValueChange = { caption = it },
+                        label = { Text("圖片標題（可選）") },
+                        supportingText = { Text("保存或分享時印在碼圖下方，留空就是純碼圖") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
@@ -999,7 +1013,9 @@ fun CreateScreen(
                                 val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                                 when (val result = Actions.saveBitmapToDownloads(
                                     context,
-                                    bmp.scaledForSave(generatedFormat, saveSize),
+                                    com.tuxunqr.android.util.CodeRender.withCaption(
+                                        bmp.scaledForSave(generatedFormat, saveSize), caption
+                                    ),
                                     fileName
                                 )) {
                                     is Actions.SaveImageResult.Ok ->
@@ -1015,7 +1031,13 @@ fun CreateScreen(
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
-                                generatedBitmap?.let { Actions.shareBitmap(context, it) }
+                                generatedBitmap?.let {
+                                    Actions.shareBitmap(
+                                        context,
+                                        com.tuxunqr.android.util.CodeRender
+                                            .withCaption(it, caption)
+                                    )
+                                }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = MaterialTheme.shapes.extraLarge
@@ -1479,6 +1501,8 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Same ephemeral save/share caption as the create page.
+    var caption by remember { mutableStateOf("") }
     val isBarcode = format != null && format != "QR_CODE"
     val bitmap = remember(text, format) {
         com.tuxunqr.android.util.CodeRender.render(text, format ?: "QR_CODE")
@@ -1510,6 +1534,16 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = caption,
+                onValueChange = { caption = it },
+                label = { Text("圖片標題（可選）") },
+                supportingText = { Text("保存或分享時印在碼圖下方，留空就是純碼圖") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalButton(
                     onClick = {
@@ -1517,9 +1551,12 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                         val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                         when (val result = Actions.saveBitmapToDownloads(
                             context,
-                            bmp.scaledForSave(
-                                format ?: "QR_CODE",
-                                com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                            com.tuxunqr.android.util.CodeRender.withCaption(
+                                bmp.scaledForSave(
+                                    format ?: "QR_CODE",
+                                    com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                                ),
+                                caption
                             ),
                             fileName
                         )) {
@@ -1535,7 +1572,14 @@ fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("保存到下載") }
                 FilledTonalButton(
-                    onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
+                    onClick = {
+                        bitmap?.let {
+                            Actions.shareBitmap(
+                                context,
+                                com.tuxunqr.android.util.CodeRender.withCaption(it, caption)
+                            )
+                        }
+                    },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("分享") }
