@@ -547,7 +547,7 @@ fun CreateScreen(
     }
 
     Scaffold(
-        topBar = { BackTopBar("製作", onBack) },
+        topBar = { BackTopBar("製作QR", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(

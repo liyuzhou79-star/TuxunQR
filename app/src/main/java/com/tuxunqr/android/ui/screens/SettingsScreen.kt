@@ -301,7 +301,7 @@ fun SettingsCreateScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             Text(
-                "製作 QR 碼時默認用這個等級，製作頁里也能臨時改。等級越高越耐遮擋，碼也越密。",
+                "製作 QR 碼時默認用這個等級，製作頁裡也能臨時改。等級越高越耐遮擋，碼也越密。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp)
