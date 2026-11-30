@@ -296,7 +296,23 @@ fun TuxunQRApp() {
                         },
                         onRecord = { recordScan(it) },
                         onBatchFinish = { onBatchFinish(it) },
-                        onOpenHistory = { navigate(Screen.History) }
+                        onOpenHistory = { navigate(Screen.History) },
+                        latestEntry = history.firstOrNull(),
+                        onOpenLatest = { entry ->
+                            // Same split as the history page: scans
+                            // open their result, creations open the
+                            // code view. Nothing is recorded again.
+                            if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                navigate(Screen.QrView(entry.content, entry.format))
+                            } else {
+                                navigate(
+                                    Screen.Result(
+                                        classifyContent(entry.content, entry.format),
+                                        entry.format
+                                    )
+                                )
+                            }
+                        }
                     )
                     is Screen.Result -> ResultScreen(
                         content = screen.content,

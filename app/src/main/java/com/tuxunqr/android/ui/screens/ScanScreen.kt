@@ -57,6 +57,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
@@ -175,7 +178,9 @@ fun ScanScreen(
     onOpenResult: (DecodedCode) -> Unit,
     onRecord: (DecodedCode) -> Unit,
     onBatchFinish: (List<DecodedCode>) -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    latestEntry: com.tuxunqr.android.data.HistoryEntry? = null,
+    onOpenLatest: (com.tuxunqr.android.data.HistoryEntry) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -642,6 +647,67 @@ fun ScanScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+            // Most-recent-entry strip: newest history row, one tap
+            // opens it (scan → result page, create → code view),
+            // exactly like tapping the row on the history page.
+            // No history yet means no strip at all.
+            val latest = latestEntry
+            if (latest != null) {
+                val summary = remember(latest) {
+                    com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+                        latest,
+                        java.text.SimpleDateFormat(
+                            "MM-dd HH:mm", java.util.Locale.getDefault()
+                        ).format(java.util.Date(latest.timestamp))
+                    )
+                }
+                if (summary != null) {
+                    Card(
+                        onClick = { onOpenLatest(latest) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor =
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (summary.kind ==
+                                    com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
+                                ) {
+                                    Icons.Filled.Create
+                                } else {
+                                    Icons.Filled.QrCodeScanner
+                                },
+                                contentDescription = null
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    summary.contentPreview,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    summary.metaLine,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                Icons.Filled.ChevronRight,
+                                contentDescription = "打開最近一條"
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
             }
             if (continuous) {
                 BatchBar(
