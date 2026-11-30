@@ -79,7 +79,8 @@ private enum class CreateType(val label: String) {
     EMAIL("郵箱"),
     SMS("短信"),
     LOCATION("位置"),
-    BARCODE("條碼")
+    BARCODE("條碼"),
+    EVENT("日曆事件")
 }
 
 private val FG_CHOICES = listOf("THEME", "BLACK", "PURPLE", "PINK", "BLUE")
@@ -141,6 +142,11 @@ fun CreateScreen(
     var smsBody by remember { mutableStateOf(draft?.smsBody ?: "") }
     var latitude by remember { mutableStateOf(draft?.latitude ?: "") }
     var longitude by remember { mutableStateOf(draft?.longitude ?: "") }
+    var eventTitle by remember { mutableStateOf(draft?.eventTitle ?: "") }
+    var eventStart by remember { mutableStateOf(draft?.eventStart ?: "") }
+    var eventEnd by remember { mutableStateOf(draft?.eventEnd ?: "") }
+    var eventLocation by remember { mutableStateOf(draft?.eventLocation ?: "") }
+    var eventDescription by remember { mutableStateOf(draft?.eventDescription ?: "") }
     var barcodeFormat by remember { mutableStateOf(draft?.barcodeFormat ?: "CODE_128") }
     var barcodeInput by remember { mutableStateOf(draft?.barcodeInput ?: "") }
 
@@ -179,6 +185,9 @@ fun CreateScreen(
         telNumber = telNumber, mailAddress = mailAddress,
         mailSubject = mailSubject, smsNumber = smsNumber,
         smsBody = smsBody, latitude = latitude, longitude = longitude,
+        eventTitle = eventTitle, eventStart = eventStart,
+        eventEnd = eventEnd, eventLocation = eventLocation,
+        eventDescription = eventDescription,
         barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
         batchMode = batchMode, fgChoice = fgChoice,
         ecChoice = ecChoice, centerIcon = centerIcon,
@@ -194,6 +203,9 @@ fun CreateScreen(
         telNumber = d.telNumber; mailAddress = d.mailAddress
         mailSubject = d.mailSubject; smsNumber = d.smsNumber
         smsBody = d.smsBody; latitude = d.latitude; longitude = d.longitude
+        eventTitle = d.eventTitle; eventStart = d.eventStart
+        eventEnd = d.eventEnd; eventLocation = d.eventLocation
+        eventDescription = d.eventDescription
         barcodeFormat = d.barcodeFormat; barcodeInput = d.barcodeInput
         batchMode = d.batchMode; fgChoice = d.fgChoice
         ecChoice = d.ecChoice; centerIcon = d.centerIcon
@@ -208,7 +220,8 @@ fun CreateScreen(
     androidx.compose.runtime.LaunchedEffect(
         type, text, url, ssid, wifiPassword, wifiSecurity, name, phone,
         email, org, telNumber, mailAddress, mailSubject, smsNumber,
-        smsBody, latitude, longitude, barcodeFormat, barcodeInput,
+        smsBody, latitude, longitude, eventTitle, eventStart, eventEnd,
+        eventLocation, eventDescription, barcodeFormat, barcodeInput,
         batchMode, fgChoice, ecChoice, centerIcon, saveSize
     ) {
         onDraftChange(snapshotDraft())
@@ -242,6 +255,26 @@ fun CreateScreen(
         else -> null
     }
 
+    // Calendar-event times: strict text shape, plain-language errors.
+    val eventStartMs = remember(eventStart) {
+        if (eventStart.isBlank()) null
+        else com.tuxunqr.android.qr.EventTimeLogic.parse(eventStart)
+    }
+    val eventEndMs = remember(eventEnd) {
+        if (eventEnd.isBlank()) null
+        else com.tuxunqr.android.qr.EventTimeLogic.parse(eventEnd)
+    }
+    val eventError = when {
+        type != CreateType.EVENT -> null
+        eventStart.isNotBlank() && eventStartMs == null ->
+            "開始時間格式不對，按 2026-12-01 10:00 這樣填（年月日 + 時間）"
+        eventEnd.isNotBlank() && eventEndMs == null ->
+            "結束時間格式不對，按 2026-12-01 11:00 這樣填（年月日 + 時間）"
+        eventStartMs != null && eventEndMs != null && eventEndMs <= eventStartMs ->
+            "結束時間要晚於開始時間"
+        else -> null
+    }
+
     val canGenerate = if (batchMode && batchSupported) {
         val raw = if (type == CreateType.TEXT) text else barcodeInput
         com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw).isNotEmpty()
@@ -255,6 +288,8 @@ fun CreateScreen(
         CreateType.SMS -> smsNumber.isNotBlank()
         CreateType.LOCATION -> latValue != null && lngValue != null && locationError == null
         CreateType.BARCODE -> barcodeValidation is BarcodeValidation.Ok
+        CreateType.EVENT -> eventTitle.isNotBlank() && eventStartMs != null &&
+            eventError == null
     }
 
     val generatedBitmap = remember(
@@ -353,6 +388,21 @@ fun CreateScreen(
                         return
                     }
                 }
+            }
+            CreateType.EVENT -> {
+                val begin = eventStartMs
+                if (begin == null || eventError != null) {
+                    formError = eventError ?: "先把開始時間填對"
+                    return
+                }
+                payload = QrBuilders.buildCalendarEvent(
+                    eventTitle,
+                    begin,
+                    if (eventEnd.isBlank()) null else eventEndMs,
+                    eventLocation.ifBlank { null },
+                    eventDescription.ifBlank { null }
+                )
+                format = "QR_CODE"
             }
         }
         // Verify it really encodes before showing anything.
@@ -530,6 +580,20 @@ fun CreateScreen(
                             if (locationError != null) {
                                 Text(
                                     locationError!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                        CreateType.EVENT -> {
+                            Field(value = eventTitle, onValueChange = { eventTitle = it }, label = "標題")
+                            Field(value = eventStart, onValueChange = { eventStart = it }, label = "開始時間（2026-12-01 10:00）")
+                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = "結束時間（可選，不填按 1 小時算）")
+                            Field(value = eventLocation, onValueChange = { eventLocation = it }, label = "地點（可選）")
+                            Field(value = eventDescription, onValueChange = { eventDescription = it }, label = "備註（可選）", multiLine = true)
+                            if (eventError != null) {
+                                Text(
+                                    eventError!!,
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodyMedium
                                 )

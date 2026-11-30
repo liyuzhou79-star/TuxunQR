@@ -376,4 +376,48 @@ object QrBuilders {
     /** geo: payload for the location create type. */
     fun buildGeo(latitude: Double, longitude: Double): String =
         "geo:$latitude,$longitude"
+
+    private fun escapeVEventValue(value: String): String =
+        value.replace("\\", "\\\\")
+            .replace("\n", "\\n")
+            .replace(",", "\\,")
+            .replace(";", "\\;")
+
+    /**
+     * Build a VEVENT payload for the calendar-event create type.
+     * Timestamps are written in UTC with the Z suffix so every
+     * calendar app (and this app's own classifier) reads back the
+     * exact same moment regardless of timezone. [endMs] null means
+     * the form left it blank: the payload then ends one hour after
+     * it begins (see EventTimeLogic.effectiveEnd).
+     */
+    fun buildCalendarEvent(
+        title: String,
+        beginMs: Long,
+        endMs: Long?,
+        location: String?,
+        description: String?
+    ): String {
+        val sb = StringBuilder()
+        sb.append("BEGIN:VEVENT\n")
+        sb.append("SUMMARY:").append(escapeVEventValue(title.trim())).append('\n')
+        sb.append("DTSTART:")
+            .append(EventTimeLogic.formatVEventUtc(beginMs)).append('\n')
+        sb.append("DTEND:")
+            .append(
+                EventTimeLogic.formatVEventUtc(
+                    EventTimeLogic.effectiveEnd(beginMs, endMs)
+                )
+            )
+            .append('\n')
+        if (!location.isNullOrBlank()) {
+            sb.append("LOCATION:").append(escapeVEventValue(location.trim())).append('\n')
+        }
+        if (!description.isNullOrBlank()) {
+            sb.append("DESCRIPTION:")
+                .append(escapeVEventValue(description.trim())).append('\n')
+        }
+        sb.append("END:VEVENT")
+        return sb.toString()
+    }
 }

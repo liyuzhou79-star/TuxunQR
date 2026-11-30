@@ -55,13 +55,23 @@ object RecreateLogic {
                 latitude = parsed.latitude.toString(),
                 longitude = parsed.longitude.toString()
             )
+            is ScanContent.CalendarEvent -> CreateDraft(
+                type = "EVENT",
+                eventTitle = parsed.title,
+                eventStart = parsed.beginMs
+                    ?.let { EventTimeLogic.format(it) } ?: "",
+                eventEnd = parsed.endMs
+                    ?.let { EventTimeLogic.format(it) } ?: "",
+                eventLocation = parsed.location ?: "",
+                eventDescription = parsed.description ?: ""
+            )
             is ScanContent.Url -> CreateDraft(
                 type = "URL",
                 url = parsed.url
             )
-            // Calendar events and anything unrecognised have no
-            // dedicated form; the raw text form reproduces the
-            // payload exactly, so nothing is ever lost.
+            // Anything unrecognised has no dedicated form; the
+            // raw text form reproduces the payload exactly, so
+            // nothing is ever lost.
             else -> CreateDraft(type = "TEXT", text = content)
         }
     }

@@ -26,6 +26,11 @@ data class CreateDraft(
     val smsBody: String = "",
     val latitude: String = "",
     val longitude: String = "",
+    val eventTitle: String = "",
+    val eventStart: String = "",
+    val eventEnd: String = "",
+    val eventLocation: String = "",
+    val eventDescription: String = "",
     val barcodeFormat: String = "CODE_128",
     val barcodeInput: String = "",
     val batchMode: Boolean = false,
@@ -52,6 +57,11 @@ data class CreateDraft(
         put("smsBody", smsBody)
         put("latitude", latitude)
         put("longitude", longitude)
+        put("eventTitle", eventTitle)
+        put("eventStart", eventStart)
+        put("eventEnd", eventEnd)
+        put("eventLocation", eventLocation)
+        put("eventDescription", eventDescription)
         put("barcodeFormat", barcodeFormat)
         put("barcodeInput", barcodeInput)
         put("batchMode", batchMode)
@@ -84,6 +94,11 @@ data class CreateDraft(
                     smsBody = obj.optString("smsBody", ""),
                     latitude = obj.optString("latitude", ""),
                     longitude = obj.optString("longitude", ""),
+                    eventTitle = obj.optString("eventTitle", ""),
+                    eventStart = obj.optString("eventStart", ""),
+                    eventEnd = obj.optString("eventEnd", ""),
+                    eventLocation = obj.optString("eventLocation", ""),
+                    eventDescription = obj.optString("eventDescription", ""),
                     barcodeFormat = obj.optString("barcodeFormat", "CODE_128"),
                     barcodeInput = obj.optString("barcodeInput", ""),
                     batchMode = obj.optBoolean("batchMode", false),

@@ -212,17 +212,13 @@ fun AboutScreen(onBack: () -> Unit) {
                     ) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Text("歷史", style = MaterialTheme.typography.titleMedium)
+                            Text("製作", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 能按時間篩選：全部時間／今天／近 7 天，和搜索、類型、格式篩選可以疊加用",
+                                "· 新增第十種類型「日曆事件」：填標題、開始／結束時間、地點、備註就能生成 QR，別人掃了可以直接加入日曆",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
-                                "· 能換排序：最新優先／最早優先／收藏優先",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                "· 篩到一條不剩時，會講清記錄是被篩掉的（不是丟了），並能一鍵清除篩選",
+                                "· 歷史里掃到的日曆事件，點「再做一個」也能回到製作頁改好再生成",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

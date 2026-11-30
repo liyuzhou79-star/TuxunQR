@@ -27,7 +27,8 @@ object CreateTemplates {
         "EMAIL" to "郵箱",
         "SMS" to "短信",
         "LOCATION" to "位置",
-        "BARCODE" to "條碼"
+        "BARCODE" to "條碼",
+        "EVENT" to "日曆事件"
     )
 
     /** The field a template name should quote for each type. */
@@ -41,6 +42,7 @@ object CreateTemplates {
         "LOCATION" -> listOf(draft.latitude, draft.longitude)
             .filter { it.isNotBlank() }.joinToString(", ")
         "BARCODE" -> draft.barcodeInput
+        "EVENT" -> draft.eventTitle
         else -> draft.text
     }.replace("\n", " ").trim()
 
