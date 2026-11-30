@@ -11,8 +11,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
@@ -41,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.BackTopBar
+import kotlinx.coroutines.launch
 
 /**
  * Settings is a group hub (level 1). Each group opens its own page
@@ -341,10 +346,32 @@ fun SettingsDataScreen(
     historyCount: Int,
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    storageUsage: () -> com.tuxunqr.android.data.StorageLogic.Usage? = { null },
+    onClearShareCache: () -> Long = { 0L }
 ) {
     var confirmClear by remember { mutableStateOf(false) }
-    Scaffold(topBar = { BackTopBar("數據", onBack) }) { padding ->
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Real on-device numbers, read off the main thread on entry and
+    // re-read after anything that changes them (clear cache/history).
+    var usage by remember {
+        mutableStateOf<com.tuxunqr.android.data.StorageLogic.Usage?>(null)
+    }
+    var refreshTick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refreshTick) {
+        usage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                storageUsage()
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+    Scaffold(
+        topBar = { BackTopBar("數據", onBack) },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -352,6 +379,90 @@ fun SettingsDataScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
+            Text(
+                "本機數據",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            val currentUsage = usage
+            if (currentUsage != null) {
+                ListItem(
+                    headlineContent = { Text("歷史記錄") },
+                    supportingContent = {
+                        Text(
+                            "${currentUsage.historyCount} 條 · " +
+                                com.tuxunqr.android.data.StorageLogic
+                                    .formatBytes(currentUsage.historyBytes)
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.History, contentDescription = null) }
+                )
+                ListItem(
+                    headlineContent = { Text("製作模板") },
+                    supportingContent = { Text("${currentUsage.templateCount} 個") },
+                    leadingContent = { Icon(Icons.Filled.QrCode2, contentDescription = null) }
+                )
+                ListItem(
+                    headlineContent = { Text("製作草稿") },
+                    supportingContent = {
+                        Text(
+                            com.tuxunqr.android.data.StorageLogic
+                                .formatBytes(currentUsage.draftBytes)
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.EditNote, contentDescription = null) }
+                )
+                ListItem(
+                    headlineContent = { Text("分享緩存") },
+                    supportingContent = {
+                        Text(
+                            com.tuxunqr.android.data.StorageLogic
+                                .formatBytes(currentUsage.shareCacheBytes) +
+                                "（分享圖片時留下的副本）"
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) }
+                )
+                ListItem(
+                    headlineContent = { Text("合計") },
+                    supportingContent = {
+                        Text(
+                            com.tuxunqr.android.data.StorageLogic
+                                .formatBytes(currentUsage.totalBytes)
+                        )
+                    },
+                    leadingContent = { Icon(Icons.Filled.Storage, contentDescription = null) }
+                )
+                ListItem(
+                    headlineContent = { Text("清理分享緩存") },
+                    supportingContent = { Text("只清分享留下的圖片副本，歷史、設置、模板都不動") },
+                    leadingContent = {
+                        Icon(Icons.Filled.CleaningServices, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable(
+                        enabled = currentUsage.shareCacheBytes > 0
+                    ) {
+                        scope.launch {
+                            val freed = kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.IO
+                            ) {
+                                try {
+                                    onClearShareCache()
+                                } catch (e: Exception) {
+                                    0L
+                                }
+                            }
+                            refreshTick++
+                            snackbar.showSnackbar(
+                                "已清理分享緩存，騰出了 " +
+                                    com.tuxunqr.android.data.StorageLogic
+                                        .formatBytes(freed)
+                            )
+                        }
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             ListItem(
                 headlineContent = { Text("歷史記錄") },
                 supportingContent = { Text("現在有 $historyCount 條，備份、恢復、導出都在歷史頁裡") },
@@ -379,6 +490,7 @@ fun SettingsDataScreen(
                 Button(onClick = {
                     confirmClear = false
                     onClearHistory()
+                    refreshTick++
                 }) { Text("清空") }
             },
             dismissButton = {

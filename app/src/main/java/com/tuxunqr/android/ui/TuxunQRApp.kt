@@ -437,6 +437,23 @@ fun TuxunQRApp() {
                         onClearHistory = {
                             historyStore.clear()
                             history = emptyList()
+                        },
+                        storageUsage = {
+                            com.tuxunqr.android.data.StorageLogic.Usage(
+                                historyCount = historyStore.load().size,
+                                historyBytes = historyStore.fileSizeBytes(),
+                                templateCount = templates.size,
+                                draftBytes = settings.createDraftJson
+                                    ?.toByteArray(Charsets.UTF_8)?.size?.toLong()
+                                    ?: 0L,
+                                shareCacheBytes =
+                                    com.tuxunqr.android.util.Actions
+                                        .shareCacheSizeBytes(context)
+                            )
+                        },
+                        onClearShareCache = {
+                            com.tuxunqr.android.util.Actions
+                                .clearShareCache(context)
                         }
                     )
                     Screen.SettingsPermissions -> PermissionsSettingsScreen(

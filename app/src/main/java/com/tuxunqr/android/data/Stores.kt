@@ -297,6 +297,14 @@ class HistoryStore(context: Context) {
         save(emptyList())
     }
 
+    /** Size of the history file on disk (0 when absent/unreadable). */
+    fun fileSizeBytes(): Long =
+        try {
+            if (file.exists()) file.length() else 0L
+        } catch (e: Exception) {
+            0L
+        }
+
     private fun save(entries: List<HistoryEntry>) {
         try {
             file.writeText(HistoryEntry.listToJson(entries))

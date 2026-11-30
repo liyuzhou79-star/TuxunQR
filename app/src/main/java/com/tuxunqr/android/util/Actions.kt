@@ -309,6 +309,40 @@ object Actions {
         false
     }
 
+    /** Total size of the share-image cache (cacheDir/shared). */
+    fun shareCacheSizeBytes(context: Context): Long {
+        return try {
+            val dir = File(context.cacheDir, "shared")
+            if (!dir.exists()) {
+                0L
+            } else {
+                dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    /**
+     * Delete every share-cache copy and report how many bytes were
+     * freed. Only cacheDir/shared is touched — history, settings,
+     * templates and drafts live elsewhere and are never deleted.
+     */
+    fun clearShareCache(context: Context): Long {
+        return try {
+            val dir = File(context.cacheDir, "shared")
+            if (!dir.exists()) return 0L
+            var freed = 0L
+            dir.walkTopDown().filter { it.isFile }.forEach { file ->
+                val size = file.length()
+                if (file.delete()) freed += size
+            }
+            freed
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
     /**
      * Share a QR bitmap through the system chooser via a cache file.
      * Returns false when anything along the way fails (cache write,

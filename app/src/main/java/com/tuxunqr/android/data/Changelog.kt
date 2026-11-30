@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.26",
+            section(
+                "數據",
+                "設置裡能看到本機數據佔多少了：數據頁會列出歷史記錄、製作草稿和分享緩存各佔多少空間，還能一鍵清理分享緩存（只清分享時留下的圖片副本，歷史和設置都不會動）"
+            )
+        ),
+        entry(
             "1.0.25",
             section(
                 "製作",
