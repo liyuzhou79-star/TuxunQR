@@ -28,6 +28,39 @@ object HistoryExport {
         ExportRow(it.kind, it.format, it.content, it.timestamp, it.favorite)
     }
 
+    /** Which slice of the history an export writes. */
+    enum class ExportScope { ALL, FILTERED }
+
+    /**
+     * Rows for one export: ALL takes the full history in store
+     * order; FILTERED takes the page's currently visible list —
+     * the very list HistoryLogic.filter produced for the screen,
+     * so what the user sees is exactly what gets exported, in the
+     * same order (sort included).
+     */
+    fun rowsForScope(
+        entries: List<HistoryEntry>,
+        visible: List<HistoryEntry>,
+        scope: ExportScope
+    ): List<ExportRow> = when (scope) {
+        ExportScope.ALL -> rowsOf(entries)
+        ExportScope.FILTERED -> rowsOf(visible)
+    }
+
+    /** TXT header for a history export of [count] rows. */
+    fun txtHeader(count: Int): String = "TuxunQR 歷史記錄（共 $count 條）"
+
+    /**
+     * The full document text for [ext] ("csv" / "txt") over rows
+     * already chosen by scope — formatting never forks by scope.
+     */
+    fun textFor(ext: String, rows: List<ExportRow>): String =
+        if (ext == "csv") {
+            formatCsvRows(rows)
+        } else {
+            formatTxtRows(rows, txtHeader(rows.size))
+        }
+
     private fun timeText(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timestamp))
 
@@ -56,7 +89,7 @@ object HistoryExport {
 
     /** Human-readable TXT: one block per entry. */
     fun formatTxt(entries: List<HistoryEntry>): String =
-        formatTxtRows(rowsOf(entries), "TuxunQR 歷史記錄（共 ${entries.size} 條）")
+        formatTxtRows(rowsOf(entries), txtHeader(entries.size))
 
     fun formatTxtRows(rows: List<ExportRow>, header: String): String {
         val sb = StringBuilder()

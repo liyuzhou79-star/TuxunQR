@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -135,6 +137,9 @@ fun HistoryScreen(
     var confirmClear by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<HistoryEntry?>(null) }
     var exportChoice by remember { mutableStateOf(false) }
+    var exportScope by remember {
+        mutableStateOf(HistoryExport.ExportScope.ALL)
+    }
 
     // A deletion only commits once the undo snackbar goes away.
     LaunchedEffect(pendingDelete) {
@@ -281,20 +286,26 @@ fun HistoryScreen(
     }
 
     var pendingExportExt by remember { mutableStateOf<String?>(null) }
+    // The rows to export are snapshotted when the user taps a
+    // format button, so the document picker coming back later
+    // still writes exactly the slice the dialog promised.
+    var pendingExportRows by remember {
+        mutableStateOf<List<HistoryExport.ExportRow>?>(null)
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
         val ext = pendingExportExt
+        val rows = pendingExportRows
         pendingExportExt = null
-        if (uri == null || ext == null) return@rememberLauncherForActivityResult
+        pendingExportRows = null
+        if (uri == null || ext == null || rows == null) {
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val text = if (ext == "csv") {
-                        HistoryExport.formatCsv(entries)
-                    } else {
-                        HistoryExport.formatTxt(entries)
-                    }
+                    val text = HistoryExport.textFor(ext, rows)
                     context.contentResolver.openOutputStream(uri, "w")?.use { out ->
                         out.write(text.toByteArray(Charsets.UTF_8))
                     }
@@ -303,7 +314,7 @@ fun HistoryScreen(
                     false
                 }
             }
-            snackbar.showSnackbar(if (ok) "已導出 ${entries.size} 條記錄" else "導出失敗，請再試一次")
+            snackbar.showSnackbar(if (ok) "已導出 ${rows.size} 條記錄" else "導出失敗，請再試一次")
         }
     }
 
@@ -701,24 +712,50 @@ fun HistoryScreen(
     }
 
     if (exportChoice) {
+        val chosenRows = HistoryExport.rowsForScope(entries, visible, exportScope)
         AlertDialog(
             onDismissRequest = { exportChoice = false },
             title = { Text("導出歷史記錄") },
-            text = { Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間。") },
+            text = {
+                Column {
+                    Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間。")
+                    Spacer(Modifier.height(12.dp))
+                    ExportScopeRow(
+                        label = "全部記錄（${entries.size} 條）",
+                        selected = exportScope == HistoryExport.ExportScope.ALL,
+                        enabled = true,
+                        onClick = { exportScope = HistoryExport.ExportScope.ALL }
+                    )
+                    ExportScopeRow(
+                        label = "目前篩選結果（${visible.size} 條）",
+                        selected = exportScope == HistoryExport.ExportScope.FILTERED,
+                        enabled = visible.isNotEmpty(),
+                        onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
+                    )
+                }
+            },
             confirmButton = {
-                Button(onClick = {
-                    exportChoice = false
-                    pendingExportExt = "csv"
-                    exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
-                }) { Text("CSV") }
+                Button(
+                    onClick = {
+                        exportChoice = false
+                        pendingExportRows = chosenRows
+                        pendingExportExt = "csv"
+                        exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
+                    },
+                    enabled = chosenRows.isNotEmpty()
+                ) { Text("CSV") }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        exportChoice = false
-                        pendingExportExt = "txt"
-                        exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
-                    }) { Text("TXT") }
+                    TextButton(
+                        onClick = {
+                            exportChoice = false
+                            pendingExportRows = chosenRows
+                            pendingExportExt = "txt"
+                            exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
+                        },
+                        enabled = chosenRows.isNotEmpty()
+                    ) { Text("TXT") }
                     TextButton(onClick = { exportChoice = false }) { Text("取消") }
                 }
             }
@@ -752,6 +789,35 @@ private fun GroupHeader(label: String, count: Int) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
     )
+}
+
+/** One selectable scope row in the export dialog: radio + label,
+ *  the whole row tappable, dimmed as one when disabled. */
+@Composable
+private fun ExportScopeRow(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onClick() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    }
 }
 
 @Composable

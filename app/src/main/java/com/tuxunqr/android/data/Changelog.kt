@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.45",
+            section(
+                "新功能",
+                "導出歷史記錄時可以選範圍了：導出全部，或者只導出目前搜尋和篩選出來的那一部分，對話框裡會寫清各有多少條；只想分享其中幾條時，不用再把全部記錄都導出去了"
+            )
+        ),
+        entry(
             "1.0.44",
             section(
                 "檢查與修復",
