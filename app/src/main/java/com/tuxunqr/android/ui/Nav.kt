@@ -36,6 +36,7 @@ sealed interface Screen {
     data object SettingsScan : Screen
     data object SettingsScanHabits : Screen
     data object SettingsCreate : Screen
+    data object SettingsGeneral : Screen
     data object SettingsData : Screen
     data object SettingsPermissions : Screen
     data object About : Screen

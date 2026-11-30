@@ -212,7 +212,8 @@ class UpgradeMigrationDrillTest {
                 "power_save_scan", "create_draft_json",
                 "create_templates_json", "permissions_intro_done",
                 "permissions_declined", "recent_create_types",
-                "scan_continuous", "scan_front_camera"
+                "scan_continuous", "scan_front_camera",
+                "start_destination"
             ),
             SettingsStore.KNOWN_KEYS
         )

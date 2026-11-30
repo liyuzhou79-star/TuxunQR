@@ -142,6 +142,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_SCAN_FRONT_CAMERA, value).apply()
         }
 
+    /**
+     * Where a cold start lands (v1.0.65, see
+     * StartDestinationLogic): the raw stored preference; readers
+     * normalise it through the logic, so anything unexpected
+     * behaves as the home page.
+     */
+    var startDestination: String
+        get() = prefs.getString(KEY_START_DESTINATION, "HOME") ?: "HOME"
+        set(value) {
+            prefs.edit().putString(KEY_START_DESTINATION, value).apply()
+        }
+
     /** Create-page form draft JSON (see CreateDraft); null when empty. */
     var createDraftJson: String?
         get() = prefs.getString(KEY_CREATE_DRAFT, null)
@@ -183,7 +195,8 @@ class SettingsStore(context: Context) {
         autoTorchOnLowLight = autoTorchOnLowLight,
         defaultEcLevel = defaultEcLevel,
         keepScreenOnScan = keepScreenOnScan,
-        powerSaveScan = powerSaveScan
+        powerSaveScan = powerSaveScan,
+        startDestination = startDestination
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -200,6 +213,7 @@ class SettingsStore(context: Context) {
         defaultEcLevel = snapshot.defaultEcLevel
         keepScreenOnScan = snapshot.keepScreenOnScan
         powerSaveScan = snapshot.powerSaveScan
+        startDestination = snapshot.startDestination
     }
 
     companion object {
@@ -217,7 +231,7 @@ class SettingsStore(context: Context) {
             KEY_KEEP_SCREEN_ON, KEY_POWER_SAVE, KEY_CREATE_DRAFT,
             KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED,
             KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
-            KEY_SCAN_FRONT_CAMERA
+            KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION
         )
 
         const val KEY_THEME = "theme"
@@ -239,6 +253,7 @@ class SettingsStore(context: Context) {
         const val KEY_RECENT_CREATE_TYPES = "recent_create_types"
         const val KEY_SCAN_CONTINUOUS = "scan_continuous"
         const val KEY_SCAN_FRONT_CAMERA = "scan_front_camera"
+        const val KEY_START_DESTINATION = "start_destination"
     }
 }
 

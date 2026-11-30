@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.65",
+            section(
+                "新功能",
+                "設置→通用裡可以選打開 App 先到哪一頁了：主頁，或者直接進掃描頁。趕時間掃碼的人選直接掃描，打開就能掃（第一次用的主題和權限步驟還是會先走完）"
+            )
+        ),
+        entry(
             "1.0.64",
             section(
                 "新功能",

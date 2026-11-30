@@ -62,6 +62,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onScanGroup: () -> Unit,
     onCreateGroup: () -> Unit,
+    onGeneralGroup: () -> Unit,
     onThemes: () -> Unit,
     onDataGroup: () -> Unit,
     onPermissions: () -> Unit,
@@ -78,6 +79,7 @@ fun SettingsScreen(
         ) {
             GroupEntry(Icons.Filled.QrCodeScanner, "掃描", "震動、提示音、反色識別、掃描習慣", onScanGroup)
             GroupEntry(Icons.Filled.QrCode2, "製作", "生成 QR 碼時的預設", onCreateGroup)
+            GroupEntry(Icons.Filled.Tune, "通用", "打開 App 時先到哪一頁", onGeneralGroup)
             GroupEntry(Icons.Filled.Palette, "外觀", "主題，當前：$themeLabel", onThemes)
             GroupEntry(Icons.Filled.History, "數據", "歷史記錄、備份、導出、清空", onDataGroup)
             GroupEntry(Icons.Filled.Lock, "權限", "逐項看授權狀態", onPermissions)
@@ -345,6 +347,68 @@ fun SettingsCreateScreen(
                     modifier = Modifier.clickable {
                         ecLevel = level
                         settings.defaultEcLevel = level
+                    }
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Level 2: general behaviour — where opening the app lands. */
+@Composable
+fun SettingsGeneralScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit
+) {
+    var startDestination by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.StartDestinationLogic
+                .preference(settings.startDestination)
+        )
+    }
+    Scaffold(topBar = { BackTopBar("通用", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            Text(
+                "打開 App 時",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Text(
+                "下次打開 TuxunQR 先到哪一頁。第一次使用時的主題和權限步驟還是會先走完。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                com.tuxunqr.android.data.StartDestinationLogic.HOME to
+                    ("主頁" to "先到主頁"),
+                com.tuxunqr.android.data.StartDestinationLogic.SCAN to
+                    ("直接掃描" to "打開就進掃描頁")
+            ).forEach { (value, texts) ->
+                ListItem(
+                    headlineContent = { Text(texts.first) },
+                    supportingContent = { Text(texts.second) },
+                    leadingContent = {
+                        RadioButton(
+                            selected = startDestination == value,
+                            onClick = {
+                                startDestination = value
+                                settings.startDestination = value
+                            }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        startDestination = value
+                        settings.startDestination = value
                     }
                 )
             }

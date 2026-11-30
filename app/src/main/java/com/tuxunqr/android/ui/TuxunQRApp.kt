@@ -39,6 +39,7 @@ import com.tuxunqr.android.ui.screens.ResultScreen
 import com.tuxunqr.android.ui.screens.ScanScreen
 import com.tuxunqr.android.ui.screens.SettingsCreateScreen
 import com.tuxunqr.android.ui.screens.SettingsDataScreen
+import com.tuxunqr.android.ui.screens.SettingsGeneralScreen
 import com.tuxunqr.android.ui.screens.SettingsScanHabitsScreen
 import com.tuxunqr.android.ui.screens.SettingsScanScreen
 import com.tuxunqr.android.ui.screens.SettingsScreen
@@ -71,12 +72,36 @@ fun TuxunQRApp() {
         if (history.isEmpty()) history = loaded
     }
 
-    val startScreen = when {
-        settings.theme == null -> Screen.ThemePick
-        !settings.permissionsIntroDone -> Screen.PermissionsIntro
+    // Cold-start landing (v1.0.65): the first-launch steps win
+    // over the start-page preference, which only decides between
+    // Home and Scan once both steps are done — see
+    // StartDestinationLogic.
+    val startKey = com.tuxunqr.android.data.StartDestinationLogic.startKey(
+        themeChosen = settings.theme != null,
+        permissionsIntroDone = settings.permissionsIntroDone,
+        storedPreference = settings.startDestination
+    )
+    val startScreen = when (startKey) {
+        com.tuxunqr.android.data.StartDestinationLogic.THEME_PICK ->
+            Screen.ThemePick
+        com.tuxunqr.android.data.StartDestinationLogic.PERMISSIONS ->
+            Screen.PermissionsIntro
         else -> Screen.Home
     }
-    var stack by remember { mutableStateOf(listOf(startScreen)) }
+    // Scan-first opens as Home + Scan: the scan page is what the
+    // user sees, and Back from it returns Home instead of leaving
+    // the app.
+    var stack by remember {
+        mutableStateOf(
+            if (startKey ==
+                com.tuxunqr.android.data.StartDestinationLogic.SCAN
+            ) {
+                listOf(Screen.Home, Screen.Scan)
+            } else {
+                listOf(startScreen)
+            }
+        )
+    }
     var forward by remember { mutableStateOf(true) }
     val current = stack.last()
 
@@ -574,6 +599,7 @@ fun TuxunQRApp() {
                         onBack = { back() },
                         onScanGroup = { navigate(Screen.SettingsScan) },
                         onCreateGroup = { navigate(Screen.SettingsCreate) },
+                        onGeneralGroup = { navigate(Screen.SettingsGeneral) },
                         onThemes = { navigate(Screen.Themes) },
                         onDataGroup = { navigate(Screen.SettingsData) },
                         onPermissions = { navigate(Screen.SettingsPermissions) },
@@ -589,6 +615,10 @@ fun TuxunQRApp() {
                         onBack = { back() }
                     )
                     Screen.SettingsCreate -> SettingsCreateScreen(
+                        settings = settings,
+                        onBack = { back() }
+                    )
+                    Screen.SettingsGeneral -> SettingsGeneralScreen(
                         settings = settings,
                         onBack = { back() }
                     )

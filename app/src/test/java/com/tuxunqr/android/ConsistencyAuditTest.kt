@@ -32,7 +32,7 @@ class ConsistencyAuditTest {
                 "theme", "vibrateOnScan", "soundOnScan", "invertScan",
                 "autoCopyOnScan", "autoOpenUrlOnScan", "continuousAutoSave",
                 "viewfinderSize", "autoTorchOnLowLight", "defaultEcLevel",
-                "keepScreenOnScan", "powerSaveScan"
+                "keepScreenOnScan", "powerSaveScan", "startDestination"
             ),
             keys
         )
@@ -48,7 +48,7 @@ class ConsistencyAuditTest {
             autoOpenUrlOnScan = true, continuousAutoSave = false,
             viewfinderSize = "SMALL", autoTorchOnLowLight = true,
             defaultEcLevel = "H", keepScreenOnScan = false,
-            powerSaveScan = true
+            powerSaveScan = true, startDestination = "SCAN"
         )
         assertEquals(snapshot, SettingsSnapshot.fromJson(snapshot.toJson()))
     }
