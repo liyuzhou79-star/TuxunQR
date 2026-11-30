@@ -212,13 +212,17 @@ fun AboutScreen(onBack: () -> Unit) {
                     ) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Text("掃描", style = MaterialTheme.typography.titleMedium)
+                            Text("歷史", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 取景框大小能選小／中／大，在設置 → 掃描裡換，進掃描頁就按新大小顯示",
+                                "· 能按時間篩選：全部時間／今天／近 7 天，和搜索、類型、格式篩選可以疊加用",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
-                                "· 新增「暗光自動開手電筒」（默認關）：太暗時自動開燈，變亮後自動關；你手動關掉後，不會被立刻自動開回來",
+                                "· 能換排序：最新優先／最早優先／收藏優先",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "· 篩到一條不剩時，會講清記錄是被篩掉的（不是丟了），並能一鍵清除篩選",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

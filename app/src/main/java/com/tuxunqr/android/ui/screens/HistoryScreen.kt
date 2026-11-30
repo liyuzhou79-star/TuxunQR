@@ -101,6 +101,12 @@ fun HistoryScreen(
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     var formatFilter by remember { mutableStateOf<String?>(null) }
+    var timeRange by remember {
+        mutableStateOf(com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL)
+    }
+    var sortOrder by remember {
+        mutableStateOf(com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST)
+    }
     var selectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -138,7 +144,11 @@ fun HistoryScreen(
             HistoryFilter.CREATES -> com.tuxunqr.android.data.HistoryLogic.Mode.CREATES
         },
         effectiveFormat,
-        query
+        query,
+        timeRange,
+        nowMs = System.currentTimeMillis(),
+        todayStartMs = todayStart,
+        sort = sortOrder
     )
 
     // Leaving multi-select whenever the history empties out.
@@ -385,6 +395,54 @@ fun HistoryScreen(
                     }
                 }
             }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
+                    FilterChip(
+                        selected = timeRange == range,
+                        onClick = { timeRange = range },
+                        label = {
+                            Text(
+                                when (range) {
+                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL ->
+                                        "全部時間"
+                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY ->
+                                        "今天"
+                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.LAST_7_DAYS ->
+                                        "近 7 天"
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
+                    FilterChip(
+                        selected = sortOrder == order,
+                        onClick = { sortOrder = order },
+                        label = {
+                            Text(
+                                when (order) {
+                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST ->
+                                        "最新優先"
+                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.OLDEST ->
+                                        "最早優先"
+                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.FAVORITES_FIRST ->
+                                        "收藏優先"
+                                }
+                            )
+                        }
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -433,13 +491,29 @@ fun HistoryScreen(
                 }
             }
             if (visible.isEmpty()) {
-                EmptyHistory(onScan = onScan, hasAny = entries.isNotEmpty())
+                EmptyHistory(
+                    onScan = onScan,
+                    kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
+                        entries.size, visible.size
+                    ),
+                    onClearFilters = {
+                        query = ""
+                        filter = HistoryFilter.ALL
+                        formatFilter = null
+                        timeRange = com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
+                    }
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Group headers only make sense in newest-first
+                    // order; other sorts render one flat list.
+                    if (sortOrder ==
+                        com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST
+                    ) {
                     if (todayEntries.isNotEmpty()) {
                         item(key = "group-today") {
                             GroupHeader("今天", todayEntries.size)
@@ -477,6 +551,35 @@ fun HistoryScreen(
                             GroupHeader("更早", earlierEntries.size)
                         }
                         items(earlierEntries, key = { it.id }) { entry ->
+                            HistoryRow(
+                                entry = entry,
+                                modifier = Modifier.animateItem(),
+                                selectionMode = selectMode,
+                                selected = entry.id in selectedIds,
+                                onClick = {
+                                    if (selectMode) {
+                                        selectedIds = if (entry.id in selectedIds) {
+                                            selectedIds - entry.id
+                                        } else {
+                                            selectedIds + entry.id
+                                        }
+                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                        onOpenCreate(entry)
+                                    } else {
+                                        onOpenScan(entry)
+                                    }
+                                },
+                                onDelete = {
+                                    pendingDelete?.let { onDelete(it) }
+                                    pendingDelete = entry
+                                },
+                                onToggleFavorite = { onToggleFavorite(entry) },
+                                onRecreate = { onRecreate(entry) }
+                            )
+                        }
+                    }
+                    } else {
+                        items(visible, key = { it.id }) { entry ->
                             HistoryRow(
                                 entry = entry,
                                 modifier = Modifier.animateItem(),
@@ -564,7 +667,13 @@ private fun GroupHeader(label: String, count: Int) {
 }
 
 @Composable
-private fun EmptyHistory(onScan: () -> Unit, hasAny: Boolean) {
+private fun EmptyHistory(
+    onScan: () -> Unit,
+    kind: com.tuxunqr.android.data.HistoryLogic.EmptyKind,
+    onClearFilters: () -> Unit = {}
+) {
+    val filtered =
+        kind == com.tuxunqr.android.data.HistoryLogic.EmptyKind.FILTERED
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -580,16 +689,21 @@ private fun EmptyHistory(onScan: () -> Unit, hasAny: Boolean) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            if (hasAny) "沒有符合條件的記錄" else "還沒有記錄",
+            if (filtered) "沒有符合條件的記錄" else "還沒有記錄",
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (hasAny) "換個關鍵詞或篩選試試。" else "掃過的、做過的都會自動存在這裡。",
+            if (filtered) "記錄都還在，是被搜索或篩選擋住了。" else "掃過的、做過的都會自動存在這裡。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (!hasAny) {
+        if (filtered) {
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onClearFilters, shape = MaterialTheme.shapes.extraLarge) {
+                Text("清除篩選")
+            }
+        } else {
             Spacer(Modifier.height(16.dp))
             Button(onClick = onScan, shape = MaterialTheme.shapes.extraLarge) {
                 Text("去掃一個")
