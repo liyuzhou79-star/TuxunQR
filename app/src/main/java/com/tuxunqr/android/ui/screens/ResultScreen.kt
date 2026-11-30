@@ -44,7 +44,8 @@ fun ResultScreen(
     content: ScanContent,
     format: String? = null,
     onBack: () -> Unit,
-    onScanAgain: () -> Unit = {}
+    onScanAgain: () -> Unit = {},
+    onEditAsText: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -329,6 +330,18 @@ fun ResultScreen(
                 }
                 SecondaryAction("分享") {
                     Actions.shareText(context, content.raw)
+                }
+                // Plain text / URL results can be carried into the
+                // create page's text form for a quick edit before
+                // making a new code — no copy/paste round trip.
+                // Structured types refill field-by-field through
+                // the history recreate flow instead.
+                val editableText =
+                    com.tuxunqr.android.qr.EditAsTextLogic.editableText(content)
+                if (editableText != null) {
+                    SecondaryAction("改一改再做一個") {
+                        onEditAsText(editableText)
+                    }
                 }
                 // Recreate the same code from the raw payload, so the
                 // user can show or forward the very code they scanned.

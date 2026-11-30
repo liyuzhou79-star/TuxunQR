@@ -318,7 +318,10 @@ fun TuxunQRApp() {
                         content = screen.content,
                         format = screen.format,
                         onBack = { back() },
-                        onScanAgain = { navigate(Screen.Scan) }
+                        onScanAgain = { navigate(Screen.Scan) },
+                        onEditAsText = { text ->
+                            navigate(Screen.Create(prefill = text))
+                        }
                     )
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,

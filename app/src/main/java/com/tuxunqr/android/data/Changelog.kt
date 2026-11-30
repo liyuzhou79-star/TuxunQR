@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.48",
+            section(
+                "新功能",
+                "掃到一段文字或一個網址，結果頁多了一個「改一改再做一個」：點一下就把原文帶到製作頁，改幾個字再生成新碼，不用先複製、再切過去粘貼"
+            )
+        ),
+        entry(
             "1.0.47",
             section(
                 "檢查與修復",
