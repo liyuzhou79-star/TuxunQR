@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.29",
+            section(
+                "檢查與修復",
+                "本版沒有新功能，把全部功能逐項檢查了一遍：每個入口都點得通、每個開關都真生效、備份能把該存的都存上",
+                "檢查中發現選主題時少了點選的輕震反饋，已經補上；現在點主題卡手感和設計時一致了"
+            )
+        ),
+        entry(
             "1.0.28",
             section(
                 "製作",

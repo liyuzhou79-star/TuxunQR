@@ -108,8 +108,16 @@ fun ThemeCard(
     else MaterialTheme.colorScheme.outlineVariant
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interactionSource)
+    val context = androidx.compose.ui.platform.LocalContext.current
     Card(
-        onClick = onClick,
+        onClick = {
+            // The design card asks for a light haptic tap when a
+            // theme card is picked; Feedback.lightTap existed for
+            // exactly this but was never wired up (found in the
+            // v1.0.29 full audit, fixed here at the one shared card).
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         interactionSource = interactionSource,
         modifier = modifier
             .graphicsLayer {
