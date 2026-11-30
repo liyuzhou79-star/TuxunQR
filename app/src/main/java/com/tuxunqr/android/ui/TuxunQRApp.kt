@@ -66,6 +66,20 @@ fun TuxunQRApp() {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val darkTheme = com.tuxunqr.android.data.AppearanceLogic
         .isDark(appearanceMode, systemDark)
+    // v1.0.68 audit: edge-to-edge styles the system bars from the
+    // SYSTEM ui mode, so a manually pinned appearance left the
+    // status / navigation icons the wrong shade for the app's own
+    // bars. Follow the EFFECTIVE dark instead, and re-apply
+    // whenever the mode or the system state flips it.
+    val appView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val window = findActivity(appView.context)?.window
+            ?: return@SideEffect
+        val controller = androidx.core.view
+            .WindowInsetsControllerCompat(window, appView)
+        controller.isAppearanceLightStatusBars = !darkTheme
+        controller.isAppearanceLightNavigationBars = !darkTheme
+    }
     // History loads off the first frame: the home screen renders
     // immediately and the list fills in when the file read lands.
     // Every mutation goes through HistoryStore (which re-reads the
@@ -758,4 +772,16 @@ fun TuxunQRApp() {
             }
         }
     }
+}
+
+/** The hosting Activity behind a (possibly wrapped) context. */
+private fun findActivity(
+    context: android.content.Context
+): android.app.Activity? {
+    var ctx: android.content.Context? = context
+    while (ctx is android.content.ContextWrapper) {
+        if (ctx is android.app.Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }

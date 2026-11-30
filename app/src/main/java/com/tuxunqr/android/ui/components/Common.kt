@@ -147,7 +147,16 @@ fun ThemeCard(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(themeSwatch(choice)),
+                    .background(themeSwatch(choice))
+                    // v1.0.68 audit: the MONO swatch (#1B1B1B) sits
+                    // on the dark card at a measured 1.01:1 — an
+                    // outline ring from the live scheme keeps every
+                    // swatch visible in both modes.
+                    .border(
+                        2.dp,
+                        MaterialTheme.colorScheme.outline,
+                        CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (selected) {
