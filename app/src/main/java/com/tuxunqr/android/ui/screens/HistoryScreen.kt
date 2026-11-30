@@ -119,7 +119,8 @@ fun HistoryScreen(
     onToggleFavorite: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
     onScan: () -> Unit,
-    initialFavoritesOnly: Boolean = false
+    initialFavoritesOnly: Boolean = false,
+    initialTodayOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -134,8 +135,17 @@ fun HistoryScreen(
         )
     }
     var formatFilter by remember { mutableStateOf<String?>(null) }
+    // Same one-shot seed pattern as the favourites filter above:
+    // the home page's today card can ask for the today range once;
+    // it is only the initial value, the chips still change it.
     var timeRange by remember {
-        mutableStateOf(com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL)
+        mutableStateOf(
+            if (initialTodayOnly) {
+                com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY
+            } else {
+                com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
+            }
+        )
     }
     var sortOrder by remember {
         mutableStateOf(com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST)

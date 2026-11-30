@@ -50,4 +50,24 @@ class OneShotFlagTest {
         assertTrue(flag.consume())
         assertFalse(flag.consume())
     }
+
+    /**
+     * v1.0.61: the history bus now carries two independent flags
+     * (favourites from v1.0.49, today from the home page's today
+     * card). Arming or consuming one must never leak into the
+     * other — each instance is its own one-shot.
+     */
+    @Test
+    fun twoFlagsAreIndependent() {
+        val favorites = OneShotFlag()
+        val today = OneShotFlag()
+        favorites.request()
+        assertFalse(today.isPending())
+        assertFalse(today.consume())
+        assertTrue(favorites.consume())
+        today.request()
+        assertFalse(favorites.isPending())
+        assertTrue(today.consume())
+        assertFalse(today.consume())
+    }
 }

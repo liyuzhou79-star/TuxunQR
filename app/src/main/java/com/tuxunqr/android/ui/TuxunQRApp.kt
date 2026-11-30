@@ -289,7 +289,13 @@ fun TuxunQRApp() {
                             onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
                             onClipboardImageDecoded = { onScanDecoded(it) },
                             onMore = { navigate(Screen.More) },
-                            todayCard = todayCard
+                            todayCard = todayCard,
+                            onTodayCard = {
+                                // Same one-shot pattern as the
+                                // favourites shortcut: arm, then go.
+                                HistoryNavBus.todayRequest.request()
+                                navigate(Screen.History)
+                            }
                         )
                     }
                     Screen.Scan -> ScanScreen(
@@ -465,8 +471,12 @@ fun TuxunQRApp() {
                         val favoritesSeed = remember {
                             HistoryNavBus.favoritesRequest.consume()
                         }
+                        val todaySeed = remember {
+                            HistoryNavBus.todayRequest.consume()
+                        }
                         HistoryScreen(
                         initialFavoritesOnly = favoritesSeed,
+                        initialTodayOnly = todaySeed,
                         entries = history,
                         onImportBackup = { imported -> onImportBackup(imported) },
                         backupSettings = settings.snapshot(),

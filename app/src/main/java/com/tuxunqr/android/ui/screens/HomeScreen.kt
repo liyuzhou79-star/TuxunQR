@@ -92,16 +92,18 @@ private fun ClipboardEntry(
 }
 
 /**
- * Display-only "today" card under the three entry cards: today's
- * scan/create counts plus the newest history entry's summary (the
- * wording comes from RecentHistoryLogic, the same place the scan
- * page's recent strip gets it). Not clickable in this version —
- * tapping it does nothing by design. A null summary (no history
- * at all) renders nothing.
+ * "Today" card under the three entry cards: today's scan/create
+ * counts plus the newest history entry's summary (the wording
+ * comes from RecentHistoryLogic, the same place the scan page's
+ * recent strip gets it). Tapping it opens the history page with
+ * the today time range preselected (a one-shot request, see
+ * HistoryNavBus). A null summary (no history at all) renders
+ * nothing.
  */
 @Composable
 private fun TodayCard(
-    summary: com.tuxunqr.android.data.TodayCardLogic.TodaySummary
+    summary: com.tuxunqr.android.data.TodayCardLogic.TodaySummary,
+    onClick: () -> Unit
 ) {
     val latestSummary = remember(summary.latest) {
         com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
@@ -111,8 +113,15 @@ private fun TodayCard(
             ).format(java.util.Date(summary.latest.timestamp))
         )
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(interactionSource)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -133,7 +142,14 @@ private fun TodayCard(
                 Spacer(Modifier.size(8.dp))
                 Text(
                     "今日",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -174,8 +190,9 @@ private fun TodayCard(
  * in order: 識別QR / 製作QR / 更多功能. A small clipboard entry sits
  * under the scan card: it recognises a clipboard image, prefills
  * the create page from clipboard text, and greys out when the
- * clipboard holds neither. Below the three cards sits the
- * display-only today card (nothing at all without history).
+ * clipboard holds neither. Below the three cards sits the today
+ * card (nothing at all without history); tapping it opens the
+ * history page preselected to today.
  */
 @Composable
 fun HomeScreen(
@@ -184,7 +201,8 @@ fun HomeScreen(
     onCreateFromClipboard: (String) -> Unit,
     onClipboardImageDecoded: (com.tuxunqr.android.qr.DecodedCode) -> Unit = {},
     onMore: () -> Unit,
-    todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary? = null
+    todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary? = null,
+    onTodayCard: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -332,7 +350,7 @@ fun HomeScreen(
         )
         if (todayCard != null) {
             Spacer(Modifier.height(16.dp))
-            TodayCard(summary = todayCard)
+            TodayCard(summary = todayCard, onClick = onTodayCard)
         }
         Spacer(Modifier.height(28.dp))
         Text(

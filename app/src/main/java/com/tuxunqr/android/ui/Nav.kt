@@ -54,12 +54,16 @@ object NavTargetBus {
  * One-shot in-app navigation requests between screens: the More
  * page's "我的收藏" shortcut arms [favoritesRequest] right before
  * navigating to the history page, which consumes it once when it
- * first composes and preselects its favourites filter. Nothing
- * here is permanent screen state — entering history from anywhere
- * else finds the flag already cleared.
+ * first composes and preselects its favourites filter; the home
+ * page's today card arms [todayRequest] the same way to preselect
+ * the today time range. The two flags are independent — arming
+ * one never leaks into the other. Nothing here is permanent
+ * screen state — entering history from anywhere else finds the
+ * flags already cleared.
  */
 object HistoryNavBus {
     val favoritesRequest = com.tuxunqr.android.data.OneShotFlag()
+    val todayRequest = com.tuxunqr.android.data.OneShotFlag()
 }
 
 /**
