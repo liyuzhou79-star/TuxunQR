@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.47",
+            section(
+                "檢查與修復",
+                "這次把 App 撐到滿載演練了一遍：歷史記錄存滿 500 條、模板存滿 20 個、批量一次做 50 行、備份文件做到最大檔，逐樣驗過讀寫不丟條、搜尋篩選和近七天圖表在滿載下數字都對，列表滑動的底層也逐處核過。本版沒有新功能"
+            )
+        ),
+        entry(
             "1.0.46",
             section(
                 "新功能",
