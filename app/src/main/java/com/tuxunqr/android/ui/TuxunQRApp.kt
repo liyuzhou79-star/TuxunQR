@@ -150,6 +150,56 @@ fun TuxunQRApp() {
         return history.size - before
     }
 
+    // System shares (ACTION_SEND): an image is recognised through
+    // the same decode path as a gallery pick; text prefills the
+    // create page. Shares stay pending until the first-launch steps
+    // are done, exactly like shortcut targets, so nothing is lost.
+    var shareError by remember { mutableStateOf(false) }
+    val sharedImage = ShareBus.imageUri
+    val sharedText = ShareBus.text
+    LaunchedEffect(sharedImage, sharedText, stack) {
+        if (settings.theme == null || !settings.permissionsIntroDone) {
+            return@LaunchedEffect
+        }
+        val cleaned = com.tuxunqr.android.qr.ShareLogic.cleanText(sharedText)
+        when (com.tuxunqr.android.qr.ShareLogic.resolve(sharedImage != null, cleaned)) {
+            com.tuxunqr.android.qr.ShareLogic.Kind.NONE -> Unit
+            com.tuxunqr.android.qr.ShareLogic.Kind.TEXT -> {
+                ShareBus.imageUri = null
+                ShareBus.text = null
+                navigate(Screen.Create(prefill = cleaned))
+            }
+            com.tuxunqr.android.qr.ShareLogic.Kind.IMAGE -> {
+                val uriString = sharedImage ?: return@LaunchedEffect
+                ShareBus.imageUri = null
+                ShareBus.text = null
+                val decoded = kotlinx.coroutines.withContext(
+                    kotlinx.coroutines.Dispatchers.IO
+                ) {
+                    try {
+                        val source = android.graphics.ImageDecoder.createSource(
+                            context.contentResolver, android.net.Uri.parse(uriString)
+                        )
+                        val bitmap = android.graphics.ImageDecoder
+                            .decodeBitmap(source) { decoder, _, _ ->
+                                decoder.allocator =
+                                    android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                                decoder.isMutableRequired = false
+                            }
+                        com.tuxunqr.android.qr.QrAndroid.decodeBitmap(bitmap)
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                if (decoded != null) {
+                    onScanDecoded(decoded)
+                } else {
+                    shareError = true
+                }
+            }
+        }
+    }
+
     // Launcher shortcuts: jump straight to scan / create once the
     // first-launch steps are done; the target stays pending until then.
     val shortcutTarget = NavTargetBus.target
@@ -335,6 +385,25 @@ fun TuxunQRApp() {
                     )
                     Screen.About -> AboutScreen(onBack = { back() })
                 }
+            }
+            if (shareError) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { shareError = false },
+                    title = {
+                        androidx.compose.material3.Text("沒找到碼")
+                    },
+                    text = {
+                        androidx.compose.material3.Text(
+                            "這張分享來的圖片裡沒找到 QR 碼或條碼。" +
+                                "可以換一張更清楚的圖，或者從相冊導入試試。"
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { shareError = false }
+                        ) { androidx.compose.material3.Text("好") }
+                    }
+                )
             }
         }
     }

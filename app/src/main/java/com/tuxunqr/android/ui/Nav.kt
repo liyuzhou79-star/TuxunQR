@@ -33,3 +33,15 @@ sealed interface Screen {
 object NavTargetBus {
     var target by mutableStateOf<String?>(null)
 }
+
+/**
+ * One-shot payloads from system shares (ACTION_SEND): an image Uri
+ * string to recognise, or plain text to prefill the create page.
+ * MainActivity fills these; TuxunQRApp consumes and clears them.
+ * The image Uri is read through the temporary grant the sending
+ * app issued with the share — no storage permission is involved.
+ */
+object ShareBus {
+    var imageUri by mutableStateOf<String?>(null)
+    var text by mutableStateOf<String?>(null)
+}

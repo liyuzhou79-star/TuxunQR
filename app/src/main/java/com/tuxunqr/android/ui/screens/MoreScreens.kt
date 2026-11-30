@@ -214,14 +214,8 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 保存生成圖可以選大小了：512、1024 或 2048 像素，條碼會按比例縮放不變形\n" +
-                                    "· 批量生成的結果可以一鍵全部保存到下載目錄，存好幾張、失敗幾張都會講清",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text("體驗", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "· 製作頁的輸入會自動留成草稿，離開再回來不丟，接著填就行",
+                                "· 別的 App 可以把圖片分享給 TuxunQR 直接識別：在相冊、瀏覽器或聊天里點分享，選 TuxunQR 就行\n" +
+                                    "· 分享文字給 TuxunQR，會自動帶進製作頁，接着生成 QR 碼",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
