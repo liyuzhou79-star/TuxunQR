@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -182,7 +183,7 @@ fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
             )
             Spacer(Modifier.height(24.dp))
             MoreEntry(
-                androidx.compose.material.icons.Icons.Filled.HelpOutline,
+                Icons.Filled.HelpOutline,
                 "常見問題",
                 "用之前先看看，常見的小問題都在這裡",
                 onFaq
