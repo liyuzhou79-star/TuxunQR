@@ -155,7 +155,7 @@ fun ThemesScreen(
  * collapsible card (collapsed to a one-line version header).
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
     Scaffold(topBar = { BackTopBar("關於", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -179,6 +179,13 @@ fun AboutScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(24.dp))
+            MoreEntry(
+                androidx.compose.material.icons.Icons.Filled.HelpOutline,
+                "常見問題",
+                "用之前先看看，常見的小問題都在這裡",
+                onFaq
             )
             Spacer(Modifier.height(24.dp))
             ChangelogVersionCard(

@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.34",
+            section(
+                "新功能",
+                "關於頁多了「常見問題」：相機權限被拒怎麼辦、保存的圖片在哪裡、掃不到怎麼處理、備份文件怎麼用這些常見小問題，都能在 App 裡離線查到"
+            )
+        ),
+        entry(
             "1.0.33",
             section(
                 "適配",

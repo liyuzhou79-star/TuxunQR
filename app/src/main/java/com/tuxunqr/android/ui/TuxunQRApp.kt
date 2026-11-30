@@ -485,7 +485,13 @@ fun TuxunQRApp() {
                         settings = settings,
                         onBack = { back() }
                     )
-                    Screen.About -> AboutScreen(onBack = { back() })
+                    Screen.About -> AboutScreen(
+                        onBack = { back() },
+                        onFaq = { navigate(Screen.Faq) }
+                    )
+                    Screen.Faq -> com.tuxunqr.android.ui.screens.FaqScreen(
+                        onBack = { back() }
+                    )
                 }
                 }
                 // Wide windows: list-type pages render in a centred
@@ -493,7 +499,7 @@ fun TuxunQRApp() {
                 // edge to edge. Portrait keeps the original layout.
                 val listPage = when (screen) {
                     Screen.History, Screen.FeatureGuide, Screen.More,
-                    Screen.About, Screen.Themes, Screen.Settings,
+                    Screen.About, Screen.Faq, Screen.Themes, Screen.Settings,
                     Screen.SettingsScan, Screen.SettingsScanHabits,
                     Screen.SettingsCreate, Screen.SettingsData,
                     Screen.SettingsPermissions -> true

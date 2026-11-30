@@ -28,6 +28,7 @@ sealed interface Screen {
     data object SettingsData : Screen
     data object SettingsPermissions : Screen
     data object About : Screen
+    data object Faq : Screen
 }
 
 /**
