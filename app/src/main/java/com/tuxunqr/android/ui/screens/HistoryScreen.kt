@@ -726,7 +726,7 @@ fun HistoryScreen(
             title = { Text("導出歷史記錄") },
             text = {
                 Column {
-                    Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間。")
+                    Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間，有備註時也會帶上備註。")
                     Spacer(Modifier.height(12.dp))
                     ExportScopeRow(
                         label = "全部記錄（${entries.size} 條）",
