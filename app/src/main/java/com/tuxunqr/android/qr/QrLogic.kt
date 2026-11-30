@@ -119,7 +119,12 @@ object QrCodec {
 
     /** Encode a 1D barcode. [text] must already be validated/normalised. */
     fun encodeBarcodeMatrix(text: String, format: BarcodeFormat, width: Int = 960, height: Int = 360): BitMatrix {
-        val hints = mapOf(EncodeHintType.MARGIN to 1)
+        // 1D codes need real quiet zones on both sides or readers
+        // cannot find the start/end guards — margin 10 is the ZXing
+        // writer default and round-trips reliably (the QR margin of
+        // 1 leaves under a module of quiet zone and EAN/UPC decoders
+        // reject the result).
+        val hints = mapOf(EncodeHintType.MARGIN to 10)
         return MultiFormatWriter().encode(text, format, width, height, hints)
     }
 
@@ -158,8 +163,55 @@ object QrCodec {
     }
 }
 
+/** Percent-decodes a URI component value (UTF-8). */
+private fun percentDecode(value: String): String {
+    if (!value.contains('%')) return value
+    val bytes = mutableListOf<Byte>()
+    var i = 0
+    while (i < value.length) {
+        val c = value[i]
+        val decoded = if (c == '%' && i + 2 < value.length) {
+            value.substring(i + 1, i + 3).toIntOrNull(16)
+        } else {
+            null
+        }
+        if (decoded != null) {
+            bytes.add(decoded.toByte())
+            i += 3
+        } else {
+            c.toString().toByteArray(Charsets.UTF_8).forEach { bytes.add(it) }
+            i++
+        }
+    }
+    return String(bytes.toByteArray(), Charsets.UTF_8)
+}
+
 /** Classify scanned text using ZXing's own result parsers. */
 fun classifyContent(raw: String, format: String?): ScanContent {
+    // mailto: is split by hand — ZXing's parser does not reliably
+    // extract the subject/body query parameters, and the result
+    // page needs them.
+    if (raw.startsWith("mailto:", ignoreCase = true)) {
+        val rest = raw.substring(7)
+        val queryStart = rest.indexOf('?')
+        val address = if (queryStart >= 0) rest.substring(0, queryStart) else rest
+        if (address.isNotBlank()) {
+            var subject: String? = null
+            var body: String? = null
+            if (queryStart >= 0) {
+                for (pair in rest.substring(queryStart + 1).split('&')) {
+                    val eq = pair.indexOf('=')
+                    if (eq <= 0) continue
+                    val value = percentDecode(pair.substring(eq + 1))
+                    when (pair.substring(0, eq).lowercase()) {
+                        "subject" -> subject = value
+                        "body" -> body = value
+                    }
+                }
+            }
+            return ScanContent.Email(raw, percentDecode(address), subject, body)
+        }
+    }
     val barcodeFormat = try {
         format?.let { BarcodeFormat.valueOf(it) }
     } catch (e: Exception) {
