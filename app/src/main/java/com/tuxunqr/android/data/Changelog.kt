@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.52",
+            section(
+                "改進",
+                "備註跟上了搜尋、導出和圖片卡：在歷史裡搜一句備註裡的話也能找到那條記錄；導出文件在有備註時會多帶備註；存成圖片卡時備註也會印在卡上。備份文件裡的備註也逐項驗過，恢復回來不丟"
+            )
+        ),
+        entry(
             "1.0.51",
             section(
                 "新功能",

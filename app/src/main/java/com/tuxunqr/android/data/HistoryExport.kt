@@ -21,11 +21,13 @@ object HistoryExport {
         val format: String?,
         val content: String,
         val timestamp: Long,
-        val favorite: Boolean = false
+        val favorite: Boolean = false,
+        /** The entry's note (v1.0.52); batch rows never have one. */
+        val note: String = ""
     )
 
     fun rowsOf(entries: List<HistoryEntry>): List<ExportRow> = entries.map {
-        ExportRow(it.kind, it.format, it.content, it.timestamp, it.favorite)
+        ExportRow(it.kind, it.format, it.content, it.timestamp, it.favorite, it.note)
     }
 
     /** Which slice of the history an export writes. */
@@ -74,15 +76,24 @@ object HistoryExport {
     fun formatCsv(entries: List<HistoryEntry>): String = formatCsvRows(rowsOf(entries))
 
     fun formatCsvRows(rows: List<ExportRow>): String {
+        // The 備註 column only exists when at least one row in
+        // this export actually has a note (v1.0.52): an export of
+        // note-less entries stays byte-identical to the old shape.
+        val withNotes = rows.any { it.note.isNotBlank() }
         val sb = StringBuilder()
-        sb.append("類型,格式,內容,時間,收藏\n")
+        sb.append("類型,格式,內容,時間,收藏")
+        if (withNotes) sb.append(",備註")
+        sb.append('\n')
         for (row in rows) {
             sb.append(csvCell(kindLabel(row.kind))).append(',')
                 .append(csvCell(FormatNames.displayName(row.format))).append(',')
                 .append(csvCell(row.content)).append(',')
                 .append(csvCell(timeText(row.timestamp))).append(',')
                 .append(csvCell(if (row.favorite) "是" else "否"))
-                .append('\n')
+            if (withNotes) {
+                sb.append(',').append(csvCell(row.note))
+            }
+            sb.append('\n')
         }
         return sb.toString()
     }
@@ -102,6 +113,11 @@ object HistoryExport {
             if (row.favorite) sb.append(" · 已收藏")
             sb.append('\n')
             sb.append(row.content).append('\n')
+            // A note rides right under its content (v1.0.52);
+            // note-less blocks stay byte-identical to before.
+            if (row.note.isNotBlank()) {
+                sb.append("備註：").append(row.note).append('\n')
+            }
         }
         return sb.toString()
     }

@@ -44,7 +44,13 @@ object ResultCardLogic {
     private fun timeText(ms: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
 
-    fun build(content: ScanContent, format: String?, generatedAtMs: Long): ResultCardModel {
+    fun build(
+        content: ScanContent,
+        format: String?,
+        generatedAtMs: Long,
+        /** The history entry's own note (v1.0.52); blank = no row. */
+        entryNote: String = ""
+    ): ResultCardModel {
         val badge = typeLabel(content) + " · " + FormatNames.displayName(
             format ?: (content as? ScanContent.PlainText)?.format
         )
@@ -90,13 +96,27 @@ object ResultCardLogic {
             is ScanContent.Url -> body = content.url
             is ScanContent.PlainText -> body = content.raw
         }
+        val clampedFields = fields.map { (label, value) ->
+            label to clamp(value, MAX_FIELD_CHARS)
+        }.toMutableList()
+        // With fields on the card, the raw payload rides along
+        // small at the bottom; without fields the body IS the raw.
+        // Decided before the note row is appended, so a note on a
+        // plain-text card does not duplicate the body as raw text.
+        val rawText = if (fields.isNotEmpty()) {
+            clamp(content.raw, MAX_RAW_CHARS)
+        } else {
+            null
+        }
+        // The entry's note is the last field row (v1.0.52).
+        if (entryNote.isNotBlank()) {
+            clampedFields += "備註" to clamp(entryNote, MAX_FIELD_CHARS)
+        }
         return ResultCardModel(
             badge = badge,
-            fields = fields.map { (label, value) -> label to clamp(value, MAX_FIELD_CHARS) },
+            fields = clampedFields,
             body = body?.let { clamp(it, MAX_BODY_CHARS) },
-            // With fields on the card, the raw payload rides along
-            // small at the bottom; without fields the body IS the raw.
-            rawText = if (fields.isNotEmpty()) clamp(content.raw, MAX_RAW_CHARS) else null,
+            rawText = rawText,
             footer = "TuxunQR · " + timeText(generatedAtMs)
         )
     }

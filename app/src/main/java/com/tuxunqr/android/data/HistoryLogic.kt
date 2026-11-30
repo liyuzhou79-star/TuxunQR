@@ -83,8 +83,12 @@ object HistoryLogic {
                 Mode.CREATES -> entry.kind == HistoryEntry.KIND_CREATE
             }
             val formatOk = format == null || entry.format == format
+            // The query matches the entry's own note as well as
+            // its content (v1.0.52), same case-insensitive rule;
+            // note-less entries have "" here and never match.
             val queryOk = query.isBlank() ||
-                entry.content.contains(query, ignoreCase = true)
+                entry.content.contains(query, ignoreCase = true) ||
+                entry.note.contains(query, ignoreCase = true)
             val timeOk = when (timeRange) {
                 TimeRange.ALL -> true
                 TimeRange.TODAY -> entry.timestamp >= todayStartMs

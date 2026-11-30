@@ -463,7 +463,8 @@ fun ResultScreen(
                         ) {
                             com.tuxunqr.android.util.ResultCardRenderer.render(
                                 com.tuxunqr.android.qr.ResultCardLogic.build(
-                                    content, format, System.currentTimeMillis()
+                                    content, format, System.currentTimeMillis(),
+                                    entryNote = note ?: ""
                                 )
                             )
                         }
@@ -492,7 +493,8 @@ fun ResultScreen(
                         ) {
                             com.tuxunqr.android.util.ResultCardRenderer.render(
                                 com.tuxunqr.android.qr.ResultCardLogic.build(
-                                    content, format, System.currentTimeMillis()
+                                    content, format, System.currentTimeMillis(),
+                                    entryNote = note ?: ""
                                 )
                             )
                         }
