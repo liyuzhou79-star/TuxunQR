@@ -625,8 +625,24 @@ fun HistoryScreen(
                                     }
                                 },
                                 onShareContent = {
+                                    // Same share text as the result
+                                    // page: structured entries share
+                                    // readable lines, not the raw
+                                    // machine payload.
                                     com.tuxunqr.android.util.Actions
-                                        .shareText(context, entry.content)
+                                        .shareText(
+                                            context,
+                                            com.tuxunqr.android.qr.ShareTextLogic
+                                                .textFor(
+                                                    com.tuxunqr.android.qr
+                                                        .classifyContent(
+                                                            entry.content,
+                                                            entry.format
+                                                        ),
+                                                    entry.format,
+                                                    entry.note
+                                                )
+                                        )
                                 }
                             )
                         }
@@ -668,8 +684,24 @@ fun HistoryScreen(
                                     }
                                 },
                                 onShareContent = {
+                                    // Same share text as the result
+                                    // page: structured entries share
+                                    // readable lines, not the raw
+                                    // machine payload.
                                     com.tuxunqr.android.util.Actions
-                                        .shareText(context, entry.content)
+                                        .shareText(
+                                            context,
+                                            com.tuxunqr.android.qr.ShareTextLogic
+                                                .textFor(
+                                                    com.tuxunqr.android.qr
+                                                        .classifyContent(
+                                                            entry.content,
+                                                            entry.format
+                                                        ),
+                                                    entry.format,
+                                                    entry.note
+                                                )
+                                        )
                                 }
                             )
                         }
@@ -708,8 +740,24 @@ fun HistoryScreen(
                                     }
                                 },
                                 onShareContent = {
+                                    // Same share text as the result
+                                    // page: structured entries share
+                                    // readable lines, not the raw
+                                    // machine payload.
                                     com.tuxunqr.android.util.Actions
-                                        .shareText(context, entry.content)
+                                        .shareText(
+                                            context,
+                                            com.tuxunqr.android.qr.ShareTextLogic
+                                                .textFor(
+                                                    com.tuxunqr.android.qr
+                                                        .classifyContent(
+                                                            entry.content,
+                                                            entry.format
+                                                        ),
+                                                    entry.format,
+                                                    entry.note
+                                                )
+                                        )
                                 }
                             )
                         }

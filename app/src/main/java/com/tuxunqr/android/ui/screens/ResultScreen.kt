@@ -387,7 +387,15 @@ fun ResultScreen(
                     }
                 }
                 SecondaryAction("分享") {
-                    Actions.shareText(context, content.raw)
+                    // Structured results share human-readable lines
+                    // (ShareTextLogic, same fields as the card image);
+                    // text/URL keep sharing the raw payload verbatim.
+                    Actions.shareText(
+                        context,
+                        com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                            content, format, note ?: ""
+                        )
+                    )
                 }
                 // Plain text / URL results can be carried into the
                 // create page's text form for a quick edit before

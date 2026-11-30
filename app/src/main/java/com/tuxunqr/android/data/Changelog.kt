@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.57",
+            section(
+                "新功能",
+                "掃到 WiFi、名片、日曆事件、位置這類碼，點「分享」時會先整理成人看得懂的文字再發出去（WiFi 帶名稱和密碼、名片逐行列好、事件帶時間和地點），對方收到就能看明白，不用再猜那串原始代碼。文字和網址的分享跟以前一樣，還是原文"
+            )
+        ),
+        entry(
             "1.0.56",
             section(
                 "檢查與修復",
