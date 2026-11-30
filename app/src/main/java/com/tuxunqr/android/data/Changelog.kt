@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.40",
+            section(
+                "新功能",
+                "製作頁每個類型多了一個「填入範例」：不知道怎麼填時點一下，一份能直接生成的範例就填進表單，照著改成你自己的內容就行；填錯了不用怕，提示裡可以一鍵撤銷回填入前的樣子"
+            )
+        ),
+        entry(
             "1.0.39",
             section(
                 "新功能",

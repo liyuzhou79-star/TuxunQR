@@ -45,8 +45,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -891,6 +893,55 @@ fun CreateScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+
+            // Fill-in example (v1.0.40): one tap fills this type's
+            // form with a ready-to-generate example through the
+            // same applyDraft channel templates use. The user's
+            // appearance picks stay untouched, and the snackbar's
+            // undo restores the form exactly as it was.
+            if (!(batchMode && batchSupported)) {
+                Spacer(Modifier.height(16.dp))
+                FilledTonalButton(
+                    onClick = {
+                        val before = snapshotDraft()
+                        val startMs = System.currentTimeMillis() +
+                            7L * 24 * 3_600_000L
+                        val example = com.tuxunqr.android.qr.CreateExamples
+                            .forType(
+                                type.name,
+                                com.tuxunqr.android.qr.EventTimeLogic
+                                    .format(startMs),
+                                com.tuxunqr.android.qr.EventTimeLogic
+                                    .format(
+                                        startMs +
+                                            com.tuxunqr.android.qr
+                                                .EventTimeLogic.ONE_HOUR_MS
+                                    )
+                            )
+                        applyDraft(
+                            example.copy(
+                                fgChoice = fgChoice,
+                                ecChoice = ecChoice,
+                                centerIcon = centerIcon,
+                                saveSize = saveSize,
+                                batchMode = batchMode
+                            )
+                        )
+                        scope.launch {
+                            val result = snackbar.showSnackbar(
+                                message = "已填入範例，可以改成你自己的內容",
+                                actionLabel = "撤銷",
+                                duration = SnackbarDuration.Short
+                            )
+                            if (result == SnackbarResult.ActionPerformed) {
+                                applyDraft(before)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) { Text("填入範例") }
             }
 
             Spacer(Modifier.height(20.dp))
