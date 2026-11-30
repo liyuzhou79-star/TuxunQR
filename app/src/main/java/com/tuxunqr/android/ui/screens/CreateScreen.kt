@@ -295,6 +295,72 @@ fun CreateScreen(
         )
     )
 
+    /**
+     * The payload the current form would generate as a QR code, or
+     * null while the form cannot produce one yet. Read-only mirror
+     * of generate()'s builder calls, used for the capacity estimate;
+     * generate() keeps its own error paths.
+     */
+    fun currentQrPayload(): String? = when (type) {
+        CreateType.TEXT -> text.takeIf { it.isNotBlank() }
+        CreateType.URL -> if (url.isNotBlank()) {
+            QrBuilders.normalizeUrlInput(url)
+        } else {
+            null
+        }
+        CreateType.WIFI -> if (ssid.isNotBlank()) {
+            QrBuilders.buildWifi(ssid, wifiPassword.ifBlank { null }, wifiSecurity)
+        } else {
+            null
+        }
+        CreateType.CONTACT -> if (name.isNotBlank()) {
+            QrBuilders.buildVCard(
+                name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null }
+            )
+        } else {
+            null
+        }
+        CreateType.PHONE -> if (telNumber.isNotBlank()) {
+            QrBuilders.buildTel(telNumber)
+        } else {
+            null
+        }
+        CreateType.EMAIL -> if (mailAddress.isNotBlank()) {
+            QrBuilders.buildMailto(mailAddress, mailSubject.ifBlank { null })
+        } else {
+            null
+        }
+        CreateType.SMS -> if (smsNumber.isNotBlank()) {
+            QrBuilders.buildSms(smsNumber, smsBody.ifBlank { null })
+        } else {
+            null
+        }
+        CreateType.LOCATION -> {
+            val la = latValue
+            val lo = lngValue
+            if (la != null && lo != null && locationError == null) {
+                QrBuilders.buildGeo(la, lo)
+            } else {
+                null
+            }
+        }
+        CreateType.BARCODE -> null
+        CreateType.EVENT -> {
+            val begin = eventStartMs
+            if (eventTitle.isNotBlank() && begin != null && eventError == null) {
+                QrBuilders.buildCalendarEvent(
+                    eventTitle,
+                    begin,
+                    if (eventEnd.isBlank()) null else eventEndMs,
+                    eventLocation.ifBlank { null },
+                    eventDescription.ifBlank { null }
+                )
+            } else {
+                null
+            }
+        }
+    }
+
     val baseCanGenerate = if (batchMode && batchSupported) {
         val raw = if (type == CreateType.TEXT) text else barcodeInput
         com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw).isNotEmpty()
@@ -313,6 +379,28 @@ fun CreateScreen(
     }
     val canGenerate = baseCanGenerate &&
         ((batchMode && batchSupported) || formHints.none { it.error })
+
+    // Capacity estimate (v1.0.25): QR types estimate against the
+    // payload the form would generate; barcodes count characters
+    // against the format limit. Over the limit blocks generation,
+    // sharing one source with the hint line above the button.
+    val capacityEstimate = if ((batchMode && batchSupported) ||
+        type == CreateType.BARCODE
+    ) {
+        null
+    } else {
+        currentQrPayload()?.let {
+            com.tuxunqr.android.qr.CapacityLogic.estimate(it, ecChoice)
+        }
+    }
+    val barcodeOverLimit = type == CreateType.BARCODE &&
+        !(batchMode && batchSupported) &&
+        com.tuxunqr.android.qr.CapacityLogic
+            .barcodeOverLimit(barcodeFormat, barcodeInput)
+    val canGenerateWithCapacity = canGenerate &&
+        capacityEstimate?.status !=
+        com.tuxunqr.android.qr.CapacityLogic.Status.OVER &&
+        !barcodeOverLimit
 
     val generatedBitmap = remember(
         generatedPayload, generatedFormat, fgColorInt, ecChoice, centerIcon, appIconBitmap
@@ -681,12 +769,58 @@ fun CreateScreen(
                 )
             }
 
+            if (capacityEstimate != null) {
+                Spacer(Modifier.height(12.dp))
+                val estimate = capacityEstimate
+                Text(
+                    when (estimate.status) {
+                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                            "內容超出這張碼的容量上限（最多約 " +
+                                "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
+                                " 字節），刪短一點再試"
+                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                            "內容約佔這張碼容量的 ${estimate.usagePercent}%" +
+                                "（$ecChoice 級糾錯），快到上限了"
+                        else ->
+                            "內容約佔這張碼容量的 ${estimate.usagePercent}%" +
+                                "（$ecChoice 級糾錯）"
+                    },
+                    color = when (estimate.status) {
+                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                            MaterialTheme.colorScheme.error
+                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                            MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (type == CreateType.BARCODE && !(batchMode && batchSupported) &&
+                barcodeInput.isNotBlank()
+            ) {
+                val limit = com.tuxunqr.android.qr.CapacityLogic
+                    .barcodeLimit(barcodeFormat)
+                if (limit != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "已填 ${com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)}" +
+                            " 字，這種條碼上限 $limit 字",
+                        color = if (barcodeOverLimit) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
             Spacer(Modifier.height(20.dp))
             val generateInteraction = remember { MutableInteractionSource() }
             val generateScale = rememberPressScale(generateInteraction)
             Button(
                 onClick = { generate() },
-                enabled = canGenerate,
+                enabled = canGenerateWithCapacity,
                 interactionSource = generateInteraction,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .graphicsLayer {

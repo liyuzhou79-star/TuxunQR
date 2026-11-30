@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.25",
+            section(
+                "製作",
+                "製作頁會顯示容量了：生成按鈕上方會告訴你內容大約佔這張碼容量的百分之多少，快滿時變色提醒，超了會直接說明並先攔住，不用等生成失敗才知道；條碼會顯示已填字數和上限"
+            )
+        ),
+        entry(
             "1.0.24",
             section(
                 "主頁",
