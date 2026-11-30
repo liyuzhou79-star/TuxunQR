@@ -105,6 +105,24 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_EC_LEVEL, value).apply()
         }
 
+    /**
+     * Create types the user generated with most recently, most
+     * recent first (see RecentCreateTypes). A device habit like
+     * the draft below: deliberately not part of the backup
+     * snapshot.
+     */
+    var recentCreateTypes: List<String>
+        get() = com.tuxunqr.android.qr.RecentCreateTypes
+            .parseStored(prefs.getString(KEY_RECENT_CREATE_TYPES, null))
+        set(value) {
+            prefs.edit()
+                .putString(
+                    KEY_RECENT_CREATE_TYPES,
+                    com.tuxunqr.android.qr.RecentCreateTypes.toStored(value)
+                )
+                .apply()
+        }
+
     /** Create-page form draft JSON (see CreateDraft); null when empty. */
     var createDraftJson: String?
         get() = prefs.getString(KEY_CREATE_DRAFT, null)
@@ -178,7 +196,8 @@ class SettingsStore(context: Context) {
             KEY_AUTO_COPY, KEY_AUTO_OPEN, KEY_CONT_AUTO_SAVE,
             KEY_EC_LEVEL, KEY_VIEWFINDER, KEY_AUTO_TORCH,
             KEY_KEEP_SCREEN_ON, KEY_POWER_SAVE, KEY_CREATE_DRAFT,
-            KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED
+            KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED,
+            KEY_RECENT_CREATE_TYPES
         )
 
         const val KEY_THEME = "theme"
@@ -197,6 +216,7 @@ class SettingsStore(context: Context) {
         const val KEY_CREATE_TEMPLATES = "create_templates_json"
         const val KEY_PERMS_DONE = "permissions_intro_done"
         const val KEY_PERMS_DECLINED = "permissions_declined"
+        const val KEY_RECENT_CREATE_TYPES = "recent_create_types"
     }
 }
 

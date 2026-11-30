@@ -383,6 +383,12 @@ fun TuxunQRApp() {
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
+                        recentTypeKeys = settings.recentCreateTypes,
+                        onTypeUsed = { key ->
+                            settings.recentCreateTypes =
+                                com.tuxunqr.android.qr.RecentCreateTypes
+                                    .recordUse(settings.recentCreateTypes, key)
+                        },
                         initialDraft = screen.draftOverride
                             ?: com.tuxunqr.android.data.CreateDraft
                                 .fromJson(settings.createDraftJson),

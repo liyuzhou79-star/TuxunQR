@@ -211,7 +211,7 @@ class UpgradeMigrationDrillTest {
                 "auto_torch_on_low_light", "keep_screen_on_scan",
                 "power_save_scan", "create_draft_json",
                 "create_templates_json", "permissions_intro_done",
-                "permissions_declined"
+                "permissions_declined", "recent_create_types"
             ),
             SettingsStore.KNOWN_KEYS
         )

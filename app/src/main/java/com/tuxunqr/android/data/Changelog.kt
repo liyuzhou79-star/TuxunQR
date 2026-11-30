@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.63",
+            section(
+                "新功能",
+                "製作頁的類型順序會記住你最近用過的了：最近生成成功的類型排在前面（最多記 3 個），找常用類型更快；從沒生成過時順序和以前一樣"
+            )
+        ),
+        entry(
             "1.0.62",
             section(
                 "檢查與修復",

@@ -119,6 +119,11 @@ fun CreateScreen(
     templates: List<com.tuxunqr.android.data.CreateTemplate> = emptyList(),
     onSaveTemplate: (com.tuxunqr.android.data.CreateDraft) -> Unit = {},
     onDeleteTemplate: (Long) -> Unit = {},
+    /** Recently used type keys, most recent first (v1.0.63); the
+     *  type row renders them first. Empty = the original order. */
+    recentTypeKeys: List<String> = emptyList(),
+    /** Called once per successful generation with the type key. */
+    onTypeUsed: (String) -> Unit = {},
     onBack: () -> Unit,
     onCreated: (String, String) -> Unit,
     onCreatedBatch: (List<Pair<String, String>>) -> Unit
@@ -514,6 +519,12 @@ fun CreateScreen(
         }
         val planned = com.tuxunqr.android.qr.BatchGenerateLogic.plan(lines, format)
         batchResults = planned
+        if (planned.any {
+                it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+            }
+        ) {
+            onTypeUsed(type.name)
+        }
         generatedPayload = null
         val key = com.tuxunqr.android.qr.BatchGenerateLogic.batchKey(lines, format)
         if (key != lastBatchKey) {
@@ -605,6 +616,7 @@ fun CreateScreen(
         }
         generatedPayload = payload
         generatedFormat = format
+        onTypeUsed(type.name)
         if (payload != lastRecorded) {
             onCreated(payload, format)
             lastRecorded = payload
@@ -620,8 +632,18 @@ fun CreateScreen(
         // right); narrow windows stack them in one scrolling
         // column, in the original order, unchanged.
         val formSection: @Composable () -> Unit = {
+            // Type row order is fixed when the page opens: types
+            // used most recently come first (v1.0.63), the rest
+            // keep the enum order. Recording a use never reshuffles
+            // the row under the user's finger — the new order
+            // applies on the next visit.
+            val orderedCreateTypes = remember(recentTypeKeys) {
+                com.tuxunqr.android.qr.RecentCreateTypes.orderedTypes(
+                    CreateType.entries.map { it.name }, recentTypeKeys
+                ).map { CreateType.valueOf(it) }
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CreateType.entries) { item ->
+                items(orderedCreateTypes) { item ->
                     FilterChip(
                         selected = type == item,
                         onClick = {
