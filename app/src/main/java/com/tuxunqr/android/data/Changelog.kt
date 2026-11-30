@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.24",
+            section(
+                "主頁",
+                "主頁的剪貼板入口能認圖片了：複製了一張帶碼的圖片，入口會變成「識別剪貼板裡的圖片」，點一下直接識別，不用先存相冊再導入；只有文字時還是原來的「從剪貼板製作」"
+            )
+        ),
+        entry(
             "1.0.23",
             section(
                 "檢查與打磨",

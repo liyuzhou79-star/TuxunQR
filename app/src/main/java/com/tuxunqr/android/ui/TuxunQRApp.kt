@@ -262,6 +262,7 @@ fun TuxunQRApp() {
                         onScan = { navigate(Screen.Scan) },
                         onCreate = { navigate(Screen.Create()) },
                         onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
+                        onClipboardImageDecoded = { onScanDecoded(it) },
                         onMore = { navigate(Screen.More) }
                     )
                     Screen.Scan -> ScanScreen(

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Card
@@ -47,28 +48,41 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tuxunqr.android.BuildConfig
 import com.tuxunqr.android.ui.components.AppIconImage
 import com.tuxunqr.android.ui.components.rememberPressScale
+import kotlinx.coroutines.launch
 
-/** Small entry under the scan card: make a QR from the clipboard text. */
+/**
+ * Small entry under the scan card. Three states (see
+ * ClipboardLogic): an image in the clipboard is recognised, plain
+ * text prefills the create page, and an empty clipboard greys out.
+ */
 @Composable
-private fun ClipboardEntry(hasText: Boolean, onClick: () -> Unit) {
+private fun ClipboardEntry(
+    kind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
+    onClick: () -> Unit
+) {
+    val enabled = kind != com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (hasText) 1f else 0.38f)
-            .clickable(enabled = hasText) { onClick() }
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Icon(
-            Icons.Filled.ContentPaste,
+            if (kind == com.tuxunqr.android.qr.ClipboardLogic.Kind.IMAGE) {
+                Icons.Filled.Image
+            } else {
+                Icons.Filled.ContentPaste
+            },
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.size(6.dp))
         Text(
-            if (hasText) "從剪貼板製作" else "從剪貼板製作（剪貼板沒有文字）",
+            com.tuxunqr.android.qr.ClipboardLogic.labelFor(kind),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -79,26 +93,88 @@ private fun ClipboardEntry(hasText: Boolean, onClick: () -> Unit) {
  * Home page in the layout fixed by the product owner: icon + name +
  * version on top, a two-line description, then three big entry cards
  * in order: 識別QR / 製作QR / 更多功能. A small clipboard entry sits
- * under the scan card: greyed out when the clipboard holds no text.
+ * under the scan card: it recognises a clipboard image, prefills
+ * the create page from clipboard text, and greys out when the
+ * clipboard holds neither.
  */
 @Composable
 fun HomeScreen(
     onScan: () -> Unit,
     onCreate: () -> Unit,
     onCreateFromClipboard: (String) -> Unit,
+    onClipboardImageDecoded: (com.tuxunqr.android.qr.DecodedCode) -> Unit = {},
     onMore: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var clipboardHasText by remember { mutableStateOf(false) }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var clipboardKind by remember {
+        mutableStateOf(com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE)
+    }
 
+    // Probe only: look at the clip description's MIME types, never
+    // at the content. The real read happens after a tap.
     fun refreshClipboard() {
-        clipboardHasText = try {
+        clipboardKind = try {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.hasPrimaryClip() &&
-                cm.primaryClipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+            if (!cm.hasPrimaryClip()) {
+                com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
+            } else {
+                val description = cm.primaryClipDescription
+                val hasText =
+                    description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+                val hasImage = (0 until (description?.mimeTypeCount ?: 0)).any { i ->
+                    description?.getMimeType(i)?.startsWith("image/") == true
+                }
+                com.tuxunqr.android.qr.ClipboardLogic.kindFor(hasImage, hasText)
+            }
         } catch (e: Exception) {
-            false
+            com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
+        }
+    }
+
+    /** Read the clipboard image (tap only) and recognise it. */
+    fun recogniseClipboardImage() {
+        scope.launch {
+            var unreadable = false
+            val decoded = kotlinx.coroutines.withContext(
+                kotlinx.coroutines.Dispatchers.IO
+            ) {
+                try {
+                    val cm = context.getSystemService(
+                        Context.CLIPBOARD_SERVICE
+                    ) as ClipboardManager
+                    val uri = cm.primaryClip?.getItemAt(0)?.uri
+                    if (uri == null) {
+                        unreadable = true
+                        null
+                    } else {
+                        val source = android.graphics.ImageDecoder.createSource(
+                            context.contentResolver, uri
+                        )
+                        val bitmap = android.graphics.ImageDecoder
+                            .decodeBitmap(source) { decoder, _, _ ->
+                                decoder.allocator =
+                                    android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                                decoder.isMutableRequired = false
+                            }
+                        com.tuxunqr.android.qr.QrAndroid.decodeBitmap(bitmap)
+                    }
+                } catch (e: Exception) {
+                    unreadable = true
+                    null
+                }
+            }
+            when {
+                decoded != null -> onClipboardImageDecoded(decoded)
+                unreadable -> snackbar.showSnackbar(
+                    com.tuxunqr.android.qr.ClipboardLogic.MSG_UNREADABLE
+                )
+                else -> snackbar.showSnackbar(
+                    com.tuxunqr.android.qr.ClipboardLogic.MSG_NO_CODE
+                )
+            }
         }
     }
     DisposableEffect(lifecycleOwner) {
@@ -108,6 +184,7 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -141,16 +218,20 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(10.dp))
         ClipboardEntry(
-            hasText = clipboardHasText,
+            kind = clipboardKind,
             onClick = {
-                try {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-                    if (!clipText.isNullOrBlank()) {
-                        onCreateFromClipboard(clipText)
+                if (clipboardKind == com.tuxunqr.android.qr.ClipboardLogic.Kind.IMAGE) {
+                    recogniseClipboardImage()
+                } else {
+                    try {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                        if (!clipText.isNullOrBlank()) {
+                            onCreateFromClipboard(clipText)
+                        }
+                    } catch (e: Exception) {
+                        // clipboard refused; the entry just stays a no-op
                     }
-                } catch (e: Exception) {
-                    // clipboard refused; the entry just stays a no-op
                 }
             }
         )
@@ -176,6 +257,11 @@ fun HomeScreen(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
+    }
+        androidx.compose.material3.SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
