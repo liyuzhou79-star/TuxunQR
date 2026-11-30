@@ -800,7 +800,6 @@ private fun EmptyHistory(
     }
 }
 
-@Composable
 /** One animated bar of the weekly chart; zero values keep a faint
  *  baseline stub so the day still visibly occupies its slot. */
 @Composable
@@ -896,6 +895,7 @@ private fun WeeklyChart(
     }
 }
 
+@Composable
 private fun StatCell(label: String, value: Int) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$value", style = MaterialTheme.typography.titleLarge)
