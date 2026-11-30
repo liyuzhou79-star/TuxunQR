@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.46",
+            section(
+                "新功能",
+                "掃到多行文字時，結果頁多了一段「分行複製」：每一行單獨一張小卡，點哪行就複製哪行，不用再把整段複製出去慢慢刪；一行的小段文字不會出現這一段，跟以前一樣"
+            )
+        ),
+        entry(
             "1.0.45",
             section(
                 "新功能",

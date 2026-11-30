@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
@@ -27,8 +28,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.qr.ScanContent
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -180,6 +183,72 @@ fun ResultScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(20.dp)
                         )
+                    }
+                }
+            }
+
+            // Multi-line raw text (plain text / URL results shown as
+            // one blob) gets a line-by-line copy section: one card
+            // per line, tap to copy exactly that line.
+            if (content is ScanContent.PlainText || content is ScanContent.Url) {
+                if (com.tuxunqr.android.qr.LineCopyLogic.hasMultipleLines(content.raw)) {
+                    val copyLines =
+                        com.tuxunqr.android.qr.LineCopyLogic.linesOf(content.raw)
+                    val overflow =
+                        com.tuxunqr.android.qr.LineCopyLogic.overflowCount(content.raw)
+                    Spacer(Modifier.height(20.dp))
+                    Text("分行複製", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "點一行就複製那一行",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        copyLines.forEach { line ->
+                            Card(
+                                onClick = {
+                                    Actions.copyText(context, line.full)
+                                    scope.launch {
+                                        snackbar.showSnackbar("已複製第 ${line.number} 行")
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(
+                                        horizontal = 16.dp, vertical = 12.dp
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "第 ${line.number} 行",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        line.preview,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (overflow > 0) {
+                            Text(
+                                "還有 $overflow 行沒有列出，整段複製可以一次複製全部",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
