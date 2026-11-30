@@ -20,8 +20,11 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -358,7 +361,8 @@ fun SettingsDataScreen(
     onOpenHistory: () -> Unit,
     onClearHistory: () -> Unit,
     storageUsage: () -> com.tuxunqr.android.data.StorageLogic.Usage? = { null },
-    onClearShareCache: () -> Long = { 0L }
+    onClearShareCache: () -> Long = { 0L },
+    usageSummary: com.tuxunqr.android.data.UsageSummaryLogic.Summary? = null
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
@@ -389,6 +393,71 @@ fun SettingsDataScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
+            Text(
+                "使用小結",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            // Derived on-device from the history itself (see
+            // UsageSummaryLogic); an empty history gets one
+            // guidance row instead of a card full of zeroes.
+            val summary = usageSummary
+            if (summary != null) {
+                ListItem(
+                    headlineContent = { Text("累計掃描") },
+                    supportingContent = { Text("${summary.scans} 條") },
+                    leadingContent = {
+                        Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("累計製作") },
+                    supportingContent = { Text("${summary.creates} 條") },
+                    leadingContent = {
+                        Icon(Icons.Filled.QrCode2, contentDescription = null)
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("收藏") },
+                    supportingContent = { Text("${summary.favorites} 條") },
+                    leadingContent = {
+                        Icon(Icons.Filled.Star, contentDescription = null)
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("使用天數") },
+                    supportingContent = { Text("第 ${summary.daysUsed} 天") },
+                    leadingContent = {
+                        Icon(Icons.Filled.DateRange, contentDescription = null)
+                    }
+                )
+                if (summary.topScanFormat != null) {
+                    ListItem(
+                        headlineContent = { Text("最常掃的格式") },
+                        supportingContent = {
+                            Text(
+                                com.tuxunqr.android.qr.FormatNames
+                                    .displayName(summary.topScanFormat) +
+                                    " · ${summary.topScanFormatCount} 條"
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.QrCode, contentDescription = null)
+                        }
+                    )
+                }
+            } else {
+                ListItem(
+                    headlineContent = { Text("還沒有記錄") },
+                    supportingContent = {
+                        Text("掃過或做過之後，這裡會統計你的使用情況")
+                    },
+                    leadingContent = {
+                        Icon(Icons.Filled.History, contentDescription = null)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             Text(
                 "本機數據",
                 style = MaterialTheme.typography.titleMedium,

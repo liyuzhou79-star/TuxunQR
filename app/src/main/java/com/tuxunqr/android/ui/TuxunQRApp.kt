@@ -492,7 +492,27 @@ fun TuxunQRApp() {
                         settings = settings,
                         onBack = { back() }
                     )
-                    Screen.SettingsData -> SettingsDataScreen(
+                    Screen.SettingsData -> {
+                        // Usage summary from the same in-memory
+                        // history the rest of the app renders;
+                        // day boundaries follow the device
+                        // timezone via java.time.
+                        val usageSummary = remember(history) {
+                            val zone = java.time.ZoneId.systemDefault()
+                            com.tuxunqr.android.data.UsageSummaryLogic
+                                .summarize(
+                                    history,
+                                    todayEpochDay = java.time.LocalDate
+                                        .now(zone).toEpochDay(),
+                                    epochDayOf = { ms ->
+                                        java.time.Instant.ofEpochMilli(ms)
+                                            .atZone(zone).toLocalDate()
+                                            .toEpochDay()
+                                    }
+                                )
+                        }
+                        SettingsDataScreen(
+                        usageSummary = usageSummary,
                         historyCount = history.size,
                         onBack = { back() },
                         onOpenHistory = { navigate(Screen.History) },
@@ -517,7 +537,8 @@ fun TuxunQRApp() {
                             com.tuxunqr.android.util.Actions
                                 .clearShareCache(context)
                         }
-                    )
+                        )
+                    }
                     Screen.SettingsPermissions -> PermissionsSettingsScreen(
                         settings = settings,
                         onBack = { back() }

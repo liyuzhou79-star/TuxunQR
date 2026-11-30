@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.50",
+            section(
+                "新功能",
+                "設置的數據頁多了一張「使用小結」卡：累計掃描和製作了多少條、收藏了多少、從第一條記錄算起你用了多少天、最常掃的是哪種格式，一眼看清自己怎麼用這個 App；還沒有任何記錄時不會出現這張卡"
+            )
+        ),
+        entry(
             "1.0.49",
             section(
                 "新功能",
