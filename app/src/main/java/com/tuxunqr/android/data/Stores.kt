@@ -165,7 +165,22 @@ class SettingsStore(context: Context) {
         powerSaveScan = snapshot.powerSaveScan
     }
 
-    private companion object {
+    companion object {
+        /**
+         * Every preference key this store uses, spelled by the
+         * constants themselves (v1.0.41 audit). Renaming any key
+         * would orphan the settings stored under the old name on
+         * every upgraded install, so the drill test pins this set
+         * word for word — a rename turns the test red first.
+         */
+        val KNOWN_KEYS: Set<String> = setOf(
+            KEY_THEME, KEY_VIBRATE, KEY_SOUND, KEY_INVERT,
+            KEY_AUTO_COPY, KEY_AUTO_OPEN, KEY_CONT_AUTO_SAVE,
+            KEY_EC_LEVEL, KEY_VIEWFINDER, KEY_AUTO_TORCH,
+            KEY_KEEP_SCREEN_ON, KEY_POWER_SAVE, KEY_CREATE_DRAFT,
+            KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED
+        )
+
         const val KEY_THEME = "theme"
         const val KEY_VIBRATE = "vibrate_on_scan"
         const val KEY_SOUND = "sound_on_scan"
