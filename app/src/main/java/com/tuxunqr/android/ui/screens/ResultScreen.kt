@@ -41,6 +41,11 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
         is ScanContent.Url -> "網址"
         is ScanContent.Wifi -> "WiFi"
         is ScanContent.Contact -> "名片"
+        is ScanContent.Phone -> "電話"
+        is ScanContent.Email -> "郵箱"
+        is ScanContent.Sms -> "短信"
+        is ScanContent.Geo -> "位置"
+        is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
     }
     val formatLabel = when (content) {
@@ -82,6 +87,47 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
                             content.phones.forEach { add("電話" to it) }
                             content.emails.forEach { add("郵箱" to it) }
                             content.org?.takeIf { it.isNotBlank() }?.let { add("公司" to it) }
+                        }
+                    )
+                }
+                is ScanContent.Phone -> {
+                    InfoCard(lines = listOf("號碼" to content.number))
+                }
+                is ScanContent.Email -> {
+                    InfoCard(
+                        lines = buildList {
+                            add("郵箱" to content.address)
+                            content.subject?.takeIf { it.isNotBlank() }?.let { add("主題" to it) }
+                            content.body?.takeIf { it.isNotBlank() }?.let { add("正文" to it) }
+                        }
+                    )
+                }
+                is ScanContent.Sms -> {
+                    InfoCard(
+                        lines = buildList {
+                            add("號碼" to content.number)
+                            content.body?.takeIf { it.isNotBlank() }?.let { add("內容" to it) }
+                        }
+                    )
+                }
+                is ScanContent.Geo -> {
+                    InfoCard(
+                        lines = buildList {
+                            add("緯度" to content.latitude.toString())
+                            add("經度" to content.longitude.toString())
+                            content.query?.takeIf { it.isNotBlank() }?.let { add("地點" to it) }
+                        }
+                    )
+                }
+                is ScanContent.CalendarEvent -> {
+                    InfoCard(
+                        lines = buildList {
+                            add("標題" to content.title)
+                            content.beginMs?.let { add("開始" to formatTime(it)) }
+                            content.endMs?.let { add("結束" to formatTime(it)) }
+                            content.location?.takeIf { it.isNotBlank() }?.let { add("地點" to it) }
+                            content.description?.takeIf { it.isNotBlank() }
+                                ?.let { add("備註" to it) }
                         }
                     )
                 }
@@ -127,6 +173,31 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
                         scope.launch { snackbar.showSnackbar("沒有找到聯繫人 App") }
                     }
                 }
+                is ScanContent.Phone -> BigAction("撥打電話") {
+                    if (!Actions.dial(context, content.number)) {
+                        scope.launch { snackbar.showSnackbar("沒有能撥號的 App") }
+                    }
+                }
+                is ScanContent.Email -> BigAction("寫郵件") {
+                    if (!Actions.sendEmail(context, content)) {
+                        scope.launch { snackbar.showSnackbar("沒有找到郵件 App") }
+                    }
+                }
+                is ScanContent.Sms -> BigAction("發短信") {
+                    if (!Actions.sendSms(context, content)) {
+                        scope.launch { snackbar.showSnackbar("沒有找到短信 App") }
+                    }
+                }
+                is ScanContent.Geo -> BigAction("在地圖打開") {
+                    if (!Actions.openGeo(context, content)) {
+                        scope.launch { snackbar.showSnackbar("沒有找到地圖 App") }
+                    }
+                }
+                is ScanContent.CalendarEvent -> BigAction("加入日曆") {
+                    if (!Actions.addCalendarEvent(context, content)) {
+                        scope.launch { snackbar.showSnackbar("沒有找到日曆 App") }
+                    }
+                }
                 is ScanContent.PlainText -> BigAction("複製") {
                     Actions.copyText(context, content.raw)
                     scope.launch { snackbar.showSnackbar("已複製") }
@@ -158,6 +229,10 @@ fun ResultScreen(content: ScanContent, onBack: () -> Unit) {
         }
     }
 }
+
+private fun formatTime(ms: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+        .format(java.util.Date(ms))
 
 @Composable
 private fun InfoCard(lines: List<Pair<String, String>>) {

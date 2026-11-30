@@ -1,6 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,15 +31,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,36 +48,67 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.tuxunqr.android.R
+import com.tuxunqr.android.qr.BarcodeLogic
+import com.tuxunqr.android.qr.BarcodeValidation
 import com.tuxunqr.android.qr.QrAndroid
 import com.tuxunqr.android.qr.QrBuilders
 import com.tuxunqr.android.qr.QrCodec
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.themeSwatch
+import com.tuxunqr.android.data.ThemeChoice
 import com.tuxunqr.android.util.Actions
+import com.tuxunqr.android.util.FileNames
 import kotlinx.coroutines.launch
 
 private enum class CreateType(val label: String) {
     TEXT("文字"),
     URL("網址"),
     WIFI("WiFi"),
-    CONTACT("名片")
+    CONTACT("名片"),
+    PHONE("電話"),
+    EMAIL("郵箱"),
+    SMS("短信"),
+    LOCATION("位置"),
+    BARCODE("條碼")
 }
 
-/** 製作QR: build a QR from text / URL / Wi-Fi / contact, save or share it. */
+private val FG_CHOICES = listOf("THEME", "BLACK", "PURPLE", "PINK", "BLUE")
+private val EC_CHOICES = listOf("L", "M", "Q", "H")
+
+private fun ecLevelOf(name: String): ErrorCorrectionLevel = when (name) {
+    "L" -> ErrorCorrectionLevel.L
+    "Q" -> ErrorCorrectionLevel.Q
+    "H" -> ErrorCorrectionLevel.H
+    else -> ErrorCorrectionLevel.M
+}
+
+/**
+ * 製作: build a QR (text / URL / Wi-Fi / contact / phone / email /
+ * SMS / location) or a 1D barcode, then save it to Downloads or
+ * share it. QR colours, error correction and a centre icon are
+ * adjustable and the preview re-renders live.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateScreen(
+    prefill: String? = null,
+    defaultEcLevel: String = "M",
     onBack: () -> Unit,
-    onCreated: (String) -> Unit
+    onCreated: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var type by remember { mutableStateOf(CreateType.TEXT) }
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(prefill ?: "") }
     var url by remember { mutableStateOf("") }
     var ssid by remember { mutableStateOf("") }
     var wifiPassword by remember { mutableStateOf("") }
@@ -83,19 +117,157 @@ fun CreateScreen(
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var org by remember { mutableStateOf("") }
+    var telNumber by remember { mutableStateOf("") }
+    var mailAddress by remember { mutableStateOf("") }
+    var mailSubject by remember { mutableStateOf("") }
+    var smsNumber by remember { mutableStateOf("") }
+    var smsBody by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
+    var barcodeFormat by remember { mutableStateOf("CODE_128") }
+    var barcodeInput by remember { mutableStateOf("") }
 
-    var generatedText by remember { mutableStateOf<String?>(null) }
-    var generatedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var generatedPayload by remember { mutableStateOf<String?>(null) }
+    var generatedFormat by remember { mutableStateOf("QR_CODE") }
+    var lastRecorded by remember { mutableStateOf<String?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    // QR appearance options
+    var fgChoice by remember { mutableStateOf("THEME") }
+    var ecChoice by remember { mutableStateOf(defaultEcLevel) }
+    var centerIcon by remember { mutableStateOf(false) }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val fgColorInt = when (fgChoice) {
+        "BLACK" -> 0xFF000000.toInt()
+        "PURPLE" -> 0xFF6C4CE0.toInt()
+        "PINK" -> 0xFFC2185B.toInt()
+        "BLUE" -> 0xFF1565C0.toInt()
+        else -> colorToArgbInt(primaryColor)
+    }
+    val appIconBitmap = remember(context) {
+        try {
+            BitmapFactory.decodeResource(context.resources, R.drawable.app_icon)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    val barcodeValidation = remember(barcodeFormat, barcodeInput) {
+        if (barcodeInput.isBlank()) null else BarcodeLogic.validate(barcodeFormat, barcodeInput)
+    }
+    val latValue = latitude.toDoubleOrNull()
+    val lngValue = longitude.toDoubleOrNull()
+    val locationError = when {
+        latitude.isBlank() && longitude.isBlank() -> null
+        latValue == null || lngValue == null -> "經緯度要填數字，例如 31.2304 和 121.4737"
+        latValue !in -90.0..90.0 -> "緯度要在 -90 到 90 之間"
+        lngValue !in -180.0..180.0 -> "經度要在 -180 到 180 之間"
+        else -> null
+    }
 
     val canGenerate = when (type) {
         CreateType.TEXT -> text.isNotBlank()
         CreateType.URL -> url.isNotBlank()
         CreateType.WIFI -> ssid.isNotBlank()
         CreateType.CONTACT -> name.isNotBlank()
+        CreateType.PHONE -> telNumber.isNotBlank()
+        CreateType.EMAIL -> mailAddress.isNotBlank()
+        CreateType.SMS -> smsNumber.isNotBlank()
+        CreateType.LOCATION -> latValue != null && lngValue != null && locationError == null
+        CreateType.BARCODE -> barcodeValidation is BarcodeValidation.Ok
+    }
+
+    val generatedBitmap = remember(
+        generatedPayload, generatedFormat, fgColorInt, ecChoice, centerIcon, appIconBitmap
+    ) {
+        val payload = generatedPayload ?: return@remember null
+        try {
+            if (generatedFormat == "QR_CODE") {
+                var bmp = QrAndroid.matrixToBitmap(
+                    QrCodec.encodeQrMatrix(payload, ecLevel = ecLevelOf(ecChoice)),
+                    foreground = fgColorInt
+                )
+                if (centerIcon && appIconBitmap != null) {
+                    bmp = QrAndroid.drawCenterIcon(bmp, appIconBitmap)
+                }
+                bmp
+            } else {
+                QrAndroid.matrixToBitmap(
+                    QrCodec.encodeBarcodeMatrix(
+                        payload, BarcodeFormat.valueOf(generatedFormat)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun generate() {
+        formError = null
+        val payload: String
+        val format: String
+        when (type) {
+            CreateType.TEXT -> { payload = text; format = "QR_CODE" }
+            CreateType.URL -> { payload = QrBuilders.normalizeUrlInput(url); format = "QR_CODE" }
+            CreateType.WIFI -> {
+                payload = QrBuilders.buildWifi(ssid, wifiPassword.ifBlank { null }, wifiSecurity)
+                format = "QR_CODE"
+            }
+            CreateType.CONTACT -> {
+                payload = QrBuilders.buildVCard(
+                    name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null }
+                )
+                format = "QR_CODE"
+            }
+            CreateType.PHONE -> { payload = QrBuilders.buildTel(telNumber); format = "QR_CODE" }
+            CreateType.EMAIL -> {
+                payload = QrBuilders.buildMailto(mailAddress, mailSubject.ifBlank { null })
+                format = "QR_CODE"
+            }
+            CreateType.SMS -> {
+                payload = QrBuilders.buildSms(smsNumber, smsBody.ifBlank { null })
+                format = "QR_CODE"
+            }
+            CreateType.LOCATION -> {
+                val la = latValue; val lo = lngValue
+                if (la == null || lo == null) {
+                    formError = locationError ?: "經緯度要填數字"
+                    return
+                }
+                payload = QrBuilders.buildGeo(la, lo); format = "QR_CODE"
+            }
+            CreateType.BARCODE -> {
+                when (val v = BarcodeLogic.validate(barcodeFormat, barcodeInput)) {
+                    is BarcodeValidation.Ok -> { payload = v.value; format = barcodeFormat }
+                    is BarcodeValidation.Error -> {
+                        formError = v.message
+                        return
+                    }
+                }
+            }
+        }
+        // Verify it really encodes before showing anything.
+        try {
+            if (format == "QR_CODE") {
+                QrCodec.encodeQrMatrix(payload, ecLevel = ecLevelOf(ecChoice))
+            } else {
+                QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
+            }
+        } catch (e: Exception) {
+            formError = "內容太長或格式不支持，這張碼生成不了"
+            return
+        }
+        generatedPayload = payload
+        generatedFormat = format
+        if (payload != lastRecorded) {
+            onCreated(payload, format)
+            lastRecorded = payload
+        }
     }
 
     Scaffold(
-        topBar = { BackTopBar("製作QR", onBack) },
+        topBar = { BackTopBar("製作", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
@@ -105,22 +277,17 @@ fun CreateScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                CreateType.entries.forEachIndexed { index, item ->
-                    SegmentedButton(
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(CreateType.entries) { item ->
+                    FilterChip(
                         selected = type == item,
                         onClick = {
                             type = item
-                            generatedText = null
-                            generatedBitmap = null
+                            generatedPayload = null
+                            formError = null
                         },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = CreateType.entries.size
-                        )
-                    ) {
-                        Text(item.label)
-                    }
+                        label = { Text(item.label) }
+                    )
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -149,37 +316,71 @@ fun CreateScreen(
                             Field(value = email, onValueChange = { email = it }, label = "郵箱（可選）")
                             Field(value = org, onValueChange = { org = it }, label = "公司（可選）")
                         }
+                        CreateType.PHONE -> {
+                            Field(value = telNumber, onValueChange = { telNumber = it }, label = "電話號碼")
+                        }
+                        CreateType.EMAIL -> {
+                            Field(value = mailAddress, onValueChange = { mailAddress = it }, label = "郵箱地址")
+                            Field(value = mailSubject, onValueChange = { mailSubject = it }, label = "主題（可選）")
+                        }
+                        CreateType.SMS -> {
+                            Field(value = smsNumber, onValueChange = { smsNumber = it }, label = "手機號碼")
+                            Field(value = smsBody, onValueChange = { smsBody = it }, label = "短信內容（可選）", multiLine = true)
+                        }
+                        CreateType.LOCATION -> {
+                            Field(value = latitude, onValueChange = { latitude = it }, label = "緯度（例如 31.2304）")
+                            Field(value = longitude, onValueChange = { longitude = it }, label = "經度（例如 121.4737）")
+                            if (locationError != null) {
+                                Text(
+                                    locationError!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                        CreateType.BARCODE -> {
+                            BarcodeFormatDropdown(selected = barcodeFormat, onSelect = { barcodeFormat = it })
+                            Field(value = barcodeInput, onValueChange = { barcodeInput = it }, label = "條碼內容")
+                            when (val v = barcodeValidation) {
+                                is BarcodeValidation.Error -> Text(
+                                    v.message,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                    Text(
+                                        "將按 ${v.value} 生成（已自動補校驗位或轉大寫）",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                                null -> Unit
+                            }
+                        }
                     }
                 }
             }
 
+            if (formError != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    formError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
             Spacer(Modifier.height(20.dp))
             Button(
-                onClick = {
-                    val payload = when (type) {
-                        CreateType.TEXT -> text
-                        CreateType.URL -> QrBuilders.normalizeUrlInput(url)
-                        CreateType.WIFI -> QrBuilders.buildWifi(ssid, wifiPassword.ifBlank { null }, wifiSecurity)
-                        CreateType.CONTACT -> QrBuilders.buildVCard(
-                            name,
-                            phone.ifBlank { null },
-                            email.ifBlank { null },
-                            org.ifBlank { null }
-                        )
-                    }
-                    try {
-                        generatedBitmap = QrAndroid.matrixToBitmap(QrCodec.encodeQrMatrix(payload))
-                        generatedText = payload
-                        onCreated(payload)
-                    } catch (e: Exception) {
-                        scope.launch { snackbar.showSnackbar("內容太長，這張 QR 裝不下") }
-                    }
-                },
+                onClick = { generate() },
                 enabled = canGenerate,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = MaterialTheme.shapes.extraLarge
             ) {
-                Text("生成 QR 碼", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (type == CreateType.BARCODE) "生成條碼" else "生成 QR 碼",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
 
             AnimatedVisibility(
@@ -188,24 +389,36 @@ fun CreateScreen(
             ) {
                 Column {
                     Spacer(Modifier.height(24.dp))
-                    QrBitmapCard(bitmap = generatedBitmap)
+                    if (generatedFormat == "QR_CODE") {
+                        QrAppearanceOptions(
+                            fgChoice = fgChoice,
+                            onFgChoice = { fgChoice = it },
+                            ecChoice = ecChoice,
+                            onEcChoice = { ecChoice = it },
+                            centerIcon = centerIcon,
+                            onCenterIcon = { centerIcon = it }
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    CodeBitmapCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
                                 val bmp = generatedBitmap ?: return@FilledTonalButton
-                                val ok = Actions.saveBitmapToGallery(
-                                    context, bmp, "tuxunqr-${System.currentTimeMillis()}.png"
-                                )
-                                scope.launch {
-                                    snackbar.showSnackbar(
-                                        if (ok) "已保存到相冊 Pictures/TuxunQR" else "保存失敗"
-                                    )
+                                val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                                when (val result = Actions.saveBitmapToDownloads(context, bmp, fileName)) {
+                                    is Actions.SaveImageResult.Ok ->
+                                        scope.launch {
+                                            snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                        }
+                                    is Actions.SaveImageResult.Failed ->
+                                        scope.launch { snackbar.showSnackbar(result.reason) }
                                 }
                             },
                             modifier = Modifier.weight(1f).height(52.dp),
                             shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("保存到相冊") }
+                        ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
                                 generatedBitmap?.let { Actions.shareBitmap(context, it) }
@@ -217,6 +430,72 @@ fun CreateScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+private fun colorToArgbInt(color: Color): Int {
+    return android.graphics.Color.argb(
+        (color.alpha * 255).toInt(),
+        (color.red * 255).toInt(),
+        (color.green * 255).toInt(),
+        (color.blue * 255).toInt()
+    )
+}
+
+@Composable
+private fun QrAppearanceOptions(
+    fgChoice: String,
+    onFgChoice: (String) -> Unit,
+    ecChoice: String,
+    onEcChoice: (String) -> Unit,
+    centerIcon: Boolean,
+    onCenterIcon: (Boolean) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("顏色", style = MaterialTheme.typography.titleSmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(FG_CHOICES) { choice ->
+                FilterChip(
+                    selected = fgChoice == choice,
+                    onClick = { onFgChoice(choice) },
+                    label = {
+                        Text(
+                            when (choice) {
+                                "THEME" -> "跟隨主題"
+                                "BLACK" -> "黑"
+                                "PURPLE" -> "紫"
+                                "PINK" -> "粉"
+                                else -> "藍"
+                            }
+                        )
+                    }
+                )
+            }
+        }
+        Text("糾錯等級（越高越耐遮擋，碼也越密）", style = MaterialTheme.typography.titleSmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(EC_CHOICES) { choice ->
+                FilterChip(
+                    selected = ecChoice == choice,
+                    onClick = { onEcChoice(choice) },
+                    label = { Text(choice) }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("中心放 App 圖標", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "好看，但會蓋住中間一塊，建議糾錯選 Q 或 H",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = centerIcon, onCheckedChange = onCenterIcon)
         }
     }
 }
@@ -273,43 +552,95 @@ private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-/** White rounded card holding a generated QR bitmap. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QrBitmapCard(bitmap: Bitmap?) {
+private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it }
+    ) {
+        OutlinedTextField(
+            value = BarcodeLogic.label(selected),
+            onValueChange = { },
+            readOnly = true,
+            label = { Text("條碼格式") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            shape = MaterialTheme.shapes.medium
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            BarcodeLogic.SUPPORTED.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(BarcodeLogic.label(option)) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** White rounded card holding a generated code bitmap (QR or 1D barcode). */
+@Composable
+fun CodeBitmapCard(bitmap: Bitmap?, wide: Boolean = false) {
     if (bitmap == null) return
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = "生成的 QR 碼",
-                modifier = Modifier.size(240.dp)
-            )
+            if (wide) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "生成的條碼",
+                    modifier = Modifier.fillMaxWidth().height(110.dp)
+                )
+            } else {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "生成的 QR 碼",
+                    modifier = Modifier.size(240.dp)
+                )
+            }
         }
     }
 }
 
-/** Reopen a created QR from history: big image + raw text + save/share. */
+/** Backwards-compatible name used elsewhere. */
 @Composable
-fun QrViewScreen(text: String, onBack: () -> Unit) {
+fun QrBitmapCard(bitmap: Bitmap?) = CodeBitmapCard(bitmap, wide = false)
+
+/** Reopen a created code from history: big image + raw text + save/share. */
+@Composable
+fun QrViewScreen(text: String, format: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val bitmap = remember(text) {
+    val isBarcode = format != null && format != "QR_CODE"
+    val bitmap = remember(text, format) {
         try {
-            QrAndroid.matrixToBitmap(QrCodec.encodeQrMatrix(text))
+            if (isBarcode) {
+                QrAndroid.matrixToBitmap(
+                    QrCodec.encodeBarcodeMatrix(text, BarcodeFormat.valueOf(format!!))
+                )
+            } else {
+                QrAndroid.matrixToBitmap(QrCodec.encodeQrMatrix(text))
+            }
         } catch (e: Exception) {
             null
         }
     }
     Scaffold(
-        topBar = { BackTopBar("查看 QR 碼", onBack) },
+        topBar = { BackTopBar(if (isBarcode) "查看條碼" else "查看 QR 碼", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
@@ -319,7 +650,7 @@ fun QrViewScreen(text: String, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-            QrBitmapCard(bitmap = bitmap)
+            CodeBitmapCard(bitmap = bitmap, wide = isBarcode)
             Spacer(Modifier.height(16.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,16 +670,19 @@ fun QrViewScreen(text: String, onBack: () -> Unit) {
                 FilledTonalButton(
                     onClick = {
                         val bmp = bitmap ?: return@FilledTonalButton
-                        val ok = Actions.saveBitmapToGallery(
-                            context, bmp, "tuxunqr-${System.currentTimeMillis()}.png"
-                        )
-                        scope.launch {
-                            snackbar.showSnackbar(if (ok) "已保存到相冊" else "保存失敗")
+                        val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                        when (val result = Actions.saveBitmapToDownloads(context, bmp, fileName)) {
+                            is Actions.SaveImageResult.Ok ->
+                                scope.launch {
+                                    snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                }
+                            is Actions.SaveImageResult.Failed ->
+                                scope.launch { snackbar.showSnackbar(result.reason) }
                         }
                     },
                     modifier = Modifier.weight(1f).height(52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("保存到相冊") }
+                ) { Text("保存到下載") }
                 FilledTonalButton(
                     onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
                     modifier = Modifier.weight(1f).height(52.dp),

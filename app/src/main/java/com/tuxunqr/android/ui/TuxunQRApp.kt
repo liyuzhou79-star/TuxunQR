@@ -10,6 +10,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,9 +28,15 @@ import com.tuxunqr.android.ui.screens.CreateScreen
 import com.tuxunqr.android.ui.screens.HistoryScreen
 import com.tuxunqr.android.ui.screens.HomeScreen
 import com.tuxunqr.android.ui.screens.MoreScreen
+import com.tuxunqr.android.ui.screens.PermissionIntroScreen
+import com.tuxunqr.android.ui.screens.PermissionsSettingsScreen
 import com.tuxunqr.android.ui.screens.QrViewScreen
 import com.tuxunqr.android.ui.screens.ResultScreen
 import com.tuxunqr.android.ui.screens.ScanScreen
+import com.tuxunqr.android.ui.screens.SettingsCreateScreen
+import com.tuxunqr.android.ui.screens.SettingsDataScreen
+import com.tuxunqr.android.ui.screens.SettingsScanHabitsScreen
+import com.tuxunqr.android.ui.screens.SettingsScanScreen
 import com.tuxunqr.android.ui.screens.SettingsScreen
 import com.tuxunqr.android.ui.screens.ThemePickScreen
 import com.tuxunqr.android.ui.screens.ThemesScreen
@@ -44,7 +51,11 @@ fun TuxunQRApp() {
     var theme by remember { mutableStateOf(settings.theme ?: ThemeChoice.PURPLE) }
     var history by remember { mutableStateOf(historyStore.load()) }
 
-    val startScreen = if (settings.theme == null) Screen.ThemePick else Screen.Home
+    val startScreen = when {
+        settings.theme == null -> Screen.ThemePick
+        !settings.permissionsIntroDone -> Screen.PermissionsIntro
+        else -> Screen.Home
+    }
     var stack by remember { mutableStateOf(listOf(startScreen)) }
     var forward by remember { mutableStateOf(true) }
     val current = stack.last()
@@ -61,7 +72,7 @@ fun TuxunQRApp() {
         }
     }
 
-    fun onScanDecoded(decoded: DecodedCode) {
+    fun recordScan(decoded: DecodedCode) {
         val entry = HistoryEntry(
             id = System.currentTimeMillis(),
             kind = HistoryEntry.KIND_SCAN,
@@ -70,18 +81,50 @@ fun TuxunQRApp() {
             timestamp = System.currentTimeMillis()
         )
         history = historyStore.add(entry)
+    }
+
+    fun onScanDecoded(decoded: DecodedCode) {
+        recordScan(decoded)
         navigate(Screen.Result(classifyContent(decoded.text, decoded.format)))
     }
 
-    fun onCreated(text: String) {
+    fun onBatchFinish(items: List<DecodedCode>) {
+        val now = System.currentTimeMillis()
+        val entries = items.mapIndexed { index, decoded ->
+            HistoryEntry(
+                id = now + index,
+                kind = HistoryEntry.KIND_SCAN,
+                content = decoded.text,
+                format = decoded.format,
+                timestamp = now + index
+            )
+        }
+        history = historyStore.addAll(entries)
+    }
+
+    fun onCreated(text: String, format: String) {
         val entry = HistoryEntry(
             id = System.currentTimeMillis(),
             kind = HistoryEntry.KIND_CREATE,
             content = text,
-            format = "QR_CODE",
+            format = format,
             timestamp = System.currentTimeMillis()
         )
         history = historyStore.add(entry)
+    }
+
+    // Launcher shortcuts: jump straight to scan / create once the
+    // first-launch steps are done; the target stays pending until then.
+    val shortcutTarget = NavTargetBus.target
+    LaunchedEffect(shortcutTarget, stack) {
+        val target = shortcutTarget ?: return@LaunchedEffect
+        if (settings.theme != null && settings.permissionsIntroDone) {
+            when (target) {
+                "scan" -> if (current != Screen.Scan) navigate(Screen.Scan)
+                "create" -> if (current !is Screen.Create) navigate(Screen.Create())
+            }
+            NavTargetBus.target = null
+        }
     }
 
     BackHandler(enabled = stack.size > 1) { back() }
@@ -108,37 +151,57 @@ fun TuxunQRApp() {
                         onDone = {
                             settings.theme = theme
                             forward = true
+                            stack = if (settings.permissionsIntroDone) {
+                                listOf(Screen.Home)
+                            } else {
+                                listOf(Screen.PermissionsIntro)
+                            }
+                        }
+                    )
+                    Screen.PermissionsIntro -> PermissionIntroScreen(
+                        settings = settings,
+                        onDone = {
+                            forward = true
                             stack = listOf(Screen.Home)
                         }
                     )
                     Screen.Home -> HomeScreen(
                         onScan = { navigate(Screen.Scan) },
-                        onCreate = { navigate(Screen.Create) },
+                        onCreate = { navigate(Screen.Create()) },
+                        onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
                         onMore = { navigate(Screen.More) }
                     )
                     Screen.Scan -> ScanScreen(
                         vibrateOnScan = settings.vibrateOnScan,
                         soundOnScan = settings.soundOnScan,
+                        invertScan = settings.invertScan,
+                        autoCopyOnScan = settings.autoCopyOnScan,
+                        autoOpenUrlOnScan = settings.autoOpenUrlOnScan,
+                        continuousAutoSave = settings.continuousAutoSave,
                         onBack = { back() },
-                        onDecoded = { onScanDecoded(it) },
+                        onSingleResult = { onScanDecoded(it) },
+                        onRecord = { recordScan(it) },
+                        onBatchFinish = { onBatchFinish(it) },
                         onOpenHistory = { navigate(Screen.History) }
                     )
                     is Screen.Result -> ResultScreen(
                         content = screen.content,
                         onBack = { back() }
                     )
-                    Screen.Create -> CreateScreen(
+                    is Screen.Create -> CreateScreen(
+                        prefill = screen.prefill,
+                        defaultEcLevel = settings.defaultEcLevel,
                         onBack = { back() },
-                        onCreated = { onCreated(it) }
+                        onCreated = { text, format -> onCreated(text, format) }
                     )
                     is Screen.QrView -> QrViewScreen(
                         text = screen.text,
+                        format = screen.format,
                         onBack = { back() }
                     )
                     Screen.More -> MoreScreen(
                         onBack = { back() },
                         onHistory = { navigate(Screen.History) },
-                        onThemes = { navigate(Screen.Themes) },
                         onSettings = { navigate(Screen.Settings) },
                         onAbout = { navigate(Screen.About) }
                     )
@@ -152,8 +215,13 @@ fun TuxunQRApp() {
                                 )
                             )
                         },
-                        onOpenCreate = { entry -> navigate(Screen.QrView(entry.content)) },
+                        onOpenCreate = { entry ->
+                            navigate(Screen.QrView(entry.content, entry.format))
+                        },
                         onDelete = { entry -> history = historyStore.remove(entry.id) },
+                        onToggleFavorite = { entry ->
+                            history = historyStore.toggleFavorite(entry.id)
+                        },
                         onClear = {
                             historyStore.clear()
                             history = emptyList()
@@ -169,11 +237,40 @@ fun TuxunQRApp() {
                         onBack = { back() }
                     )
                     Screen.Settings -> SettingsScreen(
-                        settings = settings,
                         themeLabel = theme.label,
                         onBack = { back() },
+                        onScanGroup = { navigate(Screen.SettingsScan) },
+                        onCreateGroup = { navigate(Screen.SettingsCreate) },
                         onThemes = { navigate(Screen.Themes) },
+                        onDataGroup = { navigate(Screen.SettingsData) },
+                        onPermissions = { navigate(Screen.SettingsPermissions) },
                         onAbout = { navigate(Screen.About) }
+                    )
+                    Screen.SettingsScan -> SettingsScanScreen(
+                        settings = settings,
+                        onBack = { back() },
+                        onHabits = { navigate(Screen.SettingsScanHabits) }
+                    )
+                    Screen.SettingsScanHabits -> SettingsScanHabitsScreen(
+                        settings = settings,
+                        onBack = { back() }
+                    )
+                    Screen.SettingsCreate -> SettingsCreateScreen(
+                        settings = settings,
+                        onBack = { back() }
+                    )
+                    Screen.SettingsData -> SettingsDataScreen(
+                        historyCount = history.size,
+                        onBack = { back() },
+                        onOpenHistory = { navigate(Screen.History) },
+                        onClearHistory = {
+                            historyStore.clear()
+                            history = emptyList()
+                        }
+                    )
+                    Screen.SettingsPermissions -> PermissionsSettingsScreen(
+                        settings = settings,
+                        onBack = { back() }
                     )
                     Screen.About -> AboutScreen(onBack = { back() })
                 }

@@ -1,82 +1,120 @@
 package com.tuxunqr.android.ui.screens
 
-import android.Manifest
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleEventObserver
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.BackTopBar
 
-/** Settings: scan feedback toggles, permission status, theme, about. */
+/**
+ * Settings is a group hub (level 1). Each group opens its own page
+ * (level 2); the scan-habits switches live one level deeper (level 3).
+ * Groups follow what the settings actually belong to — nothing is
+ * flat-listed on one long screen any more.
+ */
 @Composable
 fun SettingsScreen(
-    settings: SettingsStore,
     themeLabel: String,
     onBack: () -> Unit,
+    onScanGroup: () -> Unit,
+    onCreateGroup: () -> Unit,
     onThemes: () -> Unit,
+    onDataGroup: () -> Unit,
+    onPermissions: () -> Unit,
     onAbout: () -> Unit
 ) {
-    val context = LocalContext.current
-    var vibrate by remember { mutableStateOf(settings.vibrateOnScan) }
-    var sound by remember { mutableStateOf(settings.soundOnScan) }
-    var cameraGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
+    Scaffold(topBar = { BackTopBar("設置", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+        ) {
+            GroupEntry(Icons.Filled.QrCodeScanner, "掃描", "震動、提示音、反色識別、掃描習慣", onScanGroup)
+            GroupEntry(Icons.Filled.QrCode2, "製作", "生成 QR 碼時的預設", onCreateGroup)
+            GroupEntry(Icons.Filled.Palette, "外觀", "主題，當前：$themeLabel", onThemes)
+            GroupEntry(Icons.Filled.History, "數據", "歷史記錄、導出、清空", onDataGroup)
+            GroupEntry(Icons.Filled.Lock, "權限", "逐項看授權狀態", onPermissions)
+            GroupEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
+        }
+    }
+}
+
+@Composable
+private fun GroupEntry(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        ListItem(
+            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            supportingContent = { Text(subtitle) },
+            leadingContent = { Icon(icon, contentDescription = null) },
+            trailingContent = {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            }
         )
     }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> cameraGranted = granted }
+}
 
-    val activity = remember(context) { context.findActivityOrNull() }
-    DisposableEffect(activity) {
-        val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return@DisposableEffect onDispose { }
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                cameraGranted = ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.CAMERA
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-
-    Scaffold(topBar = { BackTopBar("設置", onBack) }) { padding ->
+/** Level 2: everything about scanning behaviour. */
+@Composable
+fun SettingsScanScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit,
+    onHabits: () -> Unit
+) {
+    var vibrate by remember { mutableStateOf(settings.vibrateOnScan) }
+    var sound by remember { mutableStateOf(settings.soundOnScan) }
+    var invert by remember { mutableStateOf(settings.invertScan) }
+    Scaffold(topBar = { BackTopBar("掃描", onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -84,7 +122,6 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
-            SectionLabel("掃描")
             SwitchRow(
                 title = "掃描成功震動",
                 subtitle = "掃到碼時震一下，確認掃到了",
@@ -103,64 +140,190 @@ fun SettingsScreen(
                     settings.soundOnScan = it
                 }
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            SectionLabel("權限")
+            SwitchRow(
+                title = "反色碼識別",
+                subtitle = "黑底白字的反色碼也嘗試識別",
+                checked = invert,
+                onCheckedChange = {
+                    invert = it
+                    settings.invertScan = it
+                }
+            )
             ListItem(
-                headlineContent = { Text("相機權限") },
-                supportingContent = {
-                    Text(if (cameraGranted) "已授予，掃描可以正常用" else "未授予，掃描前會再問你")
-                },
+                headlineContent = { Text("掃描習慣") },
+                supportingContent = { Text("自動複製、自動打開網址、連續掃描保存方式") },
+                leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 trailingContent = {
-                    if (!cameraGranted) {
-                        TextButton(onClick = {
-                            permissionLauncher.launch(Manifest.permission.CAMERA)
-                        }) { Text("去授權") }
-                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
-                modifier = Modifier.clickable(enabled = !cameraGranted) {
-                    val intent = Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null)
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                }
-            )
-            ListItem(
-                headlineContent = { Text("相冊與保存") },
-                supportingContent = {
-                    Text("導入用系統照片選擇器、保存走系統相冊，都不需要額外權限")
-                }
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            SectionLabel("外觀")
-            ListItem(
-                headlineContent = { Text("主題") },
-                supportingContent = { Text("當前：$themeLabel，點這裡換") },
-                modifier = Modifier.clickable { onThemes() }
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            SectionLabel("關於")
-            ListItem(
-                headlineContent = { Text("版本") },
-                supportingContent = { Text("TuxunQR v1.0.0，點這裡看更新記錄") },
-                modifier = Modifier.clickable { onAbout() }
+                modifier = Modifier.clickable { onHabits() }
             )
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
+/** Level 3: the scan-habit switches. */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-    )
+fun SettingsScanHabitsScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit
+) {
+    var autoCopy by remember { mutableStateOf(settings.autoCopyOnScan) }
+    var autoOpen by remember { mutableStateOf(settings.autoOpenUrlOnScan) }
+    var contSave by remember { mutableStateOf(settings.continuousAutoSave) }
+    Scaffold(topBar = { BackTopBar("掃描習慣", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            SwitchRow(
+                title = "掃到自動複製",
+                subtitle = "掃到內容後自動放進剪貼板",
+                checked = autoCopy,
+                onCheckedChange = {
+                    autoCopy = it
+                    settings.autoCopyOnScan = it
+                }
+            )
+            SwitchRow(
+                title = "掃到網址自動打開",
+                subtitle = "掃到網址直接用瀏覽器打開，不進結果頁",
+                checked = autoOpen,
+                onCheckedChange = {
+                    autoOpen = it
+                    settings.autoOpenUrlOnScan = it
+                }
+            )
+            SwitchRow(
+                title = "連續模式自動保存",
+                subtitle = "連續掃描時，每掃到一個就存進歷史",
+                checked = contSave,
+                onCheckedChange = {
+                    contSave = it
+                    settings.continuousAutoSave = it
+                }
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Level 2: create defaults. */
+@Composable
+fun SettingsCreateScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit
+) {
+    var ecLevel by remember { mutableStateOf(settings.defaultEcLevel) }
+    Scaffold(topBar = { BackTopBar("製作", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            Text(
+                "預設糾錯等級",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Text(
+                "製作 QR 碼時默認用這個等級，製作頁里也能臨時改。等級越高越耐遮擋，碼也越密。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            listOf("L", "M", "Q", "H").forEach { level ->
+                ListItem(
+                    headlineContent = { Text("等級 $level") },
+                    supportingContent = {
+                        Text(
+                            when (level) {
+                                "L" -> "約能修復 7% 損壞，碼最疏"
+                                "M" -> "約能修復 15% 損壞，常用默認"
+                                "Q" -> "約能修復 25% 損壞"
+                                else -> "約能修復 30% 損壞，碼最密"
+                            }
+                        )
+                    },
+                    leadingContent = {
+                        RadioButton(
+                            selected = ecLevel == level,
+                            onClick = {
+                                ecLevel = level
+                                settings.defaultEcLevel = level
+                            }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        ecLevel = level
+                        settings.defaultEcLevel = level
+                    }
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Level 2: history data — open it, export from it, or clear it. */
+@Composable
+fun SettingsDataScreen(
+    historyCount: Int,
+    onBack: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onClearHistory: () -> Unit
+) {
+    var confirmClear by remember { mutableStateOf(false) }
+    Scaffold(topBar = { BackTopBar("數據", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            ListItem(
+                headlineContent = { Text("歷史記錄") },
+                supportingContent = { Text("現在有 $historyCount 條，導出也在歷史頁裡") },
+                leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
+                trailingContent = {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                },
+                modifier = Modifier.clickable { onOpenHistory() }
+            )
+            ListItem(
+                headlineContent = { Text("清空歷史") },
+                supportingContent = { Text("把掃描和製作的記錄全刪掉，刪了找不回來") },
+                leadingContent = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
+                modifier = Modifier.clickable(enabled = historyCount > 0) { confirmClear = true }
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("清空全部記錄？") },
+            text = { Text("掃描和製作的歷史都會刪掉，刪了就找不回來了。") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmClear = false
+                    onClearHistory()
+                }) { Text("清空") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -178,13 +341,4 @@ private fun SwitchRow(
         },
         modifier = Modifier.clickable { onCheckedChange(!checked) }
     )
-}
-
-private fun Context.findActivityOrNull(): android.app.Activity? {
-    var ctx: Context? = this
-    while (ctx is ContextWrapper) {
-        if (ctx is android.app.Activity) return ctx
-        ctx = ctx.baseContext
-    }
-    return null
 }

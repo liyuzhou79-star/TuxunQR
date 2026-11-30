@@ -1,25 +1,34 @@
 package com.tuxunqr.android.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -36,18 +45,37 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.HistoryEntry
+import com.tuxunqr.android.data.HistoryExport
 import com.tuxunqr.android.ui.components.BackTopBar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** History: scans and creations, searchable, deletable, tappable. */
+private enum class HistoryFilter(val label: String) {
+    ALL("全部"),
+    FAVORITES("收藏"),
+    SCANS("掃描"),
+    CREATES("製作")
+}
+
+/**
+ * History: scans and creations — searchable, filterable (all /
+ * favourites / scans / creates), grouped into 今天 / 更早,
+ * star-able, deletable with undo, and exportable to CSV/TXT through
+ * the system document picker (no storage permission involved).
+ */
 @Composable
 fun HistoryScreen(
     entries: List<HistoryEntry>,
@@ -55,13 +83,18 @@ fun HistoryScreen(
     onOpenScan: (HistoryEntry) -> Unit,
     onOpenCreate: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
+    onToggleFavorite: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
     onScan: () -> Unit
 ) {
+    val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(HistoryFilter.ALL) }
     var confirmClear by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<HistoryEntry?>(null) }
+    var exportChoice by remember { mutableStateOf(false) }
 
     // A deletion only commits once the undo snackbar goes away.
     LaunchedEffect(pendingDelete) {
@@ -75,7 +108,53 @@ fun HistoryScreen(
 
     val visible = entries
         .filter { it.id != pendingDelete?.id }
+        .filter {
+            when (filter) {
+                HistoryFilter.ALL -> true
+                HistoryFilter.FAVORITES -> it.favorite
+                HistoryFilter.SCANS -> it.kind == HistoryEntry.KIND_SCAN
+                HistoryFilter.CREATES -> it.kind == HistoryEntry.KIND_CREATE
+            }
+        }
         .filter { query.isBlank() || it.content.contains(query, ignoreCase = true) }
+
+    val todayStart = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val todayEntries = visible.filter { it.timestamp >= todayStart }
+    val earlierEntries = visible.filter { it.timestamp < todayStart }
+
+    var pendingExportExt by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri: Uri? ->
+        val ext = pendingExportExt
+        pendingExportExt = null
+        if (uri == null || ext == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val text = if (ext == "csv") {
+                        HistoryExport.formatCsv(entries)
+                    } else {
+                        HistoryExport.formatTxt(entries)
+                    }
+                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            snackbar.showSnackbar(if (ok) "已導出 ${entries.size} 條記錄" else "導出失敗，請再試一次")
+        }
+    }
 
     Scaffold(
         topBar = { BackTopBar("歷史記錄", onBack) },
@@ -97,8 +176,32 @@ fun HistoryScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(HistoryFilter.entries) { item ->
+                    FilterChip(
+                        selected = filter == item,
+                        onClick = { filter = item },
+                        label = { Text(item.label) }
+                    )
+                }
+            }
             if (entries.isNotEmpty()) {
-                Row2ClearButton { confirmClear = true }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { exportChoice = true }) {
+                        Icon(Icons.Filled.FileUpload, contentDescription = null)
+                        Text("導出")
+                    }
+                    TextButton(onClick = { confirmClear = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = null)
+                        Text("清空全部")
+                    }
+                }
             }
             if (visible.isEmpty()) {
                 EmptyHistory(onScan = onScan, hasAny = entries.isNotEmpty())
@@ -108,26 +211,80 @@ fun HistoryScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(visible, key = { it.id }) { entry ->
-                        HistoryRow(
-                            entry = entry,
-                            modifier = Modifier.animateItem(),
-                            onClick = {
-                                if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                    onOpenCreate(entry)
-                                } else {
-                                    onOpenScan(entry)
-                                }
-                            },
-                            onDelete = {
-                                pendingDelete?.let { onDelete(it) }
-                                pendingDelete = entry
-                            }
-                        )
+                    if (todayEntries.isNotEmpty()) {
+                        item(key = "group-today") {
+                            GroupHeader("今天", todayEntries.size)
+                        }
+                        items(todayEntries, key = { it.id }) { entry ->
+                            HistoryRow(
+                                entry = entry,
+                                modifier = Modifier.animateItem(),
+                                onClick = {
+                                    if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                        onOpenCreate(entry)
+                                    } else {
+                                        onOpenScan(entry)
+                                    }
+                                },
+                                onDelete = {
+                                    pendingDelete?.let { onDelete(it) }
+                                    pendingDelete = entry
+                                },
+                                onToggleFavorite = { onToggleFavorite(entry) }
+                            )
+                        }
+                    }
+                    if (earlierEntries.isNotEmpty()) {
+                        item(key = "group-earlier") {
+                            GroupHeader("更早", earlierEntries.size)
+                        }
+                        items(earlierEntries, key = { it.id }) { entry ->
+                            HistoryRow(
+                                entry = entry,
+                                modifier = Modifier.animateItem(),
+                                onClick = {
+                                    if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                        onOpenCreate(entry)
+                                    } else {
+                                        onOpenScan(entry)
+                                    }
+                                },
+                                onDelete = {
+                                    pendingDelete?.let { onDelete(it) }
+                                    pendingDelete = entry
+                                },
+                                onToggleFavorite = { onToggleFavorite(entry) }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (exportChoice) {
+        AlertDialog(
+            onDismissRequest = { exportChoice = false },
+            title = { Text("導出歷史記錄") },
+            text = { Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間。") },
+            confirmButton = {
+                Button(onClick = {
+                    exportChoice = false
+                    pendingExportExt = "csv"
+                    exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
+                }) { Text("CSV") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        exportChoice = false
+                        pendingExportExt = "txt"
+                        exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
+                    }) { Text("TXT") }
+                    TextButton(onClick = { exportChoice = false }) { Text("取消") }
+                }
+            }
+        )
     }
 
     if (confirmClear) {
@@ -150,13 +307,13 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun Row2ClearButton(onClick: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        TextButton(onClick = onClick) {
-            Icon(Icons.Filled.Delete, contentDescription = null)
-            Text("清空全部")
-        }
-    }
+private fun GroupHeader(label: String, count: Int) {
+    Text(
+        "$label · $count 條",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
@@ -176,12 +333,12 @@ private fun EmptyHistory(onScan: () -> Unit, hasAny: Boolean) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            if (hasAny) "沒有符合搜索的記錄" else "還沒有記錄",
+            if (hasAny) "沒有符合條件的記錄" else "還沒有記錄",
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (hasAny) "換個關鍵詞試試。" else "掃過的、做過的都會自動存在這裡。",
+            if (hasAny) "換個關鍵詞或篩選試試。" else "掃過的、做過的都會自動存在這裡。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -199,7 +356,8 @@ private fun HistoryRow(
     entry: HistoryEntry,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onToggleFavorite: () -> Unit
 ) {
     val timeText = remember(entry.timestamp) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.timestamp))
@@ -232,8 +390,18 @@ private fun HistoryRow(
                 )
             },
             trailingContent = {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "刪除")
+                Row {
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = if (entry.favorite) "取消收藏" else "收藏",
+                            tint = if (entry.favorite) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, contentDescription = "刪除")
+                    }
                 }
             }
         )

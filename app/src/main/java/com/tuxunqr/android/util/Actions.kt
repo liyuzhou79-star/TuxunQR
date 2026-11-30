@@ -13,6 +13,8 @@ import android.net.NetworkRequest
 import android.net.Uri
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
+import android.os.Environment
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
@@ -123,25 +125,177 @@ object Actions {
         }
     }
 
-    /** Save a QR bitmap into Pictures/TuxunQR via MediaStore (no permission needed on API 29+). */
-    fun saveBitmapToGallery(context: Context, bitmap: Bitmap, displayName: String): Boolean {
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/TuxunQR")
+    /** Outcome of saving a code image: a file name, or a plain-language reason. */
+    sealed interface SaveImageResult {
+        data class Ok(val fileName: String) : SaveImageResult
+        data class Failed(val reason: String) : SaveImageResult
+    }
+
+    /**
+     * Save a code image into the public Download/TuxunQR folder.
+     *
+     * v1.0.0 saved into MediaStore.Images without ever touching
+     * IS_PENDING, so on some ROMs (the user's Flyme gallery among
+     * them) the row stayed unpublished and the image was nowhere to
+     * be found. Now: insert with IS_PENDING=1, write, verify bytes
+     * actually landed, then publish with IS_PENDING=0. Failures clean
+     * up the pending row and report a plain-language reason — nothing
+     * fails silently any more.
+     */
+    fun saveBitmapToDownloads(context: Context, bitmap: Bitmap, fileName: String): SaveImageResult {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveViaMediaStoreDownloads(context, bitmap, fileName)
+        } else {
+            saveViaLegacyDownloads(bitmap, fileName)
         }
+    }
+
+    private fun saveViaMediaStoreDownloads(
+        context: Context,
+        bitmap: Bitmap,
+        fileName: String
+    ): SaveImageResult {
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return false
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+            put(MediaStore.Downloads.MIME_TYPE, "image/png")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/TuxunQR")
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = try {
+            resolver.insert(collection, values)
+        } catch (e: Exception) {
+            null
+        } ?: return SaveImageResult.Failed("系統下載目錄沒能新建文件，可能存儲不可用")
+
         var stream: OutputStream? = null
         return try {
-            stream = resolver.openOutputStream(uri)
-            stream?.let { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+            stream = resolver.openOutputStream(uri, "w")
+            val written = stream?.let { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+            stream?.flush()
+            if (!written) {
+                resolver.delete(uri, null, null)
+                return SaveImageResult.Failed("圖片寫不進去，可能是存儲空間不足")
+            }
+            // Verify the row really holds data before publishing it.
+            val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            if (size <= 0L) {
+                resolver.delete(uri, null, null)
+                return SaveImageResult.Failed("保存後沒找到文件內容，請再試一次")
+            }
+            val publish = ContentValues().apply {
+                put(MediaStore.Downloads.IS_PENDING, 0)
+            }
+            resolver.update(uri, publish, null, null)
+            SaveImageResult.Ok(fileName)
         } catch (e: Exception) {
-            false
+            try {
+                resolver.delete(uri, null, null)
+            } catch (ignored: Exception) {
+                // best effort cleanup of the pending row
+            }
+            SaveImageResult.Failed("保存失敗：${e.message ?: "系統沒回應"}")
         } finally {
-            stream?.close()
+            try {
+                stream?.close()
+            } catch (ignored: Exception) {
+                // already closed
+            }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveViaLegacyDownloads(bitmap: Bitmap, fileName: String): SaveImageResult {
+        // API 28 and below only (the app's minSdk is 29, so this is a
+        // safety net): write into the public Download/TuxunQR folder,
+        // which needs the maxSdk-28 WRITE_EXTERNAL_STORAGE declaration.
+        return try {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "TuxunQR"
+            )
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, fileName)
+            file.outputStream().use { out ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    return SaveImageResult.Failed("圖片寫不進去，可能是存儲空間不足")
+                }
+            }
+            if (file.length() <= 0L) {
+                file.delete()
+                SaveImageResult.Failed("保存後沒找到文件內容，請再試一次")
+            } else {
+                SaveImageResult.Ok(fileName)
+            }
+        } catch (e: Exception) {
+            SaveImageResult.Failed("保存失敗：${e.message ?: "系統沒回應"}")
+        }
+    }
+
+    fun dial(context: Context, number: String): Boolean = try {
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun sendEmail(context: Context, email: ScanContent.Email): Boolean = try {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:${email.address}")
+            email.subject?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+            email.body?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_TEXT, it) }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun sendSms(context: Context, sms: ScanContent.Sms): Boolean = try {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("smsto:${sms.number}")
+            sms.body?.takeIf { it.isNotBlank() }?.let { putExtra("sms_body", it) }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun openGeo(context: Context, geo: ScanContent.Geo): Boolean = try {
+        val uri = if (!geo.query.isNullOrBlank()) {
+            Uri.parse("geo:${geo.latitude},${geo.longitude}?q=${Uri.encode(geo.query)}")
+        } else {
+            Uri.parse("geo:${geo.latitude},${geo.longitude}")
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun addCalendarEvent(context: Context, event: ScanContent.CalendarEvent): Boolean = try {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            if (event.title.isNotBlank()) putExtra(CalendarContract.Events.TITLE, event.title)
+            event.beginMs?.let { putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, it) }
+            event.endMs?.let { putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it) }
+            event.location?.takeIf { it.isNotBlank() }
+                ?.let { putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
+            event.description?.takeIf { it.isNotBlank() }
+                ?.let { putExtra(CalendarContract.Events.DESCRIPTION, it) }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
     }
 
     /** Share a QR bitmap through the system chooser via a cache file. */

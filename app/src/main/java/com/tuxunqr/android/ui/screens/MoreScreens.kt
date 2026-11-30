@@ -1,5 +1,13 @@
 package com.tuxunqr.android.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,21 +33,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tuxunqr.android.BuildConfig
 import com.tuxunqr.android.data.ThemeChoice
 import com.tuxunqr.android.ui.components.AppIconImage
 import com.tuxunqr.android.ui.components.BackTopBar
 import com.tuxunqr.android.ui.components.ThemeCard
 
-/** 更多功能: four entries into history / themes / settings / about. */
+/** 更多功能: level-1 entries into history / settings / about. */
 @Composable
 fun MoreScreen(
     onBack: () -> Unit,
     onHistory: () -> Unit,
-    onThemes: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit
 ) {
@@ -52,9 +65,8 @@ fun MoreScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MoreEntry(Icons.Filled.History, "歷史記錄", "掃過和做過的都在這裡，可搜可刪", onHistory)
-            MoreEntry(Icons.Filled.Palette, "主題", "黑白、紫、粉、藍四種主題色", onThemes)
-            MoreEntry(Icons.Filled.Settings, "設置", "震動、提示音、權限", onSettings)
+            MoreEntry(Icons.Filled.History, "歷史記錄", "掃過和做過的都在這裡，可搜、可刪、可導出", onHistory)
+            MoreEntry(Icons.Filled.Settings, "設置", "掃描、製作、外觀、數據、權限，都分好組了", onSettings)
             MoreEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
         }
     }
@@ -134,9 +146,15 @@ fun ThemesScreen(
     }
 }
 
-/** About page: version plus the changelog for the current version only. */
+/** About page: version plus a collapsible changelog (current version only). */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    var changelogExpanded by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (changelogExpanded) 180f else 0f,
+        animationSpec = tween(300),
+        label = "changelogChevron"
+    )
     Scaffold(topBar = { BackTopBar("關於", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -150,7 +168,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text("TuxunQR", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "v1.0.0",
+                "v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -170,24 +188,59 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("更新記錄 · v1.0.0", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(12.dp))
-                    Text("新功能", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "· 相機掃描 QR 碼與常見條碼，也能從相冊導入圖片識別\n" +
-                            "· 掃到網址一鍵打開、WiFi 一鍵連接、名片一鍵存聯繫人\n" +
-                            "· 製作文字、網址、WiFi、名片四種 QR 碼，可保存到相冊、分享給朋友\n" +
-                            "· 歷史記錄自動保存，可搜索、可刪除、點開就能再用",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("體驗", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "· 四種主題色（黑白、紫、粉、藍），第一次打開就能選，之後隨時換\n" +
-                            "· 掃描成功有震動和提示音，都能在設置裡關掉\n" +
-                            "· 全部識別在本機完成，不聯網、不收集任何數據",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { changelogExpanded = !changelogExpanded },
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "更新記錄 · v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            Icons.Filled.ExpandMore,
+                            contentDescription = if (changelogExpanded) "收起" else "展開",
+                            modifier = Modifier.rotate(chevronRotation)
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = changelogExpanded,
+                        enter = expandVertically(animationSpec = tween(300)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            Text("修復", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 打開相機閃退的問題修好了\n" +
+                                    "· 生成的圖片改存到下載目錄，圖庫和文件管理器都能找到，保存結果會告訴你文件名",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text("新功能", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 連續掃描：一口氣掃一批，自動去重、自動進歷史\n" +
+                                    "· 製作多了條碼（Code128、EAN-13、UPC-A、Code39）和電話、郵箱、短信、位置四種 QR\n" +
+                                    "· 掃描結果多了電話、郵箱、短信、位置、日曆事件，都能一鍵撥號、寫信、打開地圖、加日曆\n" +
+                                    "· 黑底白字的反色碼也能認了（設置裡可關）\n" +
+                                    "· 歷史可以收藏、按今天和更早分組，還能導出成 CSV 或 TXT\n" +
+                                    "· 製作 QR 能選顏色、糾錯等級，還能把 App 圖標放中間\n" +
+                                    "· 掃描頁能放大縮小、切換前後攝像頭、點哪裡對焦哪裡\n" +
+                                    "· 長按桌面圖標可以直接進掃描或製作",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text("體驗", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "· 權限在第一次打開時一次說清、一次授好，之後不再反覆問\n" +
+                                    "· 設置改成分組菜單，找東西更快\n" +
+                                    "· 主頁介紹變短了，一眼看完",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan"
+        android:shortcutLongLabel="@string/shortcut_scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tuxunqr.android"
+            android:targetClass="com.tuxunqr.android.MainActivity">
+            <extra
+                android:name="target"
+                android:value="scan" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="create"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_create"
+        android:shortcutLongLabel="@string/shortcut_create">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tuxunqr.android"
+            android:targetClass="com.tuxunqr.android.MainActivity">
+            <extra
+                android:name="target"
+                android:value="create" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

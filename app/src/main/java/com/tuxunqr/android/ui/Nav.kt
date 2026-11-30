@@ -1,18 +1,35 @@
 package com.tuxunqr.android.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.tuxunqr.android.qr.ScanContent
 
 /** The whole app is one activity; this is its screen stack model. */
 sealed interface Screen {
     data object ThemePick : Screen
+    data object PermissionsIntro : Screen
     data object Home : Screen
     data object Scan : Screen
     data class Result(val content: ScanContent) : Screen
-    data object Create : Screen
-    data class QrView(val text: String) : Screen
+    data class Create(val prefill: String? = null) : Screen
+    data class QrView(val text: String, val format: String? = "QR_CODE") : Screen
     data object More : Screen
     data object History : Screen
     data object Themes : Screen
     data object Settings : Screen
+    data object SettingsScan : Screen
+    data object SettingsScanHabits : Screen
+    data object SettingsCreate : Screen
+    data object SettingsData : Screen
+    data object SettingsPermissions : Screen
     data object About : Screen
+}
+
+/**
+ * One-shot navigation requests from outside Compose: launcher
+ * shortcuts ("scan" / "create") land here via MainActivity.
+ */
+object NavTargetBus {
+    var target by mutableStateOf<String?>(null)
 }

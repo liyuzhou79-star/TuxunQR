@@ -1,0 +1,276 @@
+package com.tuxunqr.android.ui.screens
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tuxunqr.android.data.SettingsStore
+import com.tuxunqr.android.ui.components.AppIconImage
+import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.util.PermissionCatalog
+
+private fun isGranted(context: android.content.Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+/** Recompute [refresh] whenever the app comes back to the foreground. */
+@Composable
+private fun RefreshOnResume(refresh: () -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * First-launch permission step (after the theme pick, shown once):
+ * every runtime permission is listed with a plain-language reason
+ * before anything is asked, then the system prompts come one by one.
+ * Declining is remembered — the app never nags twice.
+ */
+@Composable
+fun PermissionIntroScreen(
+    settings: SettingsStore,
+    onDone: () -> Unit
+) {
+    val context = LocalContext.current
+    val runtimeEntries = remember {
+        PermissionCatalog.entries().filter { it.runtimePermission != null }
+    }
+    var statuses by remember {
+        mutableStateOf(runtimeEntries.associate { it.runtimePermission!! to isGranted(context, it.runtimePermission!!) })
+    }
+    fun refresh() {
+        statuses = runtimeEntries.associate {
+            it.runtimePermission!! to isGranted(context, it.runtimePermission!!)
+        }
+    }
+    RefreshOnResume { refresh() }
+
+    fun finish() {
+        settings.permissionsIntroDone = true
+        onDone()
+    }
+
+    var queue by remember { mutableStateOf<List<String>>(emptyList()) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val current = queue.firstOrNull()
+        if (current != null) {
+            if (!granted) {
+                settings.declinedPermissions = settings.declinedPermissions + current
+            }
+            val rest = queue.drop(1)
+            queue = rest
+            refresh()
+            if (rest.isNotEmpty()) {
+                // next one in line
+                launcher.launch(rest.first())
+            } else {
+                finish()
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(16.dp))
+        AppIconImage(72.dp)
+        Spacer(Modifier.height(14.dp)
+        Text("先把權限一次授好", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "下面是這個 App 會用到的權限，先說清幹嘛用，再逐項問你。授好這一次，之後加功能也不會再拿新權限煩你。不想給的可以跳過，用到的功能會再單獨問。",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(20.dp))
+        runtimeEntries.forEach { entry ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                ListItem(
+                    headlineContent = { Text(entry.title) },
+                    supportingContent = { Text(entry.description) },
+                    trailingContent = {
+                        val granted = statuses[entry.runtimePermission] == true
+                        Text(
+                            if (granted) "已授權" else "未授權",
+                            color = if (granted) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val missing = PermissionCatalog.runtimePermissions()
+                    .filter { !isGranted(context, it) }
+                if (missing.isEmpty()) {
+                    finish()
+                } else {
+                    queue = missing
+                    launcher.launch(missing.first())
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = MaterialTheme.shapes.extraLarge
+        ) {
+            Text("逐項授權", style = MaterialTheme.typography.titleMedium)
+        }
+        TextButton(onClick = { finish() }) {
+            Text("先跳過，進主頁")
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Settings → 權限: the whole catalogue with live status per item. */
+@Composable
+fun PermissionsSettingsScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val entries = remember { PermissionCatalog.entries() }
+    var statuses by remember {
+        mutableStateOf(
+            entries.mapNotNull { it.runtimePermission }
+                .associateWith { isGranted(context, it) }
+        )
+    }
+    fun refresh() {
+        statuses = entries.mapNotNull { it.runtimePermission }
+            .associateWith { isGranted(context, it) }
+    }
+    RefreshOnResume { refresh() }
+
+    var pendingPermission by remember { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val asked = pendingPermission
+        if (asked != null && !granted) {
+            settings.declinedPermissions = settings.declinedPermissions + asked
+        }
+        pendingPermission = null
+        refresh()
+    }
+
+    Scaffold(topBar = { BackTopBar("權限", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            Text(
+                "這個 App 用到的權限都在這裡。寫著「系統自動給」的裝上就有，不用你管。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            entries.forEach { entry ->
+                val permission = entry.runtimePermission
+                if (permission == null) {
+                    ListItem(
+                        headlineContent = { Text(entry.title) },
+                        supportingContent = { Text(entry.description) },
+                        trailingContent = {
+                            Text(
+                                entry.autoNote,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    )
+                } else {
+                    val granted = statuses[permission] == true
+                    val declined = settings.declinedPermissions.contains(permission)
+                    ListItem(
+                        headlineContent = { Text(entry.title) },
+                        supportingContent = {
+                            Text(
+                                when {
+                                    granted -> "已授權。${entry.description}"
+                                    declined -> "你之前拒絕過，要用得去系統設置裡開。${entry.description}"
+                                    else -> "未授權。${entry.description}"
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            when {
+                                granted -> Text(
+                                    "已授權",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                declined -> TextButton(onClick = {
+                                    val intent = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                }) { Text("去設置") }
+                                else -> TextButton(onClick = {
+                                    pendingPermission = permission
+                                    launcher.launch(permission)
+                                }) { Text("去授權") }
+                            }
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}

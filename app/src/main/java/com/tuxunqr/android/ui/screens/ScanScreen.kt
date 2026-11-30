@@ -9,11 +9,13 @@ import android.content.pm.PackageManager
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -21,11 +23,15 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,18 +40,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,9 +67,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,18 +85,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tuxunqr.android.qr.BatchDeduper
 import com.tuxunqr.android.qr.DecodedCode
+import com.tuxunqr.android.qr.MinIntervalGate
 import com.tuxunqr.android.qr.QrAndroid
+import com.tuxunqr.android.qr.ScanContent
+import com.tuxunqr.android.qr.classifyContent
+import com.tuxunqr.android.util.Actions
 import com.tuxunqr.android.util.Feedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -88,6 +115,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.math.roundToInt
 
 private fun Context.findActivity(): Activity? {
     var ctx: Context? = this
@@ -98,15 +127,39 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
+/** One item collected during a continuous-scan batch. */
+data class BatchItem(val id: Long, val text: String, val format: String)
+
+private sealed interface CameraBindState {
+    data object Binding : CameraBindState
+    data object Ready : CameraBindState
+    data class Failed(val reason: String) : CameraBindState
+}
+
+/** Shared handles on the bound camera, filled in by [CameraPreview]. */
+private class CameraRig {
+    var camera by mutableStateOf<Camera?>(null)
+    var previewView: PreviewView? = null
+    var maxZoom by mutableStateOf(1f)
+    var zoom by mutableStateOf(1f)
+}
+
 @Composable
 fun ScanScreen(
     vibrateOnScan: Boolean,
     soundOnScan: Boolean,
+    invertScan: Boolean,
+    autoCopyOnScan: Boolean,
+    autoOpenUrlOnScan: Boolean,
+    continuousAutoSave: Boolean,
     onBack: () -> Unit,
-    onDecoded: (DecodedCode) -> Unit,
+    onSingleResult: (DecodedCode) -> Unit,
+    onRecord: (DecodedCode) -> Unit,
+    onBatchFinish: (List<DecodedCode>) -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
@@ -119,6 +172,20 @@ fun ScanScreen(
     var requestedOnce by rememberSaveable { mutableStateOf(false) }
     var torchOn by remember { mutableStateOf(false) }
     var successCode by remember { mutableStateOf<DecodedCode?>(null) }
+    var bindState by remember { mutableStateOf<CameraBindState>(CameraBindState.Binding) }
+    var bindKey by remember { mutableStateOf(0) }
+    var useFrontCamera by remember { mutableStateOf(false) }
+    val rig = remember { CameraRig() }
+
+    var continuous by rememberSaveable { mutableStateOf(false) }
+    var batch by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
+    var batchExpanded by remember { mutableStateOf(false) }
+    var flashItem by remember { mutableStateOf<DecodedCode?>(null) }
+    var confirmExit by remember { mutableStateOf(false) }
+    val deduper = remember { BatchDeduper() }
+    val feedbackGate = remember { MinIntervalGate(300) }
+
+    var focusMarker by remember { mutableStateOf<Pair<Offset, Long>?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -128,9 +195,7 @@ fun ScanScreen(
     }
 
     // Returning from the system settings page must refresh the state.
-    val activity = remember(context) { context.findActivity() }
-    DisposableEffect(activity) {
-        val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return@DisposableEffect onDispose { }
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = ContextCompat.checkSelfPermission(
@@ -138,8 +203,51 @@ fun ScanScreen(
                 ) == PackageManager.PERMISSION_GRANTED
             }
         }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun handleDecoded(decoded: DecodedCode) {
+        val now = System.currentTimeMillis()
+        if (continuous) {
+            if (!deduper.tryRecord(decoded.text, decoded.format, now)) return
+            batch = batch + BatchItem(System.nanoTime(), decoded.text, decoded.format)
+            if (continuousAutoSave) onRecord(decoded)
+            if (feedbackGate.tryPass(now)) {
+                Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
+            }
+            flashItem = decoded
+            scope.launch {
+                delay(500)
+                if (flashItem == decoded) flashItem = null
+            }
+            return
+        }
+        if (successCode != null) return
+        if (autoCopyOnScan) {
+            Actions.copyText(context, decoded.text)
+        }
+        val content = classifyContent(decoded.text, decoded.format)
+        if (autoOpenUrlOnScan && content is ScanContent.Url &&
+            Actions.openUrl(context, content.url)
+        ) {
+            // Habit: open the URL right away and stay on the scan page.
+            onRecord(decoded)
+            Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
+            successCode = decoded
+            scope.launch {
+                snackbar.showSnackbar("已自動打開網址，並存進歷史")
+                delay(600)
+                successCode = null
+            }
+            return
+        }
+        successCode = decoded
+        Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
+        scope.launch {
+            delay(450)
+            onSingleResult(decoded)
+        }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -159,12 +267,9 @@ fun ScanScreen(
                     null
                 }
             }
-            if (decoded != null && successCode == null) {
-                successCode = decoded
-                Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
-                delay(450)
-                onDecoded(decoded)
-            } else if (decoded == null) {
+            if (decoded != null) {
+                handleDecoded(decoded)
+            } else {
                 snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼")
             }
         }
@@ -175,23 +280,108 @@ fun ScanScreen(
         )
     }
 
+    fun finishBatch() {
+        if (!continuousAutoSave && batch.isNotEmpty()) {
+            onBatchFinish(batch.map { DecodedCode(it.text, it.format) })
+        }
+        batch = emptyList()
+        deduper.reset()
+        onBack()
+    }
+
+    // Leaving with unsaved batch items asks first (auto-save batches
+    // are already in history, so they can just leave).
+    BackHandler(enabled = continuous && batch.isNotEmpty() && !continuousAutoSave) {
+        confirmExit = true
+    }
+
+    fun setZoom(value: Float) {
+        val cam = rig.camera ?: return
+        val clamped = value.coerceIn(1f, rig.maxZoom.coerceAtLeast(1f))
+        try {
+            cam.cameraControl.setZoomRatio(clamped)
+            rig.zoom = clamped
+        } catch (e: Exception) {
+            // zoom is best-effort; never let it break scanning
+        }
+    }
+
+    fun focusAt(offset: Offset) {
+        val view = rig.previewView ?: return
+        val cam = rig.camera ?: return
+        try {
+            val point = view.meteringPointFactory.createPoint(offset.x, offset.y)
+            val action = FocusMeteringAction.Builder(point).build()
+            cam.cameraControl.startFocusAndMetering(action)
+            focusMarker = offset to System.currentTimeMillis()
+        } catch (e: Exception) {
+            // focusing is best-effort
+        }
+    }
+    LaunchedEffect(focusMarker) {
+        if (focusMarker != null) {
+            delay(1000)
+            focusMarker = null
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         if (hasPermission) {
             CameraPreview(
+                rig = rig,
+                lifecycleOwner = lifecycleOwner,
+                selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                else CameraSelector.DEFAULT_BACK_CAMERA,
+                bindKey = bindKey,
                 torchOn = torchOn,
-                enabled = successCode == null,
-                onFrameDecoded = { decoded ->
-                    if (successCode == null) {
-                        successCode = decoded
-                        Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
-                        scope.launch {
-                            delay(450)
-                            onDecoded(decoded)
+                enabled = continuous || successCode == null,
+                invertScan = invertScan,
+                onBindState = { bindState = it },
+                onFrameDecoded = { handleDecoded(it) }
+            )
+            // Gesture layer: pinch to zoom, tap to focus.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(rig.camera) {
+                        detectTransformGestures { _, _, zoomChange, _ ->
+                            if (zoomChange != 1f) setZoom(rig.zoom * zoomChange)
                         }
                     }
-                }
+                    .pointerInput(rig.camera) {
+                        detectTapGestures { offset -> focusAt(offset) }
+                    }
             )
-            ScanOverlay(success = successCode != null)
+            ScanOverlay(success = successCode != null || flashItem != null)
+            focusMarker?.let { (offset, key) ->
+                val ringScale by animateFloatAsState(
+                    targetValue = 1f,
+                    animationSpec = spring(),
+                    label = "focusRing"
+                )
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (offset.x - 36.dp.toPx()).roundToInt(),
+                                (offset.y - 36.dp.toPx()).roundToInt()
+                            )
+                        }
+                        .size(72.dp)
+                        .scale(if (key > 0) ringScale else 1f)
+                        .border(2.dp, Color.White, CircleShape)
+                )
+            }
+            if (bindState is CameraBindState.Failed) {
+                CameraFailedCard(
+                    reason = (bindState as CameraBindState.Failed).reason,
+                    onRetry = {
+                        bindState = CameraBindState.Binding
+                        bindKey++
+                    },
+                    onGallery = openGallery
+                )
+            }
         } else {
             NoPermissionContent(
                 requestedOnce = requestedOnce,
@@ -207,28 +397,49 @@ fun ScanScreen(
             )
         }
 
-        // Top bar over the preview
-        Row(
+        // Top bar + continuous toggle over the preview
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 40.dp, start = 8.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(top = 40.dp, start = 8.dp, end = 8.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回",
-                    tint = Color.White
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    if (continuous && batch.isNotEmpty() && !continuousAutoSave) {
+                        confirmExit = true
+                    } else {
+                        onBack()
+                    }
+                }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        tint = Color.White
+                    )
+                }
+                Text(
+                    "識別QR",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White
+                )
+                Spacer(Modifier.weight(1f))
+                Text("連續掃描", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.width(6.dp))
+                Switch(
+                    checked = continuous,
+                    onCheckedChange = { on ->
+                        continuous = on
+                        if (!on) {
+                            batch = emptyList()
+                            deduper.reset()
+                            batchExpanded = false
+                        }
+                    }
                 )
             }
-            Text(
-                "識別QR",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White
-            )
         }
 
-        // Bottom controls
+        // Bottom area: batch bar, zoom slider, controls
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -238,6 +449,35 @@ fun ScanScreen(
         ) {
             SnackbarHost(snackbar)
             Spacer(Modifier.height(8.dp))
+            if (continuous) {
+                BatchBar(
+                    batch = batch,
+                    expanded = batchExpanded,
+                    onToggleExpand = { batchExpanded = !batchExpanded },
+                    onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
+                    onFinish = { finishBatch() }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("1×", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Slider(
+                        value = rig.zoom,
+                        onValueChange = { setZoom(it) },
+                        valueRange = 1f..rig.maxZoom,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    )
+                    Text(
+                        "${(rig.maxZoom * 10).roundToInt() / 10f}×",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -249,13 +489,23 @@ fun ScanScreen(
                     Text("相冊導入")
                 }
                 if (hasPermission) {
-                    FilledTonalButton(onClick = { torchOn = !torchOn }) {
-                        Icon(
-                            if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
-                            contentDescription = null
-                        )
+                    if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
+                        FilledTonalButton(onClick = { torchOn = !torchOn }) {
+                            Icon(
+                                if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
+                                contentDescription = null
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (torchOn) "關手電筒" else "手電筒")
+                        }
+                    }
+                    FilledTonalButton(onClick = {
+                        useFrontCamera = !useFrontCamera
+                        torchOn = false
+                    }) {
+                        Icon(Icons.Filled.Cameraswitch, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (torchOn) "關手電筒" else "手電筒")
+                        Text("切換")
                     }
                 }
                 FilledTonalButton(onClick = onOpenHistory) {
@@ -263,6 +513,132 @@ fun ScanScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("歷史")
                 }
+            }
+        }
+    }
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("結束連續掃描？") },
+            text = { Text("這一批量了 ${batch.size} 件，還沒存進歷史。") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmExit = false
+                    finishBatch()
+                }) { Text("保存並結束") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        confirmExit = false
+                        batch = emptyList()
+                        deduper.reset()
+                        onBack()
+                    }) { Text("放棄這批") }
+                    TextButton(onClick = { confirmExit = false }) { Text("繼續掃") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BatchBar(
+    batch: List<BatchItem>,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onDeleteItem: (BatchItem) -> Unit,
+    onFinish: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("本批已掃", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                Badge { Text("${batch.size}") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onToggleExpand, enabled = batch.isNotEmpty()) {
+                    Text(if (expanded) "收起" else "展開")
+                }
+                Button(onClick = onFinish, shape = MaterialTheme.shapes.extraLarge) {
+                    Text("完成")
+                }
+            }
+            if (expanded && batch.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)
+                ) {
+                    items(batch, key = { it.id }) { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                item.text.replace("\n", " "),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { onDeleteItem(item) }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "刪除這一條")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraFailedCard(
+    reason: String,
+    onRetry: () -> Unit,
+    onGallery: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("相機打不開", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "相機沒能啟動（$reason）。可以再試一次，或者先從相冊導入圖片識別。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) { Text("重試") }
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(
+                    onClick = onGallery,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) { Text("從相冊導入") }
             }
         }
     }
@@ -336,59 +712,107 @@ private fun NoPermissionContent(
     }
 }
 
+/** Await the camera provider without ever throwing out of the listener. */
+private suspend fun awaitCameraProvider(context: Context): ProcessCameraProvider =
+    suspendCancellableCoroutine { cont ->
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            try {
+                val provider = future.get()
+                if (cont.isActive) cont.resume(provider)
+            } catch (e: Exception) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
 @Composable
 private fun CameraPreview(
+    rig: CameraRig,
+    lifecycleOwner: LifecycleOwner,
+    selector: CameraSelector,
+    bindKey: Int,
     torchOn: Boolean,
     enabled: Boolean,
+    invertScan: Boolean,
+    onBindState: (CameraBindState) -> Unit,
     onFrameDecoded: (DecodedCode) -> Unit
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = remember(context) {
-        context.findActivity() as? androidx.lifecycle.LifecycleOwner
-    } ?: return
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
-    var camera by remember { mutableStateOf<Camera?>(null) }
+    rig.previewView = previewView
     val executor = remember { Executors.newSingleThreadExecutor() }
     val decodedRef = remember { mutableStateOf(onFrameDecoded) }
     decodedRef.value = onFrameDecoded
     val enabledRef = remember { mutableStateOf(enabled) }
     enabledRef.value = enabled
+    val invertRef = remember { mutableStateOf(invertScan) }
+    invertRef.value = invertScan
+    var providerRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
-    LaunchedEffect(lifecycleOwner) {
-        val provider = suspendCancellableCoroutine<ProcessCameraProvider> { cont ->
-            val future = ProcessCameraProvider.getInstance(context)
-            future.addListener({ cont.resume(future.get()) }, ContextCompat.getMainExecutor(context))
-        }
-        val preview = Preview.Builder().build().also {
-            it.setSurfaceProvider(previewView.surfaceProvider)
-        }
-        val analysis = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-        analysis.setAnalyzer(executor) { imageProxy ->
-            try {
-                if (enabledRef.value) {
-                    QrAndroid.decodeImageProxy(imageProxy)?.let { decodedRef.value(it) }
-                }
-            } finally {
-                imageProxy.close()
+    LaunchedEffect(lifecycleOwner, selector, bindKey) {
+        onBindState(CameraBindState.Binding)
+        rig.camera = null
+        try {
+            val provider = awaitCameraProvider(context)
+            providerRef = provider
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
             }
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            analysis.setAnalyzer(executor) { imageProxy ->
+                // The analyzer thread must never let an exception
+                // escape: an uncaught one kills the whole process.
+                try {
+                    if (enabledRef.value) {
+                        QrAndroid.decodeImageProxy(imageProxy, invertRef.value)
+                            ?.let { decodedRef.value(it) }
+                    }
+                } catch (e: Exception) {
+                    // a bad frame is just a frame with no code in it
+                } finally {
+                    imageProxy.close()
+                }
+            }
+            provider.unbindAll()
+            val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+            rig.camera = camera
+            rig.zoom = 1f
+            rig.maxZoom = 1f
+            camera.cameraInfo.zoomState.observe(lifecycleOwner) { state ->
+                if (state != null) {
+                    rig.maxZoom = state.maxZoomRatio
+                    rig.zoom = state.zoomRatio
+                }
+            }
+            onBindState(CameraBindState.Ready)
+        } catch (e: Exception) {
+            rig.camera = null
+            onBindState(
+                CameraBindState.Failed(e.message ?: "相機初始化失敗")
+            )
         }
-        provider.unbindAll()
-        camera = provider.bindToLifecycle(
-            lifecycleOwner,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            preview,
-            analysis
-        )
     }
     DisposableEffect(Unit) {
-        onDispose { executor.shutdown() }
+        onDispose {
+            try {
+                providerRef?.unbindAll()
+            } catch (e: Exception) {
+                // already gone
+            }
+            executor.shutdown()
+        }
     }
-    LaunchedEffect(torchOn, camera) {
-        camera?.cameraControl?.enableTorch(torchOn)
+    LaunchedEffect(torchOn, rig.camera) {
+        try {
+            rig.camera?.cameraControl?.enableTorch(torchOn)
+        } catch (e: Exception) {
+            // no flash unit on this camera; ignore
+        }
     }
     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 }

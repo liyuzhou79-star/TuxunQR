@@ -42,10 +42,66 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_SOUND, value).apply()
         }
 
+    /** Try inverted (white-on-black) codes too when scanning. Default on. */
+    var invertScan: Boolean
+        get() = prefs.getBoolean(KEY_INVERT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_INVERT, value).apply()
+        }
+
+    /** Copy every scanned result to the clipboard automatically. Default off. */
+    var autoCopyOnScan: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_COPY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_COPY, value).apply()
+        }
+
+    /** Open scanned URLs in the browser right away. Default off. */
+    var autoOpenUrlOnScan: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_OPEN, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_OPEN, value).apply()
+        }
+
+    /** In continuous mode, save each scan to history immediately. Default on. */
+    var continuousAutoSave: Boolean
+        get() = prefs.getBoolean(KEY_CONT_AUTO_SAVE, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_CONT_AUTO_SAVE, value).apply()
+        }
+
+    /** Default QR error-correction level for the create page: L/M/Q/H. */
+    var defaultEcLevel: String
+        get() = prefs.getString(KEY_EC_LEVEL, "M") ?: "M"
+        set(value) {
+            prefs.edit().putString(KEY_EC_LEVEL, value).apply()
+        }
+
+    /** True once the first-launch集中 permission step has been shown. */
+    var permissionsIntroDone: Boolean
+        get() = prefs.getBoolean(KEY_PERMS_DONE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PERMS_DONE, value).apply()
+        }
+
+    /** Runtime permissions the user has declined in the intro step. */
+    var declinedPermissions: Set<String>
+        get() = prefs.getStringSet(KEY_PERMS_DECLINED, emptySet()) ?: emptySet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_PERMS_DECLINED, value).apply()
+        }
+
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_VIBRATE = "vibrate_on_scan"
         const val KEY_SOUND = "sound_on_scan"
+        const val KEY_INVERT = "invert_scan"
+        const val KEY_AUTO_COPY = "auto_copy_on_scan"
+        const val KEY_AUTO_OPEN = "auto_open_url_on_scan"
+        const val KEY_CONT_AUTO_SAVE = "continuous_auto_save"
+        const val KEY_EC_LEVEL = "default_ec_level"
+        const val KEY_PERMS_DONE = "permissions_intro_done"
+        const val KEY_PERMS_DECLINED = "permissions_declined"
     }
 }
 
@@ -55,7 +111,8 @@ data class HistoryEntry(
     val kind: String, // "scan" or "create"
     val content: String,
     val format: String?,
-    val timestamp: Long
+    val timestamp: Long,
+    val favorite: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -63,6 +120,7 @@ data class HistoryEntry(
         put("content", content)
         put("format", format ?: JSONObject.NULL)
         put("timestamp", timestamp)
+        put("favorite", favorite)
     }
 
     companion object {
@@ -75,7 +133,8 @@ data class HistoryEntry(
             kind = obj.optString("kind", KIND_SCAN),
             content = obj.optString("content", ""),
             format = if (obj.isNull("format")) null else obj.optString("format"),
-            timestamp = obj.optLong("timestamp")
+            timestamp = obj.optLong("timestamp"),
+            favorite = obj.optBoolean("favorite", false)
         )
 
         fun listToJson(entries: List<HistoryEntry>): String {
@@ -112,6 +171,23 @@ class HistoryStore(context: Context) {
 
     fun remove(id: Long): List<HistoryEntry> {
         val updated = load().filterNot { it.id == id }
+        save(updated)
+        return updated
+    }
+
+    /** Add a whole batch at once (continuous-scan finish), newest first. */
+    fun addAll(entries: List<HistoryEntry>): List<HistoryEntry> {
+        if (entries.isEmpty()) return load()
+        val updated = (entries.sortedByDescending { it.timestamp } + load())
+            .take(HistoryEntry.MAX_ENTRIES)
+        save(updated)
+        return updated
+    }
+
+    fun toggleFavorite(id: Long): List<HistoryEntry> {
+        val updated = load().map {
+            if (it.id == id) it.copy(favorite = !it.favorite) else it
+        }
         save(updated)
         return updated
     }

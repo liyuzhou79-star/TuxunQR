@@ -1,5 +1,9 @@
 package com.tuxunqr.android.ui.screens
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Card
@@ -22,24 +27,84 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.tuxunqr.android.BuildConfig
 import com.tuxunqr.android.ui.components.AppIconImage
+
+/** Small entry under the scan card: make a QR from the clipboard text. */
+@Composable
+private fun ClipboardEntry(hasText: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (hasText) 1f else 0.38f)
+            .clickable(enabled = hasText) { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Filled.ContentPaste,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(
+            if (hasText) "從剪貼板製作" else "從剪貼板製作（剪貼板沒有文字）",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
 
 /**
  * Home page in the layout fixed by the product owner: icon + name +
- * version on top, a short three-to-four line description, then three
- * big entry cards in order: 識別QR / 製作QR / 更多功能.
+ * version on top, a two-line description, then three big entry cards
+ * in order: 識別QR / 製作QR / 更多功能. A small clipboard entry sits
+ * under the scan card: greyed out when the clipboard holds no text.
  */
 @Composable
 fun HomeScreen(
     onScan: () -> Unit,
     onCreate: () -> Unit,
+    onCreateFromClipboard: (String) -> Unit,
     onMore: () -> Unit
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var clipboardHasText by remember { mutableStateOf(false) }
+
+    fun refreshClipboard() {
+        clipboardHasText = try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.hasPrimaryClip() &&
+                cm.primaryClipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+        } catch (e: Exception) {
+            false
+        }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshClipboard()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -52,16 +117,14 @@ fun HomeScreen(
         Spacer(Modifier.height(14.dp))
         Text("TuxunQR", style = MaterialTheme.typography.displaySmall)
         Text(
-            "v1.0.0",
+            "v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "免費開源的 QR 碼與條碼掃描器。\n" +
-                "全部識別都在本機完成，不聯網、無廣告、無追蹤。\n" +
-                "掃到網址一鍵打開、WiFi 一鍵連接、名片一鍵存聯繫人。\n" +
-                "也能自己製作 QR 碼，保存到相冊或分享給朋友。",
+            "免費開源的本地掃碼工具，識別都在本機完成。\n" +
+                "無廣告、無追蹤，掃完就能用。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -72,6 +135,21 @@ fun HomeScreen(
             title = "識別QR",
             subtitle = "相機掃描、相冊導入",
             onClick = onScan
+        )
+        Spacer(Modifier.height(10.dp))
+        ClipboardEntry(
+            hasText = clipboardHasText,
+            onClick = {
+                try {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                    if (!clipText.isNullOrBlank()) {
+                        onCreateFromClipboard(clipText)
+                    }
+                } catch (e: Exception) {
+                    // clipboard refused; the entry just stays a no-op
+                }
+            }
         )
         Spacer(Modifier.height(16.dp))
         HomeEntryCard(

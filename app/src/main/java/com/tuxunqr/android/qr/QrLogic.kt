@@ -9,7 +9,13 @@ import com.google.zxing.MultiFormatWriter
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.Result
 import com.google.zxing.client.result.AddressBookParsedResult
+import com.google.zxing.client.result.CalendarParsedResult
+import com.google.zxing.client.result.EmailAddressParsedResult
+import com.google.zxing.client.result.EmailDoCoMoParsedResult
+import com.google.zxing.client.result.GeoParsedResult
 import com.google.zxing.client.result.ResultParser
+import com.google.zxing.client.result.SMSParsedResult
+import com.google.zxing.client.result.TelParsedResult
 import com.google.zxing.client.result.URIParsedResult
 import com.google.zxing.client.result.WifiParsedResult
 import com.google.zxing.common.BitMatrix
@@ -42,6 +48,37 @@ sealed interface ScanContent {
         val org: String?
     ) : ScanContent
 
+    data class Phone(override val raw: String, val number: String) : ScanContent
+
+    data class Email(
+        override val raw: String,
+        val address: String,
+        val subject: String?,
+        val body: String?
+    ) : ScanContent
+
+    data class Sms(
+        override val raw: String,
+        val number: String,
+        val body: String?
+    ) : ScanContent
+
+    data class Geo(
+        override val raw: String,
+        val latitude: Double,
+        val longitude: Double,
+        val query: String?
+    ) : ScanContent
+
+    data class CalendarEvent(
+        override val raw: String,
+        val title: String,
+        val beginMs: Long?,
+        val endMs: Long?,
+        val location: String?,
+        val description: String?
+    ) : ScanContent
+
     data class PlainText(override val raw: String, val format: String?) : ScanContent
 }
 
@@ -68,13 +105,23 @@ object QrCodec {
     )
 
     /** Encode any text into a QR BitMatrix. Pure JVM: safe to unit test. */
-    fun encodeQrMatrix(text: String, size: Int = 640): BitMatrix {
+    fun encodeQrMatrix(
+        text: String,
+        size: Int = 640,
+        ecLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.M
+    ): BitMatrix {
         val hints = mapOf(
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.ERROR_CORRECTION to ecLevel,
             EncodeHintType.CHARACTER_SET to "UTF-8",
             EncodeHintType.MARGIN to 1
         )
         return MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
+    }
+
+    /** Encode a 1D barcode. [text] must already be validated/normalised. */
+    fun encodeBarcodeMatrix(text: String, format: BarcodeFormat, width: Int = 960, height: Int = 360): BitMatrix {
+        val hints = mapOf(EncodeHintType.MARGIN to 1)
+        return MultiFormatWriter().encode(text, format, width, height, hints)
     }
 
     /** Decode a code from packed ARGB pixels. Pure JVM: safe to unit test. */
@@ -138,6 +185,38 @@ fun classifyContent(raw: String, format: String?): ScanContent {
             phones = parsed.phoneNumbers?.filterNotNull() ?: emptyList(),
             emails = parsed.emails?.filterNotNull() ?: emptyList(),
             org = parsed.org
+        )
+        is TelParsedResult -> ScanContent.Phone(raw, parsed.number ?: "")
+        is EmailAddressParsedResult -> ScanContent.Email(
+            raw = raw,
+            address = parsed.address ?: "",
+            subject = parsed.subject,
+            body = parsed.body
+        )
+        is EmailDoCoMoParsedResult -> ScanContent.Email(
+            raw = raw,
+            address = parsed.to?.firstOrNull() ?: "",
+            subject = parsed.subject,
+            body = parsed.body
+        )
+        is SMSParsedResult -> ScanContent.Sms(
+            raw = raw,
+            number = parsed.phoneNumbers?.firstOrNull() ?: "",
+            body = parsed.body
+        )
+        is GeoParsedResult -> ScanContent.Geo(
+            raw = raw,
+            latitude = parsed.lat,
+            longitude = parsed.lng,
+            query = parsed.query
+        )
+        is CalendarParsedResult -> ScanContent.CalendarEvent(
+            raw = raw,
+            title = parsed.summary ?: "",
+            beginMs = parsed.start?.time,
+            endMs = parsed.end?.time,
+            location = parsed.location,
+            description = parsed.description
         )
         is URIParsedResult -> {
             // Only treat QR payloads as openable URLs; a product barcode
@@ -205,4 +284,39 @@ object QrBuilders {
         if (trimmed.isEmpty()) return trimmed
         return if (trimmed.contains("://")) trimmed else "https://$trimmed"
     }
+
+    /** tel: payload for the phone create type. */
+    fun buildTel(number: String): String = "tel:" + number.trim()
+
+    /** mailto: payload, with an optional subject (percent-encoded, pure JVM). */
+    fun buildMailto(address: String, subject: String?): String {
+        val base = "mailto:" + address.trim()
+        val subj = subject?.trim().orEmpty()
+        return if (subj.isEmpty()) base
+        else base + "?subject=" + percentEncode(subj)
+    }
+
+    private fun percentEncode(value: String): String {
+        val sb = StringBuilder()
+        for (byte in value.toByteArray(Charsets.UTF_8)) {
+            val c = byte.toInt().toChar()
+            if (c.isLetterOrDigit() || c in "-._~") {
+                sb.append(c)
+            } else {
+                sb.append('%').append(String.format("%02X", byte.toInt() and 0xFF))
+            }
+        }
+        return sb.toString()
+    }
+
+    /** SMSTO: payload understood by scanners (number + prefilled body). */
+    fun buildSms(number: String, body: String?): String {
+        val num = number.trim()
+        val text = body?.trim().orEmpty()
+        return if (text.isEmpty()) "SMSTO:$num" else "SMSTO:$num:$text"
+    }
+
+    /** geo: payload for the location create type. */
+    fun buildGeo(latitude: Double, longitude: Double): String =
+        "geo:$latitude,$longitude"
 }

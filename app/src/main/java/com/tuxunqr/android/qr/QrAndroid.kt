@@ -1,6 +1,8 @@
 package com.tuxunqr.android.qr
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.camera.core.ImageProxy
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -33,52 +35,118 @@ object QrAndroid {
         )
     )
 
-    fun matrixToBitmap(matrix: BitMatrix): Bitmap {
-        val pixels = QrCodec.matrixToPixels(matrix)
+    fun matrixToBitmap(
+        matrix: BitMatrix,
+        foreground: Int = 0xFF000000.toInt(),
+        background: Int = 0xFFFFFFFF.toInt()
+    ): Bitmap {
+        val pixels = QrCodec.matrixToPixels(matrix, foreground, background)
         val bitmap = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
         bitmap.setPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
         return bitmap
     }
 
+    /**
+     * Draw [icon] in the centre of a QR bitmap (used with higher error
+     * correction so the covered modules still decode). A white rounded
+     * pad sits behind the icon so it never touches the code directly.
+     */
+    fun drawCenterIcon(qr: Bitmap, icon: Bitmap): Bitmap {
+        val result = qr.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(result)
+        val iconSize = (qr.width * 0.20f)
+        val pad = iconSize * 0.14f
+        val left = (qr.width - iconSize) / 2f
+        val top = (qr.height - iconSize) / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+        canvas.drawRoundRect(
+            left - pad, top - pad, left + iconSize + pad, top + iconSize + pad,
+            pad, pad, paint
+        )
+        val scaled = Bitmap.createScaledBitmap(icon, iconSize.toInt(), iconSize.toInt(), true)
+        canvas.drawBitmap(scaled, left, top, null)
+        return result
+    }
+
     /** Decode a gallery bitmap; downscales very large images first. */
     fun decodeBitmap(original: Bitmap): DecodedCode? {
-        val maxDim = 1600
-        val scale = maxOf(original.width, original.height).toFloat() / maxDim
-        val bitmap = if (scale > 1f) {
-            Bitmap.createScaledBitmap(
-                original,
-                (original.width / scale).toInt(),
-                (original.height / scale).toInt(),
-                true
-            )
-        } else {
-            original
+        return try {
+            val maxDim = 1600
+            val scale = maxOf(original.width, original.height).toFloat() / maxDim
+            val bitmap = if (scale > 1f) {
+                Bitmap.createScaledBitmap(
+                    original,
+                    (original.width / scale).toInt(),
+                    (original.height / scale).toInt(),
+                    true
+                )
+            } else {
+                original
+            }
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            QrCodec.decodeFromPixels(pixels, bitmap.width, bitmap.height)
+        } catch (e: Exception) {
+            null
         }
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return QrCodec.decodeFromPixels(pixels, bitmap.width, bitmap.height)
     }
 
     /**
-     * Decode one camera analysis frame (YUV_420_888). QR codes decode at
-     * any rotation natively; for 1D barcodes the rotated variants of the
-     * frame are tried as fallbacks so portrait-held barcodes still read.
+     * Decode one camera analysis frame (YUV_420_888).
+     *
+     * Crash-safety contract: this runs on the camera analyzer thread,
+     * where an escaping exception kills the process. The whole body is
+     * guarded; any failure (odd buffer geometry, a decoder edge case)
+     * simply means "nothing decoded in this frame" and returns null.
+     * QR codes decode at any rotation natively; for 1D barcodes the
+     * rotated variants are tried as fallbacks. When [tryInverted] is
+     * on, one inverted attempt follows so white-on-black codes read.
      */
-    fun decodeImageProxy(image: ImageProxy): DecodedCode? {
+    fun decodeImageProxy(image: ImageProxy, tryInverted: Boolean = true): DecodedCode? {
+        return try {
+            decodeFrame(image, tryInverted)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun decodeFrame(image: ImageProxy, tryInverted: Boolean): DecodedCode? {
         val plane = image.planes.firstOrNull() ?: return null
-        val buffer = plane.buffer
         val width = image.width
         val height = image.height
+        if (width <= 0 || height <= 0) return null
         val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        if (rowStride <= 0 || pixelStride <= 0) return null
+
+        // Copy the Y plane into a tight width*height array. The buffer
+        // is duplicated and every read is bounds-checked: some devices
+        // hand out buffers shorter than rowStride * height (the last
+        // row's padding is trimmed), and position()/get() past the
+        // limit throws — that was the v1.0.0 open-camera crash.
+        val buffer = plane.buffer.duplicate()
         val bytes = ByteArray(width * height)
-        val row = ByteArray(rowStride)
-        for (y in 0 until height) {
-            buffer.position(y * rowStride)
-            val toRead = minOf(rowStride, buffer.remaining())
-            if (toRead <= 0) break
-            buffer.get(row, 0, toRead)
-            System.arraycopy(row, 0, bytes, y * width, minOf(width, toRead))
+        if (pixelStride == 1) {
+            val row = ByteArray(rowStride)
+            for (y in 0 until height) {
+                val pos = y * rowStride
+                if (pos >= buffer.limit()) break
+                buffer.position(pos)
+                val toRead = minOf(rowStride, buffer.remaining())
+                if (toRead <= 0) break
+                buffer.get(row, 0, toRead)
+                System.arraycopy(row, 0, bytes, y * width, minOf(width, toRead))
+            }
+        } else {
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    val pos = y * rowStride + x * pixelStride
+                    if (pos >= buffer.limit()) return null
+                    bytes[y * width + x] = buffer.get(pos)
+                }
+            }
         }
+
         var source: LuminanceSource =
             PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
         val reader = MultiFormatReader().apply { setHints(cameraHints) }
@@ -93,6 +161,19 @@ object QrAndroid {
                     reader.reset()
                 }
                 source = source.rotateCounterClockwise()
+            }
+            if (tryInverted) {
+                try {
+                    val inverted = PlanarYUVLuminanceSource(
+                        bytes, width, height, 0, 0, width, height, false
+                    ).invert()
+                    val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(inverted)))
+                    return DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
+                } catch (e: Exception) {
+                    // not an inverted code either
+                } finally {
+                    reader.reset()
+                }
             }
         } finally {
             reader.reset()
