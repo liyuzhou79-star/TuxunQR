@@ -125,7 +125,7 @@ fun PermissionIntroScreen(
     ) {
         Spacer(Modifier.height(16.dp))
         AppIconImage(72.dp)
-        Spacer(Modifier.height(14.dp)
+        Spacer(Modifier.height(14.dp))
         Text("先把權限一次授好", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
