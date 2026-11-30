@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.30",
+            section(
+                "新功能",
+                "更多頁多了「功能導覽」：把掃描、製作、歷史和其他主要功能按組列全，每項一句話講清是幹什麼的，能直達的點一下就過去，第一次用也能快速上手"
+            )
+        ),
+        entry(
             "1.0.29",
             section(
                 "檢查與修復",

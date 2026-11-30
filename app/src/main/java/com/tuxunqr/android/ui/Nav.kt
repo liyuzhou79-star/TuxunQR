@@ -18,6 +18,7 @@ sealed interface Screen {
     ) : Screen
     data class QrView(val text: String, val format: String? = "QR_CODE") : Screen
     data object More : Screen
+    data object FeatureGuide : Screen
     data object History : Screen
     data object Themes : Screen
     data object Settings : Screen

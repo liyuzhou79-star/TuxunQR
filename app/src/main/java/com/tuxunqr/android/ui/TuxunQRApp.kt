@@ -25,6 +25,7 @@ import com.tuxunqr.android.qr.DecodedCode
 import com.tuxunqr.android.qr.classifyContent
 import com.tuxunqr.android.ui.screens.AboutScreen
 import com.tuxunqr.android.ui.screens.CreateScreen
+import com.tuxunqr.android.ui.screens.FeatureGuideScreen
 import com.tuxunqr.android.ui.screens.HistoryScreen
 import com.tuxunqr.android.ui.screens.HomeScreen
 import com.tuxunqr.android.ui.screens.MoreScreen
@@ -339,9 +340,29 @@ fun TuxunQRApp() {
                     )
                     Screen.More -> MoreScreen(
                         onBack = { back() },
+                        onGuide = { navigate(Screen.FeatureGuide) },
                         onHistory = { navigate(Screen.History) },
                         onSettings = { navigate(Screen.Settings) },
                         onAbout = { navigate(Screen.About) }
+                    )
+                    Screen.FeatureGuide -> FeatureGuideScreen(
+                        onBack = { back() },
+                        onTarget = { target ->
+                            when (target) {
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_SCAN ->
+                                    navigate(Screen.Scan)
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_CREATE ->
+                                    navigate(Screen.Create())
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_HISTORY ->
+                                    navigate(Screen.History)
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_SETTINGS ->
+                                    navigate(Screen.Settings)
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_THEMES ->
+                                    navigate(Screen.Themes)
+                                com.tuxunqr.android.data.FeatureGuide.TARGET_ABOUT ->
+                                    navigate(Screen.About)
+                            }
+                        }
                     )
                     Screen.History -> HistoryScreen(
                         entries = history,

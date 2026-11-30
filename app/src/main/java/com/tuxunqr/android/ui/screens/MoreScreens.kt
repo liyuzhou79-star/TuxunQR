@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -52,6 +53,7 @@ import com.tuxunqr.android.ui.components.ThemeCard
 @Composable
 fun MoreScreen(
     onBack: () -> Unit,
+    onGuide: () -> Unit,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit
@@ -65,6 +67,7 @@ fun MoreScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            MoreEntry(Icons.Filled.Apps, "功能導覽", "主要功能都在這裡，能直達的點一下就過去", onGuide)
             MoreEntry(Icons.Filled.History, "歷史記錄", "掃過和做過的都在這裡，可搜、可刪、可導出", onHistory)
             MoreEntry(Icons.Filled.Settings, "設置", "掃描、製作、外觀、數據、權限，都分好組了", onSettings)
             MoreEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
