@@ -78,3 +78,19 @@ object ShareBus {
     var imageUri by mutableStateOf<String?>(null)
     var text by mutableStateOf<String?>(null)
 }
+
+/**
+ * Volume-key torch control (v1.0.66): the scan page registers
+ * itself here while it is composed, and MainActivity's onKeyDown
+ * consults these plain vars synchronously (no Compose state —
+ * a key event must be answered on the spot, not after a
+ * recomposition). The toggle callback routes through the scan
+ * page's own manualTorch, so a key press behaves exactly like
+ * the on-screen button, automatic-torch bookkeeping included.
+ * Leaving the scan page clears all three fields.
+ */
+object ScanTorchKeyBus {
+    var onScanPage: Boolean = false
+    var hasFlashUnit: Boolean = false
+    var toggleTorch: (() -> Unit)? = null
+}

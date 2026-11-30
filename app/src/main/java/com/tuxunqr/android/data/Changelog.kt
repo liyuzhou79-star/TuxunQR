@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.66",
+            section(
+                "新功能",
+                "掃描頁可以用音量鍵開關手電筒了：按音量上或音量下都行，不用再去點屏幕上的按鈕。在別的頁面按音量鍵還是照常調音量；沒有閃光燈的攝像頭按了不會有反應"
+            )
+        ),
+        entry(
             "1.0.65",
             section(
                 "新功能",

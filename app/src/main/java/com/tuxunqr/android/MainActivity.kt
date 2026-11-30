@@ -4,10 +4,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.tuxunqr.android.qr.VolumeKeyLogic
 import com.tuxunqr.android.ui.NavTargetBus
+import com.tuxunqr.android.ui.ScanTorchKeyBus
 import com.tuxunqr.android.ui.ShareBus
 import com.tuxunqr.android.ui.TuxunQRApp
 
@@ -26,6 +29,27 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         publishIntent(intent)
+    }
+
+    /**
+     * On the scan page the volume keys toggle the torch instead
+     * of changing the volume (v1.0.66): the decision lives in
+     * VolumeKeyLogic, the page's registration in ScanTorchKeyBus.
+     * Every other key, page and situation falls through to the
+     * default handling untouched.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (VolumeKeyLogic.shouldToggle(
+                keyCode = keyCode,
+                repeatCount = event?.repeatCount ?: 0,
+                onScanPage = ScanTorchKeyBus.onScanPage,
+                hasFlashUnit = ScanTorchKeyBus.hasFlashUnit
+            )
+        ) {
+            ScanTorchKeyBus.toggleTorch?.invoke()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     /**

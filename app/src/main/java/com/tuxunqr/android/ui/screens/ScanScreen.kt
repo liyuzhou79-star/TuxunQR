@@ -240,6 +240,29 @@ fun ScanScreen(
         autoTorch.onManualToggle(next)
     }
 
+    // Volume keys toggle the torch while this page is showing
+    // (v1.0.66): MainActivity's onKeyDown consults the bus and
+    // calls back through manualTorch, so a key press is a manual
+    // toggle in every respect — automatic-torch bookkeeping too.
+    // Leaving the page unregisters everything.
+    DisposableEffect(Unit) {
+        com.tuxunqr.android.ui.ScanTorchKeyBus.onScanPage = true
+        com.tuxunqr.android.ui.ScanTorchKeyBus.toggleTorch =
+            { manualTorch(!torchOn) }
+        onDispose {
+            com.tuxunqr.android.ui.ScanTorchKeyBus.onScanPage = false
+            com.tuxunqr.android.ui.ScanTorchKeyBus.hasFlashUnit = false
+            com.tuxunqr.android.ui.ScanTorchKeyBus.toggleTorch = null
+        }
+    }
+    // The flash flag follows the bound camera: unbound (no
+    // permission yet) or a flash-less camera means the volume
+    // keys keep their normal job.
+    LaunchedEffect(rig.camera) {
+        com.tuxunqr.android.ui.ScanTorchKeyBus.hasFlashUnit =
+            rig.camera?.cameraInfo?.hasFlashUnit() == true
+    }
+
     var continuous by rememberSaveable { mutableStateOf(initialMemory.continuous) }
     var batch by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
     var batchExpanded by remember { mutableStateOf(false) }
