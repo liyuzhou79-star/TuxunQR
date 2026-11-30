@@ -3,8 +3,11 @@ package com.tuxunqr.android.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -42,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -62,7 +69,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.HistoryEntry
@@ -145,6 +155,22 @@ fun HistoryScreen(
         }.timeInMillis
     }
     val stats = com.tuxunqr.android.data.HistoryLogic.stats(entries, todayStart)
+    // Seven local midnights, oldest first, today last — Calendar
+    // arithmetic so month ends and DST stay true natural days.
+    val dayStarts = remember {
+        (com.tuxunqr.android.data.HistoryChartLogic.DAYS - 1 downTo 0).map { daysAgo ->
+            Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, -daysAgo)
+            }.timeInMillis
+        }
+    }
+    val weekSeries = remember(entries, dayStarts) {
+        com.tuxunqr.android.data.HistoryChartLogic.dailySeries(entries, dayStarts)
+    }
     val formatOptions = com.tuxunqr.android.data.HistoryLogic.distinctFormats(entries)
     // A format filter whose format no longer exists falls back to all.
     val effectiveFormat = formatFilter?.takeIf { it in formatOptions }
@@ -367,6 +393,11 @@ fun HistoryScreen(
                         StatCell("收藏", stats.favorites)
                         StatCell("今日", stats.today)
                     }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    WeeklyChart(weekSeries)
                 }
             }
             OutlinedTextField(
@@ -770,6 +801,101 @@ private fun EmptyHistory(
 }
 
 @Composable
+/** One animated bar of the weekly chart; zero values keep a faint
+ *  baseline stub so the day still visibly occupies its slot. */
+@Composable
+private fun ChartBar(value: Int, max: Int, color: Color) {
+    val target = com.tuxunqr.android.data.HistoryChartLogic.barFraction(value, max)
+    val fraction by animateFloatAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 300),
+        label = "weekBar"
+    )
+    Box(
+        modifier = Modifier
+            .width(10.dp)
+            .height(2.dp + 54.dp * fraction)
+            .background(
+                if (value == 0) color.copy(alpha = 0.25f) else color,
+                RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+            )
+    )
+}
+
+/** Last-7-days scan/create bar chart for the stats card. All counts
+ *  come from HistoryChartLogic; this only lays out bars and labels. */
+@Composable
+private fun WeeklyChart(
+    series: List<com.tuxunqr.android.data.HistoryChartLogic.DayCounts>
+) {
+    val max = com.tuxunqr.android.data.HistoryChartLogic.maxValue(series)
+    val scanColor = MaterialTheme.colorScheme.primary
+    val createColor = MaterialTheme.colorScheme.tertiary
+    val weekdayFormat = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { contentDescription = "近七天記錄圖表" }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(scanColor, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "掃描",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(16.dp))
+            Box(Modifier.size(8.dp).background(createColor, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "製作",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "近七天",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            series.forEachIndexed { index, day ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${day.total}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.height(56.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        ChartBar(day.scans, max, scanColor)
+                        ChartBar(day.creates, max, createColor)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (index == series.lastIndex) "今天"
+                        else weekdayFormat.format(Date(day.dayStartMs)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun StatCell(label: String, value: Int) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text("$value", style = MaterialTheme.typography.titleLarge)
