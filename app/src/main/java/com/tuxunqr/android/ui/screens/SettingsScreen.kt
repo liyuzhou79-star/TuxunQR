@@ -71,7 +71,7 @@ fun SettingsScreen(
             GroupEntry(Icons.Filled.QrCodeScanner, "掃描", "震動、提示音、反色識別、掃描習慣", onScanGroup)
             GroupEntry(Icons.Filled.QrCode2, "製作", "生成 QR 碼時的預設", onCreateGroup)
             GroupEntry(Icons.Filled.Palette, "外觀", "主題，當前：$themeLabel", onThemes)
-            GroupEntry(Icons.Filled.History, "數據", "歷史記錄、導出、清空", onDataGroup)
+            GroupEntry(Icons.Filled.History, "數據", "歷史記錄、備份、導出、清空", onDataGroup)
             GroupEntry(Icons.Filled.Lock, "權限", "逐項看授權狀態", onPermissions)
             GroupEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
         }
@@ -292,7 +292,7 @@ fun SettingsDataScreen(
         ) {
             ListItem(
                 headlineContent = { Text("歷史記錄") },
-                supportingContent = { Text("現在有 $historyCount 條，導出也在歷史頁裡") },
+                supportingContent = { Text("現在有 $historyCount 條，備份、恢復、導出都在歷史頁裡") },
                 leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)

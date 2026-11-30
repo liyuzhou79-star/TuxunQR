@@ -17,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
@@ -79,6 +81,7 @@ private enum class HistoryFilter(val label: String) {
 @Composable
 fun HistoryScreen(
     entries: List<HistoryEntry>,
+    onImportBackup: (List<HistoryEntry>) -> Int,
     onBack: () -> Unit,
     onOpenScan: (HistoryEntry) -> Unit,
     onOpenCreate: (HistoryEntry) -> Unit,
@@ -128,6 +131,75 @@ fun HistoryScreen(
     }
     val todayEntries = visible.filter { it.timestamp >= todayStart }
     val earlierEntries = visible.filter { it.timestamp < todayStart }
+
+    // Backup: one JSON document through CreateDocument (no permission).
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val text = com.tuxunqr.android.data.HistoryBackup.toBackupJson(
+                        entries, System.currentTimeMillis()
+                    )
+                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            snackbar.showSnackbar(if (ok) "備份好了，共 ${entries.size} 條記錄" else "備份失敗，請再試一次")
+        }
+    }
+
+    // Restore: pick a backup file, parse it, merge it in.
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val message = withContext(Dispatchers.IO) {
+                try {
+                    val text = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.size > com.tuxunqr.android.data.HistoryBackup.MAX_FILE_CHARS) {
+                            null
+                        } else {
+                            String(bytes, Charsets.UTF_8)
+                        }
+                    }
+                    if (text == null) {
+                        "這個文件太大了，不像一份歷史備份"
+                    } else {
+                        when (
+                            val parsed =
+                                com.tuxunqr.android.data.HistoryBackup.parseBackup(text)
+                        ) {
+                            is com.tuxunqr.android.data.HistoryBackup.ParseResult.Error ->
+                                parsed.message
+                            is com.tuxunqr.android.data.HistoryBackup.ParseResult.Ok -> {
+                                val added = withContext(Dispatchers.Main) {
+                                    onImportBackup(parsed.entries)
+                                }
+                                buildString {
+                                    append("恢復完成：新增 $added 條")
+                                    val skipped = parsed.skipped +
+                                        (parsed.entries.size - added)
+                                    if (skipped > 0) append("，跳過 $skipped 條（重複或損壞）")
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    "讀不了這個文件，請換一份備份試試"
+                }
+            }
+            snackbar.showSnackbar(message)
+        }
+    }
 
     var pendingExportExt by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -186,6 +258,32 @@ fun HistoryScreen(
                         onClick = { filter = item },
                         label = { Text(item.label) }
                     )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = {
+                        backupLauncher.launch(
+                            com.tuxunqr.android.util.FileNames.backupFileName(
+                                System.currentTimeMillis()
+                            )
+                        )
+                    },
+                    enabled = entries.isNotEmpty()
+                ) {
+                    Icon(Icons.Filled.Backup, contentDescription = null)
+                    Text("備份")
+                }
+                TextButton(onClick = {
+                    restoreLauncher.launch(
+                        arrayOf("application/json", "text/plain", "*/*")
+                    )
+                }) {
+                    Icon(Icons.Filled.Restore, contentDescription = null)
+                    Text("恢復")
                 }
             }
             if (entries.isNotEmpty()) {

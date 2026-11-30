@@ -214,15 +214,8 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 新增識別 Data Matrix、PDF417、Aztec 三種碼\n" +
-                                    "· 結果頁、歷史和導出文件都會寫清掃到的是哪種碼",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text("體驗", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "· 掃描更快了：相機畫面改用更省力的解碼方式，對準就出結果\n" +
-                                    "· 環境太暗時會提醒你開手電筒，點一下就開",
+                                "· 批量生成：製作頁打開「批量生成」，一行一個內容，一次做一批 QR 碼或條碼，每個都能單獨保存、分享，也會進歷史\n" +
+                                    "· 歷史備份與恢復：歷史頁可以把全部記錄備份成一個文件，也能從備份文件恢復，換手機不丟記錄",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

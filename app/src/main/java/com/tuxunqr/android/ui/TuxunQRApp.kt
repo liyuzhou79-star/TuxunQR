@@ -118,6 +118,28 @@ fun TuxunQRApp() {
         history = historyStore.add(entry)
     }
 
+    /** Batch generation: every item enters history with its own id. */
+    fun onCreatedBatch(items: List<Pair<String, String>>) {
+        val now = System.currentTimeMillis()
+        val entries = items.mapIndexed { index, (text, format) ->
+            HistoryEntry(
+                id = now + index,
+                kind = HistoryEntry.KIND_CREATE,
+                content = text,
+                format = format,
+                timestamp = now + index
+            )
+        }
+        history = historyStore.addAll(entries)
+    }
+
+    /** Restore a backup file; returns how many entries were added. */
+    fun onImportBackup(imported: List<HistoryEntry>): Int {
+        val before = history.size
+        history = historyStore.importMerged(imported)
+        return history.size - before
+    }
+
     // Launcher shortcuts: jump straight to scan / create once the
     // first-launch steps are done; the target stays pending until then.
     val shortcutTarget = NavTargetBus.target
@@ -198,7 +220,8 @@ fun TuxunQRApp() {
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
                         onBack = { back() },
-                        onCreated = { text, format -> onCreated(text, format) }
+                        onCreated = { text, format -> onCreated(text, format) },
+                        onCreatedBatch = { items -> onCreatedBatch(items) }
                     )
                     is Screen.QrView -> QrViewScreen(
                         text = screen.text,
@@ -213,6 +236,7 @@ fun TuxunQRApp() {
                     )
                     Screen.History -> HistoryScreen(
                         entries = history,
+                        onImportBackup = { imported -> onImportBackup(imported) },
                         onBack = { back() },
                         onOpenScan = { entry ->
                             navigate(

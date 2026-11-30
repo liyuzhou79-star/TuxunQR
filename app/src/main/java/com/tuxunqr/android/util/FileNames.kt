@@ -15,4 +15,10 @@ object FileNames {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))
         return "tuxunqr-$stamp.png"
     }
+
+    /** History backup name: tuxunqr-backup-20251130-205501.json */
+    fun backupFileName(nowMs: Long): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))
+        return "tuxunqr-backup-$stamp.json"
+    }
 }

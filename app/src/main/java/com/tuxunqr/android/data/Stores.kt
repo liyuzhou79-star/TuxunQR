@@ -184,6 +184,13 @@ class HistoryStore(context: Context) {
         return updated
     }
 
+    /** Merge restored backup entries into the stored history. */
+    fun importMerged(imported: List<HistoryEntry>): List<HistoryEntry> {
+        val merged = HistoryBackup.merge(load(), imported)
+        save(merged)
+        return merged
+    }
+
     fun toggleFavorite(id: Long): List<HistoryEntry> {
         val updated = load().map {
             if (it.id == id) it.copy(favorite = !it.favorite) else it

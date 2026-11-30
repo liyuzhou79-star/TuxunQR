@@ -101,7 +101,8 @@ fun CreateScreen(
     prefill: String? = null,
     defaultEcLevel: String = "M",
     onBack: () -> Unit,
-    onCreated: (String, String) -> Unit
+    onCreated: (String, String) -> Unit,
+    onCreatedBatch: (List<Pair<String, String>>) -> Unit
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -131,6 +132,14 @@ fun CreateScreen(
     var generatedFormat by remember { mutableStateOf("QR_CODE") }
     var lastRecorded by remember { mutableStateOf<String?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
+
+    // Batch mode (text / barcode types): one input line, one code.
+    var batchMode by remember { mutableStateOf(false) }
+    var batchResults by remember {
+        mutableStateOf<List<com.tuxunqr.android.qr.BatchGenerateLogic.Planned>?>(null)
+    }
+    var lastBatchKey by remember { mutableStateOf<String?>(null) }
+    val batchSupported = type == CreateType.TEXT || type == CreateType.BARCODE
 
     // QR appearance options
     var fgChoice by remember { mutableStateOf("THEME") }
@@ -165,7 +174,10 @@ fun CreateScreen(
         else -> null
     }
 
-    val canGenerate = when (type) {
+    val canGenerate = if (batchMode && batchSupported) {
+        val raw = if (type == CreateType.TEXT) text else barcodeInput
+        com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw).isNotEmpty()
+    } else when (type) {
         CreateType.TEXT -> text.isNotBlank()
         CreateType.URL -> url.isNotBlank()
         CreateType.WIFI -> ssid.isNotBlank()
@@ -203,8 +215,36 @@ fun CreateScreen(
         }
     }
 
+    fun generateBatch() {
+        val raw = if (type == CreateType.TEXT) text else barcodeInput
+        val format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+        val lines = com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw)
+        if (lines.size > com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES) {
+            formError = "一次最多生成 ${com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES} 個，你這次有 ${lines.size} 行，分兩批來吧"
+            batchResults = null
+            return
+        }
+        val planned = com.tuxunqr.android.qr.BatchGenerateLogic.plan(lines, format)
+        batchResults = planned
+        generatedPayload = null
+        val key = com.tuxunqr.android.qr.BatchGenerateLogic.batchKey(lines, format)
+        if (key != lastBatchKey) {
+            val okItems = planned.filterIsInstance<
+                com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                >().map { it.payload to format }
+            if (okItems.isNotEmpty()) {
+                onCreatedBatch(okItems)
+                lastBatchKey = key
+            }
+        }
+    }
+
     fun generate() {
         formError = null
+        if (batchMode && batchSupported) {
+            generateBatch()
+            return
+        }
         val payload: String
         val format: String
         when (type) {
@@ -285,8 +325,33 @@ fun CreateScreen(
                             type = item
                             generatedPayload = null
                             formError = null
+                            batchResults = null
                         },
                         label = { Text(item.label) }
+                    )
+                }
+            }
+            if (batchSupported) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("批量生成", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "每行一個內容，一次生成多個",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = batchMode,
+                        onCheckedChange = {
+                            batchMode = it
+                            batchResults = null
+                            formError = null
+                        }
                     )
                 }
             }
@@ -300,7 +365,12 @@ fun CreateScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (current) {
                         CreateType.TEXT -> {
-                            Field(value = text, onValueChange = { text = it }, label = "文字內容", multiLine = true)
+                            Field(
+                                value = text,
+                                onValueChange = { text = it; batchResults = null },
+                                label = if (batchMode) "文字內容（一行一個）" else "文字內容",
+                                multiLine = true
+                            )
                         }
                         CreateType.URL -> {
                             Field(value = url, onValueChange = { url = it }, label = "網址（可不寫 https://）")
@@ -340,21 +410,28 @@ fun CreateScreen(
                         }
                         CreateType.BARCODE -> {
                             BarcodeFormatDropdown(selected = barcodeFormat, onSelect = { barcodeFormat = it })
-                            Field(value = barcodeInput, onValueChange = { barcodeInput = it }, label = "條碼內容")
-                            when (val v = barcodeValidation) {
-                                is BarcodeValidation.Error -> Text(
-                                    v.message,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
-                                    Text(
-                                        "將按 ${v.value} 生成（已自動補校驗位或轉大寫）",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Field(
+                                value = barcodeInput,
+                                onValueChange = { barcodeInput = it; batchResults = null },
+                                label = if (batchMode) "條碼內容（一行一個）" else "條碼內容",
+                                multiLine = batchMode
+                            )
+                            if (!batchMode) {
+                                when (val v = barcodeValidation) {
+                                    is BarcodeValidation.Error -> Text(
+                                        v.message,
+                                        color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
+                                    is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                        Text(
+                                            "將按 ${v.value} 生成（已自動補校驗位或轉大寫）",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                    null -> Unit
                                 }
-                                null -> Unit
                             }
                         }
                     }
@@ -378,7 +455,11 @@ fun CreateScreen(
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Text(
-                    if (type == CreateType.BARCODE) "生成條碼" else "生成 QR 碼",
+                    when {
+                        batchMode && batchSupported -> "批量生成"
+                        type == CreateType.BARCODE -> "生成條碼"
+                        else -> "生成 QR 碼"
+                    },
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -429,7 +510,127 @@ fun CreateScreen(
                     }
                 }
             }
+
+            val planned = batchResults
+            if (planned != null) {
+                Spacer(Modifier.height(24.dp))
+                val okCount = planned.count {
+                    it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                }
+                Text(
+                    "生成了 $okCount 個" +
+                        if (okCount < planned.size) "，${planned.size - okCount} 行沒生成" else "",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    planned.forEach { item ->
+                        BatchResultCard(
+                            item = item,
+                            format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat,
+                            ecLevel = ecLevelOf(ecChoice)
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** One batch result: its code image plus save/share, or the error why not. */
+@Composable
+private fun BatchResultCard(
+    item: com.tuxunqr.android.qr.BatchGenerateLogic.Planned,
+    format: String,
+    ecLevel: ErrorCorrectionLevel
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    when (item) {
+        is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Failed -> {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(item.line, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        item.reason,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+        is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok -> {
+            val isBarcode = format != "QR_CODE"
+            val bitmap = remember(item.payload, format, ecLevel) {
+                try {
+                    if (isBarcode) {
+                        QrAndroid.matrixToBitmap(
+                            QrCodec.encodeBarcodeMatrix(
+                                item.payload, BarcodeFormat.valueOf(format)
+                            )
+                        )
+                    } else {
+                        QrAndroid.matrixToBitmap(
+                            QrCodec.encodeQrMatrix(item.payload, size = 320, ecLevel = ecLevel)
+                        )
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    CodeBitmapCard(bitmap = bitmap, wide = isBarcode)
+                    Spacer(Modifier.height(8.dp))
+                    Text(item.payload, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                val bmp = bitmap ?: return@FilledTonalButton
+                                val fileName = FileNames.codeImageFileName(
+                                    System.currentTimeMillis()
+                                )
+                                when (
+                                    val result = Actions.saveBitmapToDownloads(
+                                        context, bmp, fileName
+                                    )
+                                ) {
+                                    is Actions.SaveImageResult.Ok ->
+                                        scope.launch {
+                                            snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                        }
+                                    is Actions.SaveImageResult.Failed ->
+                                        scope.launch { snackbar.showSnackbar(result.reason) }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text("保存到下載") }
+                        FilledTonalButton(
+                            onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text("分享") }
+                    }
+                    SnackbarHost(snackbar)
+                }
+            }
         }
     }
 }
