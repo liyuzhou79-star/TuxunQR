@@ -84,6 +84,10 @@ private enum class HistoryFilter(val label: String) {
 fun HistoryScreen(
     entries: List<HistoryEntry>,
     onImportBackup: (List<HistoryEntry>) -> Int,
+    backupSettings: com.tuxunqr.android.data.SettingsSnapshot,
+    templates: List<com.tuxunqr.android.data.CreateTemplate>,
+    onRestoreSettings: (com.tuxunqr.android.data.SettingsSnapshot) -> Unit,
+    onRestoreTemplates: (List<com.tuxunqr.android.data.CreateTemplate>) -> Int,
     onBack: () -> Unit,
     onOpenScan: (HistoryEntry) -> Unit,
     onOpenCreate: (HistoryEntry) -> Unit,
@@ -169,8 +173,9 @@ fun HistoryScreen(
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val text = com.tuxunqr.android.data.HistoryBackup.toBackupJson(
-                        entries, System.currentTimeMillis()
+                    val text = com.tuxunqr.android.data.FullBackup.toBackupJson(
+                        entries, backupSettings, templates,
+                        System.currentTimeMillis()
                     )
                     context.contentResolver.openOutputStream(uri, "w")?.use { out ->
                         out.write(text.toByteArray(Charsets.UTF_8))
@@ -180,7 +185,7 @@ fun HistoryScreen(
                     false
                 }
             }
-            snackbar.showSnackbar(if (ok) "備份好了，共 ${entries.size} 條記錄" else "備份失敗，請再試一次")
+            snackbar.showSnackbar(if (ok) "備份好了：${entries.size} 條記錄，設置和模板也一起存了" else "備份失敗，請再試一次")
         }
     }
 
@@ -201,23 +206,33 @@ fun HistoryScreen(
                         }
                     }
                     if (text == null) {
-                        "這個文件太大了，不像一份歷史備份"
+                        "這個文件太大了，不像一份備份"
                     } else {
                         when (
                             val parsed =
-                                com.tuxunqr.android.data.HistoryBackup.parseBackup(text)
+                                com.tuxunqr.android.data.FullBackup.parseBackup(text)
                         ) {
-                            is com.tuxunqr.android.data.HistoryBackup.ParseResult.Error ->
+                            is com.tuxunqr.android.data.FullBackup.ParseResult.Error ->
                                 parsed.message
-                            is com.tuxunqr.android.data.HistoryBackup.ParseResult.Ok -> {
+                            is com.tuxunqr.android.data.FullBackup.ParseResult.Ok -> {
                                 val added = withContext(Dispatchers.Main) {
-                                    onImportBackup(parsed.entries)
+                                    val count = onImportBackup(parsed.entries)
+                                    parsed.settings?.let { onRestoreSettings(it) }
+                                    val templatesAdded = parsed.templates?.let {
+                                        onRestoreTemplates(it)
+                                    } ?: 0
+                                    Triple(count, parsed.settings != null, templatesAdded)
                                 }
+                                val (addedCount, settingsRestored, templatesAdded) = added
                                 buildString {
-                                    append("恢復完成：新增 $added 條")
+                                    append("恢復完成：新增 $addedCount 條")
                                     val skipped = parsed.skipped +
-                                        (parsed.entries.size - added)
+                                        (parsed.entries.size - addedCount)
                                     if (skipped > 0) append("，跳過 $skipped 條（重複或損壞）")
+                                    if (settingsRestored) append("，設置已恢復")
+                                    if (templatesAdded > 0) {
+                                        append("，模板新增 $templatesAdded 個")
+                                    }
                                 }
                             }
                         }

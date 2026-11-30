@@ -119,6 +119,34 @@ class SettingsStore(context: Context) {
             prefs.edit().putStringSet(KEY_PERMS_DECLINED, value).apply()
         }
 
+    /** The settings a full backup carries (see FullBackup). */
+    fun snapshot(): SettingsSnapshot = SettingsSnapshot(
+        theme = theme?.name,
+        vibrateOnScan = vibrateOnScan,
+        soundOnScan = soundOnScan,
+        invertScan = invertScan,
+        autoCopyOnScan = autoCopyOnScan,
+        autoOpenUrlOnScan = autoOpenUrlOnScan,
+        continuousAutoSave = continuousAutoSave,
+        viewfinderSize = viewfinderSize,
+        autoTorchOnLowLight = autoTorchOnLowLight,
+        defaultEcLevel = defaultEcLevel
+    )
+
+    /** Apply a restored snapshot; a null theme leaves the theme alone. */
+    fun applySnapshot(snapshot: SettingsSnapshot) {
+        snapshot.theme?.let { theme = ThemeChoice.fromName(it) }
+        vibrateOnScan = snapshot.vibrateOnScan
+        soundOnScan = snapshot.soundOnScan
+        invertScan = snapshot.invertScan
+        autoCopyOnScan = snapshot.autoCopyOnScan
+        autoOpenUrlOnScan = snapshot.autoOpenUrlOnScan
+        continuousAutoSave = snapshot.continuousAutoSave
+        viewfinderSize = snapshot.viewfinderSize
+        autoTorchOnLowLight = snapshot.autoTorchOnLowLight
+        defaultEcLevel = snapshot.defaultEcLevel
+    }
+
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_VIBRATE = "vibrate_on_scan"

@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.16",
+            section(
+                "新功能",
+                "備份升級成全量備份：歷史記錄之外，主題、掃描習慣這些設置和常用模板也一起存進備份文件，換手機或重裝後恢復一次就全回來，設置當場生效",
+                "以前的歷史備份文件照樣能恢復，只是設置和模板不會被動到"
+            )
+        ),
+        entry(
             "1.0.15",
             section(
                 "新功能",

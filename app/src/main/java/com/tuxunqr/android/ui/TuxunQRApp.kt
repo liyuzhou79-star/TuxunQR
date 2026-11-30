@@ -344,6 +344,24 @@ fun TuxunQRApp() {
                     Screen.History -> HistoryScreen(
                         entries = history,
                         onImportBackup = { imported -> onImportBackup(imported) },
+                        backupSettings = settings.snapshot(),
+                        templates = templates,
+                        onRestoreSettings = { snapshot ->
+                            settings.applySnapshot(snapshot)
+                            snapshot.theme?.let {
+                                theme = ThemeChoice.fromName(it)
+                            }
+                        },
+                        onRestoreTemplates = { imported ->
+                            val (merged, added) =
+                                com.tuxunqr.android.data.FullBackup
+                                    .mergeTemplates(templates, imported)
+                            templates = merged
+                            settings.createTemplatesJson =
+                                com.tuxunqr.android.data.CreateTemplates
+                                    .listToJson(merged)
+                            added
+                        },
                         onBack = { back() },
                         onOpenScan = { entry ->
                             navigate(
