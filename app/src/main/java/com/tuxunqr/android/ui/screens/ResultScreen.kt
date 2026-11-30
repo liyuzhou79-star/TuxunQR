@@ -482,7 +482,13 @@ fun ResultScreen(
                         ) { Text("保存同款碼") }
                         FilledTonalButton(
                             onClick = {
-                                recreateBitmap?.let { Actions.shareBitmap(context, it) }
+                                val bmp = recreateBitmap
+                                    ?: return@FilledTonalButton
+                                if (!Actions.shareBitmap(context, bmp)) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                    }
+                                }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                             shape = MaterialTheme.shapes.extraLarge
@@ -545,8 +551,8 @@ fun ResultScreen(
                         }
                         if (bitmap == null) {
                             snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
-                        } else {
-                            Actions.shareBitmap(context, bitmap)
+                        } else if (!Actions.shareBitmap(context, bitmap)) {
+                            snackbar.showSnackbar("分享沒能打開，請再試一次")
                         }
                     }
                 }

@@ -225,10 +225,17 @@ fun HistoryScreen(
                         entries, backupSettings, templates,
                         System.currentTimeMillis()
                     )
-                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
-                        out.write(text.toByteArray(Charsets.UTF_8))
+                    // A null stream means nothing was written; it
+                    // must not be reported as a successful backup.
+                    val stream = context.contentResolver.openOutputStream(uri, "w")
+                    if (stream == null) {
+                        false
+                    } else {
+                        stream.use { out ->
+                            out.write(text.toByteArray(Charsets.UTF_8))
+                        }
+                        true
                     }
-                    true
                 } catch (e: Exception) {
                     false
                 }
@@ -314,10 +321,17 @@ fun HistoryScreen(
             val ok = withContext(Dispatchers.IO) {
                 try {
                     val text = HistoryExport.textFor(ext, rows)
-                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
-                        out.write(text.toByteArray(Charsets.UTF_8))
+                    // A null stream means nothing was written; it
+                    // must not be reported as a successful export.
+                    val stream = context.contentResolver.openOutputStream(uri, "w")
+                    if (stream == null) {
+                        false
+                    } else {
+                        stream.use { out ->
+                            out.write(text.toByteArray(Charsets.UTF_8))
+                        }
+                        true
                     }
-                    true
                 } catch (e: Exception) {
                     false
                 }

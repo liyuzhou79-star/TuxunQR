@@ -1032,12 +1032,17 @@ fun CreateScreen(
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
-                                generatedBitmap?.let {
-                                    Actions.shareBitmap(
+                                val bmp = generatedBitmap
+                                    ?: return@FilledTonalButton
+                                if (!Actions.shareBitmap(
                                         context,
                                         com.tuxunqr.android.util.CodeRender
-                                            .withCaption(it, caption)
+                                            .withCaption(bmp, caption)
                                     )
+                                ) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -1308,7 +1313,14 @@ private fun BatchResultCard(
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("保存到下載") }
                         FilledTonalButton(
-                            onClick = { bitmap?.let { Actions.shareBitmap(context, it) } },
+                            onClick = {
+                                val bmp = bitmap ?: return@FilledTonalButton
+                                if (!Actions.shareBitmap(context, bmp)) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                    }
+                                }
+                            },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.extraLarge
                         ) { Text("分享") }
@@ -1634,11 +1646,15 @@ fun QrViewScreen(
                 ) { Text("保存到下載") }
                 FilledTonalButton(
                     onClick = {
-                        bitmap?.let {
-                            Actions.shareBitmap(
+                        val bmp = bitmap ?: return@FilledTonalButton
+                        if (!Actions.shareBitmap(
                                 context,
-                                com.tuxunqr.android.util.CodeRender.withCaption(it, caption)
+                                com.tuxunqr.android.util.CodeRender.withCaption(bmp, caption)
                             )
+                        ) {
+                            scope.launch {
+                                snackbar.showSnackbar("分享沒能打開，請再試一次")
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),

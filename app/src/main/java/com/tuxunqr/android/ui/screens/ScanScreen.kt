@@ -401,10 +401,17 @@ fun ScanScreen(
                             rows, "TuxunQR 連續掃描本批（共 ${rows.size} 條）"
                         )
                     }
-                    context.contentResolver.openOutputStream(uri, "w")?.use { out ->
-                        out.write(text.toByteArray(Charsets.UTF_8))
+                    // A null stream means nothing was written; it
+                    // must not be reported as a successful export.
+                    val stream = context.contentResolver.openOutputStream(uri, "w")
+                    if (stream == null) {
+                        false
+                    } else {
+                        stream.use { out ->
+                            out.write(text.toByteArray(Charsets.UTF_8))
+                        }
+                        true
                     }
-                    true
                 } catch (e: Exception) {
                     false
                 }
