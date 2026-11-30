@@ -123,6 +123,25 @@ class SettingsStore(context: Context) {
                 .apply()
         }
 
+    /**
+     * Scan-page habits remembered across visits (v1.0.64, see
+     * ScanMemoryLogic): whether continuous mode was on and whether
+     * the front camera was selected. The torch is never stored —
+     * it starts off on every visit. Device habits, not backup
+     * material (same treatment as the recent create types).
+     */
+    var scanContinuous: Boolean
+        get() = prefs.getBoolean(KEY_SCAN_CONTINUOUS, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SCAN_CONTINUOUS, value).apply()
+        }
+
+    var scanFrontCamera: Boolean
+        get() = prefs.getBoolean(KEY_SCAN_FRONT_CAMERA, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SCAN_FRONT_CAMERA, value).apply()
+        }
+
     /** Create-page form draft JSON (see CreateDraft); null when empty. */
     var createDraftJson: String?
         get() = prefs.getString(KEY_CREATE_DRAFT, null)
@@ -197,7 +216,8 @@ class SettingsStore(context: Context) {
             KEY_EC_LEVEL, KEY_VIEWFINDER, KEY_AUTO_TORCH,
             KEY_KEEP_SCREEN_ON, KEY_POWER_SAVE, KEY_CREATE_DRAFT,
             KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED,
-            KEY_RECENT_CREATE_TYPES
+            KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
+            KEY_SCAN_FRONT_CAMERA
         )
 
         const val KEY_THEME = "theme"
@@ -217,6 +237,8 @@ class SettingsStore(context: Context) {
         const val KEY_PERMS_DONE = "permissions_intro_done"
         const val KEY_PERMS_DECLINED = "permissions_declined"
         const val KEY_RECENT_CREATE_TYPES = "recent_create_types"
+        const val KEY_SCAN_CONTINUOUS = "scan_continuous"
+        const val KEY_SCAN_FRONT_CAMERA = "scan_front_camera"
     }
 }
 

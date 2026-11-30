@@ -299,6 +299,25 @@ fun TuxunQRApp() {
                         )
                     }
                     Screen.Scan -> ScanScreen(
+                        initialMemory = com.tuxunqr.android.qr.ScanMemoryLogic
+                            .entryState(
+                                mapOf(
+                                    com.tuxunqr.android.qr.ScanMemoryLogic
+                                        .KEY_CONTINUOUS to settings.scanContinuous,
+                                    com.tuxunqr.android.qr.ScanMemoryLogic
+                                        .KEY_FRONT_CAMERA to settings.scanFrontCamera
+                                )
+                            ),
+                        onScanMemoryChange = { continuous, frontCamera ->
+                            val write = com.tuxunqr.android.qr.ScanMemoryLogic
+                                .persist(continuous, frontCamera)
+                            settings.scanContinuous = write.getValue(
+                                com.tuxunqr.android.qr.ScanMemoryLogic.KEY_CONTINUOUS
+                            )
+                            settings.scanFrontCamera = write.getValue(
+                                com.tuxunqr.android.qr.ScanMemoryLogic.KEY_FRONT_CAMERA
+                            )
+                        },
                         vibrateOnScan = settings.vibrateOnScan,
                         soundOnScan = settings.soundOnScan,
                         invertScan = settings.invertScan,

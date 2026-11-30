@@ -184,7 +184,16 @@ fun ScanScreen(
     onBatchFinish: (List<DecodedCode>) -> Unit,
     onOpenHistory: () -> Unit,
     latestEntry: com.tuxunqr.android.data.HistoryEntry? = null,
-    onOpenLatest: (com.tuxunqr.android.data.HistoryEntry) -> Unit = {}
+    onOpenLatest: (com.tuxunqr.android.data.HistoryEntry) -> Unit = {},
+    /** Toggle state the page opens with (v1.0.64, see
+     *  ScanMemoryLogic); its torchOn is always false by design. */
+    initialMemory: com.tuxunqr.android.qr.ScanMemoryLogic.EntryState =
+        com.tuxunqr.android.qr.ScanMemoryLogic.EntryState(
+            continuous = false, frontCamera = false, torchOn = false
+        ),
+    /** Called whenever a remembered toggle changes. */
+    onScanMemoryChange: (continuous: Boolean, frontCamera: Boolean) -> Unit =
+        { _, _ -> }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -215,7 +224,7 @@ fun ScanScreen(
     var successCode by remember { mutableStateOf<DecodedCode?>(null) }
     var bindState by remember { mutableStateOf<CameraBindState>(CameraBindState.Binding) }
     var bindKey by remember { mutableStateOf(0) }
-    var useFrontCamera by remember { mutableStateOf(false) }
+    var useFrontCamera by remember { mutableStateOf(initialMemory.frontCamera) }
     val rig = remember { CameraRig() }
 
     // Low-light hint: fed by throttled luminance samples from the
@@ -231,7 +240,7 @@ fun ScanScreen(
         autoTorch.onManualToggle(next)
     }
 
-    var continuous by rememberSaveable { mutableStateOf(false) }
+    var continuous by rememberSaveable { mutableStateOf(initialMemory.continuous) }
     var batch by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
     var batchExpanded by remember { mutableStateOf(false) }
     var flashItem by remember { mutableStateOf<DecodedCode?>(null) }
@@ -673,6 +682,7 @@ fun ScanScreen(
                     ),
                     onCheckedChange = { on ->
                         continuous = on
+                        onScanMemoryChange(on, useFrontCamera)
                         if (!on) {
                             batch = emptyList()
                             deduper.reset()
@@ -847,9 +857,11 @@ fun ScanScreen(
                         }
                     }
                     FilledTonalButton(onClick = {
-                        useFrontCamera = !useFrontCamera
+                        val nextFront = !useFrontCamera
+                        useFrontCamera = nextFront
                         torchOn = false
                         autoTorch.reset()
+                        onScanMemoryChange(continuous, nextFront)
                     }) {
                         Icon(Icons.Filled.Cameraswitch, contentDescription = null)
                         Spacer(Modifier.width(6.dp))

@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.64",
+            section(
+                "新功能",
+                "掃描頁會記住你上次的用法了：連續掃描開沒開、用前攝像頭還是後攝像頭，下次進來還是上次的樣子。手電筒不記，每次進來都是關著的，免得忘了關費電"
+            )
+        ),
+        entry(
             "1.0.63",
             section(
                 "新功能",
