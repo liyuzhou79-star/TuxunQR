@@ -146,15 +146,13 @@ fun ThemesScreen(
     }
 }
 
-/** About page: version plus a collapsible changelog (current version only). */
+/**
+ * About page: version plus the full changelog — the current
+ * version's card on top, every older version below as its own
+ * collapsible card (collapsed to a one-line version header).
+ */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    var changelogExpanded by remember { mutableStateOf(false) }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (changelogExpanded) 180f else 0f,
-        animationSpec = tween(300),
-        label = "changelogChevron"
-    )
     Scaffold(topBar = { BackTopBar("關於", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -180,52 +178,23 @@ fun AboutScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(24.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { changelogExpanded = !changelogExpanded },
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "更新記錄 · v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            Icons.Filled.ExpandMore,
-                            contentDescription = if (changelogExpanded) "收起" else "展開",
-                            modifier = Modifier.rotate(chevronRotation)
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = changelogExpanded,
-                        enter = expandVertically(animationSpec = tween(300)) + fadeIn(),
-                        exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
-                    ) {
-                        Column {
-                            Spacer(Modifier.height(12.dp))
-                            Text("製作", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "· 新增第十種類型「日曆事件」：填標題、開始／結束時間、地點、備註就能生成 QR，別人掃了可以直接加入日曆",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                "· 歷史里掃到的日曆事件，點「再做一個」也能回到製作頁改好再生成",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
-            }
+            ChangelogVersionCard(
+                entry = com.tuxunqr.android.data.Changelog.current(),
+                heading = "更新記錄 · v${BuildConfig.VERSION_NAME}"
+            )
             Spacer(Modifier.height(24.dp))
+            Text(
+                "以前的版本",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            com.tuxunqr.android.data.Changelog.previous().forEach { older ->
+                ChangelogVersionCard(entry = older, heading = "v${older.version}")
+                Spacer(Modifier.height(12.dp))
+            }
+            Spacer(Modifier.height(12.dp))
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
             Text(
@@ -236,6 +205,74 @@ fun AboutScreen(onBack: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * One collapsible changelog card: a one-line header (version or
+ * "更新記錄 · vX") with a rotating chevron; tapping expands the
+ * version's sections with the same animation as always. Each
+ * card's expanded state is its own, so several versions can be
+ * open at once.
+ */
+@Composable
+private fun ChangelogVersionCard(
+    entry: com.tuxunqr.android.data.ChangelogEntry,
+    heading: String
+) {
+    var expanded by remember(entry.version) { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(300),
+        label = "changelogChevron-${entry.version}"
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Text(
+                    heading,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Filled.ExpandMore,
+                    contentDescription = if (expanded) "收起" else "展開",
+                    modifier = Modifier.rotate(chevronRotation)
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(300)) + fadeIn(),
+                exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
+            ) {
+                Column {
+                    entry.sections.forEach { section ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            section.title,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        section.lines.forEach { line ->
+                            Text(
+                                "· $line",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
