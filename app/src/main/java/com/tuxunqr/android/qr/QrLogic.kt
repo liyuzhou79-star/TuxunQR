@@ -344,11 +344,16 @@ object QrBuilders {
     private fun percentEncode(value: String): String {
         val sb = StringBuilder()
         for (byte in value.toByteArray(Charsets.UTF_8)) {
-            val c = byte.toInt().toChar()
-            if (c.isLetterOrDigit() || c in "-._~") {
+            // Judge the UNSIGNED byte value: converting a raw UTF-8
+            // byte (>= 0x80) to a Char lands in the U+FFxx block,
+            // where several values count as "letters" (halfwidth
+            // katakana) and would leak into the payload unencoded.
+            val b = byte.toInt() and 0xFF
+            val c = b.toChar()
+            if (b < 0x80 && (c.isLetterOrDigit() || c in "-._~")) {
                 sb.append(c)
             } else {
-                sb.append('%').append(String.format("%02X", byte.toInt() and 0xFF))
+                sb.append('%').append(String.format("%02X", b))
             }
         }
         return sb.toString()
