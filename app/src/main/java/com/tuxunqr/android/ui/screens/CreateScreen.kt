@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -470,7 +472,7 @@ fun CreateScreen(
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     androidx.compose.material3.Icon(
-                                        androidx.compose.material.icons.Icons.Filled.Close,
+                                        Icons.Filled.Close,
                                         contentDescription = "刪除模板「${template.name}」",
                                         modifier = Modifier.size(18.dp)
                                     )
