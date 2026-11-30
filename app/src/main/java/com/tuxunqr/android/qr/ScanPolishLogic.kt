@@ -1,0 +1,99 @@
+package com.tuxunqr.android.qr
+
+/**
+ * Pure-JVM scan-page polish logic for v1.0.11: the three-step
+ * viewfinder size and the automatic-torch state machine. No
+ * Android types, so both are unit-testable; the screens only
+ * render and forward events.
+ */
+object ViewfinderLogic {
+
+    const val SMALL = "SMALL"
+    const val MEDIUM = "MEDIUM"
+    const val LARGE = "LARGE"
+
+    /** All steps, smallest first (the settings radio list order). */
+    val STEPS = listOf(SMALL, MEDIUM, LARGE)
+
+    const val DEFAULT = MEDIUM
+
+    /** Frame edge length in dp for a stored step name. */
+    fun dpFor(name: String?): Int = when (name) {
+        SMALL -> 200
+        LARGE -> 320
+        else -> 264
+    }
+
+    /** Unknown stored values fall back to the default step. */
+    fun normalize(name: String?): String =
+        if (name in STEPS) name!! else DEFAULT
+
+    fun label(name: String): String = when (name) {
+        SMALL -> "小"
+        LARGE -> "大"
+        else -> "中"
+    }
+}
+
+/**
+ * Decides when the torch follows the light on its own. Fed with
+ * the [LowLightTracker] verdict (already hysteresis-filtered), it
+ * answers TURN_ON / TURN_OFF / NONE. Manual control always wins:
+ *
+ * - the user turning the torch on takes it out of automatic
+ *   hands, so getting brighter will not switch it back off;
+ * - the user turning off a torch the machine had switched on
+ *   suppresses automatic-on until the scene has been bright once
+ *   (otherwise the light would come straight back on);
+ * - the user turning off a manually-lit torch suppresses nothing.
+ */
+class AutoTorchLogic {
+
+    enum class Action { NONE, TURN_ON, TURN_OFF }
+
+    private var onByAuto = false
+    private var onByUser = false
+    private var suppressed = false
+
+    /** Feed one low-light verdict; returns what to do with the torch. */
+    fun onSample(isLowLight: Boolean): Action {
+        if (isLowLight) {
+            // A torch that is already lit — by the machine or by
+            // the user — is never claimed as automatic.
+            if (suppressed || onByAuto || onByUser) return Action.NONE
+            onByAuto = true
+            return Action.TURN_ON
+        }
+        suppressed = false
+        if (onByAuto) {
+            onByAuto = false
+            return Action.TURN_OFF
+        }
+        return Action.NONE
+    }
+
+    /** The user toggled the torch by hand. */
+    fun onManualToggle(turnedOn: Boolean) {
+        if (turnedOn) {
+            // The torch is the user's now; bright light must not
+            // switch it off from under them.
+            onByUser = true
+            onByAuto = false
+        } else {
+            if (onByAuto) {
+                // They just killed an automatic light: keep it off
+                // until the scene has been bright once.
+                suppressed = true
+            }
+            onByAuto = false
+            onByUser = false
+        }
+    }
+
+    /** Camera switched (or page re-entered): start from a clean slate. */
+    fun reset() {
+        onByAuto = false
+        onByUser = false
+        suppressed = false
+    }
+}

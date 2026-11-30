@@ -114,6 +114,12 @@ fun SettingsScanScreen(
     var vibrate by remember { mutableStateOf(settings.vibrateOnScan) }
     var sound by remember { mutableStateOf(settings.soundOnScan) }
     var invert by remember { mutableStateOf(settings.invertScan) }
+    var autoTorch by remember { mutableStateOf(settings.autoTorchOnLowLight) }
+    var viewfinder by remember {
+        mutableStateOf(
+            com.tuxunqr.android.qr.ViewfinderLogic.normalize(settings.viewfinderSize)
+        )
+    }
     Scaffold(topBar = { BackTopBar("掃描", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -149,6 +155,52 @@ fun SettingsScanScreen(
                     settings.invertScan = it
                 }
             )
+            SwitchRow(
+                title = "暗光自動開手電筒",
+                subtitle = "太暗時自動開手電筒，變亮後自動關；手動開關的優先",
+                checked = autoTorch,
+                onCheckedChange = {
+                    autoTorch = it
+                    settings.autoTorchOnLowLight = it
+                }
+            )
+            Text(
+                "取景框大小",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            com.tuxunqr.android.qr.ViewfinderLogic.STEPS.forEach { step ->
+                ListItem(
+                    headlineContent = {
+                        Text("取景框 · " + com.tuxunqr.android.qr.ViewfinderLogic.label(step))
+                    },
+                    supportingContent = {
+                        Text(
+                            when (step) {
+                                com.tuxunqr.android.qr.ViewfinderLogic.SMALL ->
+                                    "框更小，近距離掃小碼更順手"
+                                com.tuxunqr.android.qr.ViewfinderLogic.LARGE ->
+                                    "框更大，大碼和遠一點的碼更好對準"
+                                else -> "不大不小，平時用這個就好"
+                            }
+                        )
+                    },
+                    leadingContent = {
+                        RadioButton(
+                            selected = viewfinder == step,
+                            onClick = {
+                                viewfinder = step
+                                settings.viewfinderSize = step
+                            }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        viewfinder = step
+                        settings.viewfinderSize = step
+                    }
+                )
+            }
             ListItem(
                 headlineContent = { Text("掃描習慣") },
                 supportingContent = { Text("自動複製、自動打開網址、連續掃描保存方式") },

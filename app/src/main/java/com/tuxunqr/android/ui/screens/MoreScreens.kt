@@ -212,15 +212,13 @@ fun AboutScreen(onBack: () -> Unit) {
                     ) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Text("穩定性", style = MaterialTheme.typography.titleMedium)
+                            Text("掃描", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 全 App 做了一輪兜底複查：分享圖片、保存文件、讀取記錄遇到異常時不再閃退，會給出大白話提示或安全跳過",
+                                "· 取景框大小能選小／中／大，在設置 → 掃描裡換，進掃描頁就按新大小顯示",
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Text("細節", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 結果圖片卡的頁腳文字加深了，在淺色背景上看得更清；四種主題的文字對比度逐項核對過，都達到易讀標準",
+                                "· 新增「暗光自動開手電筒」（默認關）：太暗時自動開燈，變亮後自動關；你手動關掉後，不會被立刻自動開回來",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

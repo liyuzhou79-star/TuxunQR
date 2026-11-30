@@ -155,6 +155,8 @@ fun ScanScreen(
     autoCopyOnScan: Boolean,
     autoOpenUrlOnScan: Boolean,
     continuousAutoSave: Boolean,
+    viewfinderSizeDp: Int = 264,
+    autoTorchOnLowLight: Boolean = false,
     onBack: () -> Unit,
     onSingleResult: (DecodedCode) -> Unit,
     onOpenResult: (DecodedCode) -> Unit,
@@ -185,6 +187,14 @@ fun ScanScreen(
     // analyzer; the tracker needs a few dark samples in a row.
     val lowLightTracker = remember { com.tuxunqr.android.qr.LowLightTracker() }
     var lowLight by remember { mutableStateOf(false) }
+    // Automatic torch (opt-in): the state machine decides, manual
+    // toggles always win — see AutoTorchLogic.
+    val autoTorch = remember { com.tuxunqr.android.qr.AutoTorchLogic() }
+
+    fun manualTorch(next: Boolean) {
+        torchOn = next
+        autoTorch.onManualToggle(next)
+    }
 
     var continuous by rememberSaveable { mutableStateOf(false) }
     var batch by remember { mutableStateOf<List<BatchItem>>(emptyList()) }
@@ -384,7 +394,20 @@ fun ScanScreen(
                 enabled = continuous || successCode == null,
                 invertScan = invertScan,
                 onBindState = { bindState = it },
-                onLuminance = { avg -> lowLight = lowLightTracker.record(avg) },
+                onLuminance = { avg ->
+                    lowLight = lowLightTracker.record(avg)
+                    if (autoTorchOnLowLight &&
+                        rig.camera?.cameraInfo?.hasFlashUnit() == true
+                    ) {
+                        when (autoTorch.onSample(lowLight)) {
+                            com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_ON ->
+                                torchOn = true
+                            com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_OFF ->
+                                torchOn = false
+                            com.tuxunqr.android.qr.AutoTorchLogic.Action.NONE -> Unit
+                        }
+                    }
+                },
                 onFrameDecoded = { handleDecoded(it) }
             )
             // Gesture layer: pinch to zoom, tap to focus.
@@ -400,7 +423,10 @@ fun ScanScreen(
                         detectTapGestures { offset -> focusAt(offset) }
                     }
             )
-            ScanOverlay(success = successCode != null || flashItem != null)
+            ScanOverlay(
+                success = successCode != null || flashItem != null,
+                frameSizeDp = viewfinderSizeDp
+            )
             focusMarker?.let { (offset, key) ->
                 val ringScale by animateFloatAsState(
                     targetValue = 1f,
@@ -497,7 +523,7 @@ fun ScanScreen(
         ) {
             SnackbarHost(snackbar)
             Spacer(Modifier.height(8.dp))
-            if (lowLight && !torchOn &&
+            if (lowLight && !torchOn && !autoTorchOnLowLight &&
                 rig.camera?.cameraInfo?.hasFlashUnit() == true
             ) {
                 Card(
@@ -517,7 +543,7 @@ fun ScanScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { torchOn = true }) { Text("開啟") }
+                        TextButton(onClick = { manualTorch(true) }) { Text("開啟") }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -566,7 +592,7 @@ fun ScanScreen(
                 }
                 if (hasPermission) {
                     if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
-                        FilledTonalButton(onClick = { torchOn = !torchOn }) {
+                        FilledTonalButton(onClick = { manualTorch(!torchOn) }) {
                             Icon(
                                 if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
                                 contentDescription = null
@@ -578,6 +604,7 @@ fun ScanScreen(
                     FilledTonalButton(onClick = {
                         useFrontCamera = !useFrontCamera
                         torchOn = false
+                        autoTorch.reset()
                     }) {
                         Icon(Icons.Filled.Cameraswitch, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -982,8 +1009,8 @@ private fun CameraPreview(
 }
 
 @Composable
-private fun ScanOverlay(success: Boolean) {
-    val frameSize = 264.dp
+private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
+    val frameSize = frameSizeDp.dp
     val frameColor by animateColorAsState(
         targetValue = if (success) Color(0xFF4CAF50)
         else MaterialTheme.colorScheme.primary,
