@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.17",
+            section(
+                "新功能",
+                "新增桌面小部件：1×1 的掃描快捷和 2×1 的掃描／製作雙按鈕，黑底白字跟 App 圖標一個風格，放在桌面上點一下就直達，不用先打開 App 找入口"
+            )
+        ),
+        entry(
             "1.0.16",
             section(
                 "新功能",

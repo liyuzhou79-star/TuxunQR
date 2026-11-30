@@ -3,4 +3,8 @@
     <string name="app_name">TuxunQR</string>
     <string name="shortcut_scan">掃描</string>
     <string name="shortcut_create">製作</string>
+    <string name="widget_scan_name">TuxunQR 掃描</string>
+    <string name="widget_scan_desc">點一下直接打開掃描</string>
+    <string name="widget_dual_name">TuxunQR 快捷入口</string>
+    <string name="widget_dual_desc">掃描和製作各一個按鈕，點一下直達</string>
 </resources>
