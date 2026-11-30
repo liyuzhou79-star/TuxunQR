@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -86,6 +87,7 @@ fun HistoryScreen(
     onBack: () -> Unit,
     onOpenScan: (HistoryEntry) -> Unit,
     onOpenCreate: (HistoryEntry) -> Unit,
+    onRecreate: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
     onDeleteMany: (Set<Long>) -> Unit,
     onSetFavoriteMany: (Set<Long>, Boolean) -> Unit,
@@ -465,7 +467,8 @@ fun HistoryScreen(
                                     pendingDelete?.let { onDelete(it) }
                                     pendingDelete = entry
                                 },
-                                onToggleFavorite = { onToggleFavorite(entry) }
+                                onToggleFavorite = { onToggleFavorite(entry) },
+                                onRecreate = { onRecreate(entry) }
                             )
                         }
                     }
@@ -496,7 +499,8 @@ fun HistoryScreen(
                                     pendingDelete?.let { onDelete(it) }
                                     pendingDelete = entry
                                 },
-                                onToggleFavorite = { onToggleFavorite(entry) }
+                                onToggleFavorite = { onToggleFavorite(entry) },
+                                onRecreate = { onRecreate(entry) }
                             )
                         }
                     }
@@ -614,7 +618,8 @@ private fun HistoryRow(
     selected: Boolean = false,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onRecreate: () -> Unit = {}
 ) {
     val timeText = remember(entry.timestamp) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.timestamp))
@@ -657,6 +662,14 @@ private fun HistoryRow(
                         onCheckedChange = { onClick() }
                     )
                 } else Row {
+                    if (entry.kind == HistoryEntry.KIND_CREATE) {
+                        IconButton(onClick = onRecreate) {
+                            Icon(
+                                Icons.Filled.Replay,
+                                contentDescription = "再做一個"
+                            )
+                        }
+                    }
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
                             if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,

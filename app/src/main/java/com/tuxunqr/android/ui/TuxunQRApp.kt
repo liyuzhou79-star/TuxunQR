@@ -54,6 +54,12 @@ fun TuxunQRApp() {
     // Every mutation goes through HistoryStore (which re-reads the
     // file), so a late load can only fill a still-empty state.
     var history by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    var templates by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.CreateTemplates
+                .listFromJson(settings.createTemplatesJson)
+        )
+    }
     LaunchedEffect(Unit) {
         val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             historyStore.load()
@@ -290,10 +296,32 @@ fun TuxunQRApp() {
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
-                        initialDraft = com.tuxunqr.android.data.CreateDraft
-                            .fromJson(settings.createDraftJson),
+                        initialDraft = screen.draftOverride
+                            ?: com.tuxunqr.android.data.CreateDraft
+                                .fromJson(settings.createDraftJson),
                         onDraftChange = { draft ->
                             settings.createDraftJson = draft.toJson()
+                        },
+                        templates = templates,
+                        onSaveTemplate = { draft ->
+                            val template = com.tuxunqr.android.data.CreateTemplate(
+                                id = System.currentTimeMillis(),
+                                name = com.tuxunqr.android.data.CreateTemplates
+                                    .defaultName(draft),
+                                draft = draft
+                            )
+                            templates = com.tuxunqr.android.data.CreateTemplates
+                                .add(templates, template)
+                            settings.createTemplatesJson =
+                                com.tuxunqr.android.data.CreateTemplates
+                                    .listToJson(templates)
+                        },
+                        onDeleteTemplate = { id ->
+                            templates = com.tuxunqr.android.data.CreateTemplates
+                                .remove(templates, id)
+                            settings.createTemplatesJson =
+                                com.tuxunqr.android.data.CreateTemplates
+                                    .listToJson(templates)
                         },
                         onBack = { back() },
                         onCreated = { text, format -> onCreated(text, format) },
@@ -324,6 +352,15 @@ fun TuxunQRApp() {
                         },
                         onOpenCreate = { entry ->
                             navigate(Screen.QrView(entry.content, entry.format))
+                        },
+                        onRecreate = { entry ->
+                            navigate(
+                                Screen.Create(
+                                    draftOverride =
+                                        com.tuxunqr.android.qr.RecreateLogic
+                                            .draftFromPayload(entry.content, entry.format)
+                                )
+                            )
                         },
                         onDelete = { entry -> history = historyStore.remove(entry.id) },
                         onDeleteMany = { ids -> history = historyStore.removeMany(ids) },

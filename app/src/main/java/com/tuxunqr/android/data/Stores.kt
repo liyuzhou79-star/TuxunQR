@@ -84,6 +84,13 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_CREATE_DRAFT, value).apply()
         }
 
+    /** Saved create templates JSON list (see CreateTemplates). */
+    var createTemplatesJson: String?
+        get() = prefs.getString(KEY_CREATE_TEMPLATES, null)
+        set(value) {
+            prefs.edit().putString(KEY_CREATE_TEMPLATES, value).apply()
+        }
+
     /** True once the first-launch集中 permission step has been shown. */
     var permissionsIntroDone: Boolean
         get() = prefs.getBoolean(KEY_PERMS_DONE, false)
@@ -108,6 +115,7 @@ class SettingsStore(context: Context) {
         const val KEY_CONT_AUTO_SAVE = "continuous_auto_save"
         const val KEY_EC_LEVEL = "default_ec_level"
         const val KEY_CREATE_DRAFT = "create_draft_json"
+        const val KEY_CREATE_TEMPLATES = "create_templates_json"
         const val KEY_PERMS_DONE = "permissions_intro_done"
         const val KEY_PERMS_DECLINED = "permissions_declined"
     }

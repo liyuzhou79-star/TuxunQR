@@ -103,6 +103,9 @@ fun CreateScreen(
     defaultEcLevel: String = "M",
     initialDraft: com.tuxunqr.android.data.CreateDraft? = null,
     onDraftChange: (com.tuxunqr.android.data.CreateDraft) -> Unit = {},
+    templates: List<com.tuxunqr.android.data.CreateTemplate> = emptyList(),
+    onSaveTemplate: (com.tuxunqr.android.data.CreateDraft) -> Unit = {},
+    onDeleteTemplate: (Long) -> Unit = {},
     onBack: () -> Unit,
     onCreated: (String, String) -> Unit,
     onCreatedBatch: (List<Pair<String, String>>) -> Unit
@@ -164,6 +167,40 @@ fun CreateScreen(
     }
     var savingAll by remember { mutableStateOf(false) }
 
+    /** The whole form as a draft — used for draft persistence and
+     *  for saving the form as a reusable template. */
+    fun snapshotDraft() = com.tuxunqr.android.data.CreateDraft(
+        type = type.name,
+        text = text, url = url, ssid = ssid,
+        wifiPassword = wifiPassword, wifiSecurity = wifiSecurity,
+        name = name, phone = phone, email = email, org = org,
+        telNumber = telNumber, mailAddress = mailAddress,
+        mailSubject = mailSubject, smsNumber = smsNumber,
+        smsBody = smsBody, latitude = latitude, longitude = longitude,
+        barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
+        batchMode = batchMode, fgChoice = fgChoice,
+        ecChoice = ecChoice, centerIcon = centerIcon,
+        saveSize = saveSize
+    )
+
+    /** Fill the whole form from a saved template (or a recreate). */
+    fun applyDraft(d: com.tuxunqr.android.data.CreateDraft) {
+        type = CreateType.entries.firstOrNull { it.name == d.type } ?: CreateType.TEXT
+        text = d.text; url = d.url; ssid = d.ssid
+        wifiPassword = d.wifiPassword; wifiSecurity = d.wifiSecurity
+        name = d.name; phone = d.phone; email = d.email; org = d.org
+        telNumber = d.telNumber; mailAddress = d.mailAddress
+        mailSubject = d.mailSubject; smsNumber = d.smsNumber
+        smsBody = d.smsBody; latitude = d.latitude; longitude = d.longitude
+        barcodeFormat = d.barcodeFormat; barcodeInput = d.barcodeInput
+        batchMode = d.batchMode; fgChoice = d.fgChoice
+        ecChoice = d.ecChoice; centerIcon = d.centerIcon
+        saveSize = com.tuxunqr.android.qr.ImageSizeLogic.normalize(d.saveSize)
+        generatedPayload = null
+        batchResults = null
+        formError = null
+    }
+
     // Draft persistence: any field change rewrites the local draft,
     // so leaving and coming back restores the form as it was.
     androidx.compose.runtime.LaunchedEffect(
@@ -172,21 +209,7 @@ fun CreateScreen(
         smsBody, latitude, longitude, barcodeFormat, barcodeInput,
         batchMode, fgChoice, ecChoice, centerIcon, saveSize
     ) {
-        onDraftChange(
-            com.tuxunqr.android.data.CreateDraft(
-                type = type.name,
-                text = text, url = url, ssid = ssid,
-                wifiPassword = wifiPassword, wifiSecurity = wifiSecurity,
-                name = name, phone = phone, email = email, org = org,
-                telNumber = telNumber, mailAddress = mailAddress,
-                mailSubject = mailSubject, smsNumber = smsNumber,
-                smsBody = smsBody, latitude = latitude, longitude = longitude,
-                barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
-                batchMode = batchMode, fgChoice = fgChoice,
-                ecChoice = ecChoice, centerIcon = centerIcon,
-                saveSize = saveSize
-            )
-        )
+        onDraftChange(snapshotDraft())
     }
     val primaryColor = MaterialTheme.colorScheme.primary
     val fgColorInt = when (fgChoice) {
@@ -396,6 +419,65 @@ fun CreateScreen(
                             formError = null
                         }
                     )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("常用模板", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.weight(1f))
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onSaveTemplate(snapshotDraft())
+                        scope.launch { snackbar.showSnackbar("已存為模板") }
+                    }
+                ) { Text("存為模板") }
+            }
+            if (templates.isEmpty()) {
+                Text(
+                    "把常做的內容存成模板，下次點一下就填好整張表單。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(templates, key = { it.id }) { template ->
+                        Card(
+                            onClick = {
+                                applyDraft(template.draft)
+                                scope.launch {
+                                    snackbar.showSnackbar("已套用模板「${template.name}」")
+                                }
+                            },
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor =
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    template.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(
+                                        start = 12.dp, top = 8.dp, bottom = 8.dp
+                                    )
+                                )
+                                androidx.compose.material3.IconButton(
+                                    onClick = { onDeleteTemplate(template.id) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.material.icons.Icons.Filled.Close,
+                                        contentDescription = "刪除模板「${template.name}」",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(20.dp))

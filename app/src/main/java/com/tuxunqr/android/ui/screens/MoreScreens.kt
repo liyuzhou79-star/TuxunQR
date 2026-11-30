@@ -214,8 +214,8 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 別的 App 可以把圖片分享給 TuxunQR 直接識別：在相冊、瀏覽器或聊天里點分享，選 TuxunQR 就行\n" +
-                                    "· 分享文字給 TuxunQR，會自動帶進製作頁，接着生成 QR 碼",
+                                "· 歷史里的製作記錄多了「再做一個」：點一下，原來的內容自動填回製作頁，改不改都能直接再生成一張\n" +
+                                    "· 常用製作可以存成模板，就放在製作頁，點一下就填好整張表單",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
