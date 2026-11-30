@@ -33,7 +33,12 @@ import kotlinx.coroutines.launch
 
 /** Shows a decoded payload and the actions that make sense for its type. */
 @Composable
-fun ResultScreen(content: ScanContent, format: String? = null, onBack: () -> Unit) {
+fun ResultScreen(
+    content: ScanContent,
+    format: String? = null,
+    onBack: () -> Unit,
+    onScanAgain: () -> Unit = {}
+) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -208,6 +213,7 @@ fun ResultScreen(content: ScanContent, format: String? = null, onBack: () -> Uni
 
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryAction("再掃一個") { onScanAgain() }
                 if (content is ScanContent.Wifi) {
                     SecondaryAction("複製密碼") {
                         Actions.copyText(context, content.password ?: "")

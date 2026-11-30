@@ -157,6 +157,7 @@ fun ScanScreen(
     continuousAutoSave: Boolean,
     onBack: () -> Unit,
     onSingleResult: (DecodedCode) -> Unit,
+    onOpenResult: (DecodedCode) -> Unit,
     onRecord: (DecodedCode) -> Unit,
     onBatchFinish: (List<DecodedCode>) -> Unit,
     onOpenHistory: () -> Unit
@@ -258,27 +259,65 @@ fun ScanScreen(
         }
     }
 
+    // Gallery import is multi-select: one picture keeps the old
+    // single-picture flow; several pictures (or continuous mode)
+    // decode one by one and land in a summary the user can browse.
+    var gallerySummary by remember {
+        mutableStateOf<com.tuxunqr.android.qr.GalleryImportLogic.Summary?>(null)
+    }
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        ActivityResultContracts.PickMultipleVisualMedia(
+            com.tuxunqr.android.qr.GalleryImportLogic.MAX_IMAGES
+        )
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
-            val decoded = withContext(Dispatchers.IO) {
-                try {
-                    val source = ImageDecoder.createSource(context.contentResolver, uri)
-                    val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        decoder.isMutableRequired = false
+            val results = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    try {
+                        val source = ImageDecoder.createSource(context.contentResolver, uri)
+                        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                            decoder.isMutableRequired = false
+                        }
+                        QrAndroid.decodeBitmap(bitmap)
+                    } catch (e: Exception) {
+                        null
                     }
-                    QrAndroid.decodeBitmap(bitmap)
-                } catch (e: Exception) {
-                    null
                 }
             }
-            if (decoded != null) {
-                handleDecoded(decoded)
+            if (uris.size == 1 && !continuous) {
+                val decoded = results.single()
+                if (decoded != null) {
+                    handleDecoded(decoded)
+                } else {
+                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼")
+                }
+                return@launch
+            }
+            val summary = com.tuxunqr.android.qr.GalleryImportLogic.summarize(results)
+            // Kept items follow the same history rules as camera
+            // scans: continuous mode collects them into the batch
+            // (auto-save records them right away), otherwise each
+            // one is recorded directly.
+            summary.kept.forEachIndexed { index, decoded ->
+                if (continuous) {
+                    deduper.tryRecord(
+                        decoded.text, decoded.format, System.currentTimeMillis()
+                    )
+                    batch = batch + BatchItem(
+                        System.nanoTime() + index, decoded.text, decoded.format
+                    )
+                    if (continuousAutoSave) onRecord(decoded)
+                } else {
+                    onRecord(decoded)
+                }
+            }
+            if (summary.kept.isEmpty()) {
+                snackbar.showSnackbar("這批圖裡沒找到 QR 碼或條碼")
             } else {
-                snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼")
+                if (continuous) batchExpanded = true
+                gallerySummary = summary
             }
         }
     }
@@ -552,6 +591,67 @@ fun ScanScreen(
                 }
             }
         }
+    }
+
+    gallerySummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { gallerySummary = null },
+            title = { Text("導入結果") },
+            text = {
+                Column {
+                    Text(
+                        buildString {
+                            append("共 ${summary.total} 張圖，識別到 ${summary.kept.size} 條")
+                            if (summary.duplicates > 0) {
+                                append("，重複 ${summary.duplicates} 張已跳過")
+                            }
+                            if (summary.notFound > 0) {
+                                append("，${summary.notFound} 張沒找到碼")
+                            }
+                            append("。點任意一條查看結果。")
+                        }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(summary.kept) { item ->
+                            Card(
+                                onClick = {
+                                    gallerySummary = null
+                                    onOpenResult(item)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        item.text.replace("\n", " "),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        com.tuxunqr.android.qr.FormatNames
+                                            .displayName(item.format),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { gallerySummary = null }) { Text("完成") }
+            }
+        )
     }
 
     if (confirmExit) {

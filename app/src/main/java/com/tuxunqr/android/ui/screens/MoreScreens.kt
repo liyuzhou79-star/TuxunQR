@@ -214,15 +214,8 @@ fun AboutScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("新功能", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "· 掃描結果可以存成一張圖片卡，也能直接分享圖片卡，發給朋友一眼看清內容",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text("體驗", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "· 啟動更快了：打開先進主頁，歷史記錄在後台載入\n" +
-                                    "· 大字體下各頁面不再擠：按鈕會自動增高，掃描頁的按鈕放不下會換行\n" +
-                                    "· 圖標按鈕補齊了無障礙說明，讀屏軟件也能順利使用",
+                                "· 相冊可以一次選多張圖批量識別，結果匯總成列表，點哪條看哪條，重複的圖會自動跳過\n" +
+                                    "· 結果頁加了「再掃一個」，掃完一張接着掃下一張不用繞路",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }

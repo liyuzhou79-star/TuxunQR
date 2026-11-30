@@ -217,6 +217,16 @@ fun TuxunQRApp() {
                         continuousAutoSave = settings.continuousAutoSave,
                         onBack = { back() },
                         onSingleResult = { onScanDecoded(it) },
+                        onOpenResult = { decoded ->
+                            // Already recorded by the import flow;
+                            // just show it, never record twice.
+                            navigate(
+                                Screen.Result(
+                                    classifyContent(decoded.text, decoded.format),
+                                    decoded.format
+                                )
+                            )
+                        },
                         onRecord = { recordScan(it) },
                         onBatchFinish = { onBatchFinish(it) },
                         onOpenHistory = { navigate(Screen.History) }
@@ -224,7 +234,8 @@ fun TuxunQRApp() {
                     is Screen.Result -> ResultScreen(
                         content = screen.content,
                         format = screen.format,
-                        onBack = { back() }
+                        onBack = { back() },
+                        onScanAgain = { navigate(Screen.Scan) }
                     )
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,
