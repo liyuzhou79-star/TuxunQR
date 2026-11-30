@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +76,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -93,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -464,6 +468,17 @@ fun ScanScreen(
         }
     }
 
+    // The one accent the scan page draws straight onto the camera
+    // image (slider, switch): the theme primary passed through the
+    // same 3:1-against-black gate as the viewfinder frame, so a
+    // near-black primary (mono light) falls back to white instead
+    // of vanishing into the dark preview (v1.0.44 audit).
+    val scanAccent = Color(
+        com.tuxunqr.android.qr.ScanOverlayLogic.frameColorArgb(
+            MaterialTheme.colorScheme.primary.toArgb().toLong() and 0xFFFFFFFFL
+        ).toInt()
+    )
+
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
@@ -524,17 +539,71 @@ fun ScanScreen(
                     animationSpec = spring(),
                     label = "focusRing"
                 )
+                // White ring plus a thin dark outline, so the ring
+                // reads against bright scenes too (v1.0.44 audit).
                 Box(
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                (offset.x - 36.dp.toPx()).roundToInt(),
-                                (offset.y - 36.dp.toPx()).roundToInt()
+                                (offset.x - 38.dp.toPx()).roundToInt(),
+                                (offset.y - 38.dp.toPx()).roundToInt()
                             )
                         }
-                        .size(72.dp)
+                        .size(76.dp)
                         .scale(if (key > 0) ringScale else 1f)
-                        .border(2.dp, Color.White, CircleShape)
+                        .border(1.dp, Color.Black.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .border(2.dp, Color.White, CircleShape)
+                    )
+                }
+            }
+            // Contrast scrims (v1.0.44 audit): the white labels sit
+            // directly on the camera image, and the overlay's 45%
+            // dim alone leaves them at ~3.4:1 over a white scene —
+            // fine for big titles, short of AA for body text. One
+            // more gradient layer at the top and at the controls
+            // edge brings the worst case to ~9.4:1. Plain background
+            // boxes: they never intercept gestures.
+            Box(
+                modifier = Modifier.fillMaxWidth().height(120.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.5f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            if (landscape) {
+                Box(
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                        .fillMaxHeight().width(380.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.5f)
+                                )
+                            )
+                        )
+                )
+            } else {
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth().height(300.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.5f)
+                                )
+                            )
+                        )
                 )
             }
             if (bindState is CameraBindState.Failed) {
@@ -592,6 +661,9 @@ fun ScanScreen(
                 Spacer(Modifier.width(6.dp))
                 Switch(
                     checked = continuous,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = scanAccent
+                    ),
                     onCheckedChange = { on ->
                         continuous = on
                         if (!on) {
@@ -730,6 +802,10 @@ fun ScanScreen(
                         value = rig.zoom,
                         onValueChange = { setZoom(it) },
                         valueRange = 1f..rig.maxZoom,
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = scanAccent,
+                            thumbColor = scanAccent
+                        ),
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                             .semantics { contentDescription = "掃描縮放" }
                     )
