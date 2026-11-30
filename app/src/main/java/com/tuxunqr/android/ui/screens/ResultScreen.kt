@@ -367,9 +367,14 @@ fun ResultScreen(
                     }
                 }
                 if (content is ScanContent.Wifi) {
-                    SecondaryAction("複製密碼") {
-                        Actions.copyText(context, content.password ?: "")
-                        scope.launch { snackbar.showSnackbar("密碼已複製") }
+                    // Copy-password only exists when there is a
+                    // password: on an open network it would copy an
+                    // empty string and still claim success.
+                    content.password?.takeIf { it.isNotBlank() }?.let { password ->
+                        SecondaryAction("複製密碼") {
+                            Actions.copyText(context, password)
+                            scope.launch { snackbar.showSnackbar("密碼已複製") }
+                        }
                     }
                     SecondaryAction("打開系統 WiFi 設置") {
                         Actions.openWifiSettings(context)

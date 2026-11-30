@@ -81,25 +81,58 @@ object Actions {
             contact.note?.takeIf { it.isNotBlank() }?.let {
                 putExtra(ContactsContract.Intents.Insert.NOTES, it)
             }
-            // A website has no simple Insert extra; it rides as a
-            // structured data row. Assembling it is best-effort: if
-            // anything goes wrong the website is dropped, never the
-            // whole contact.
-            contact.url?.takeIf { it.isNotBlank() }?.let { url ->
+            // The simple extras hold only the first phone/email;
+            // everything beyond that (further numbers, the website)
+            // rides as structured data rows planned by
+            // ContactSaveLogic. Assembling them is best-effort: if
+            // anything goes wrong the extra rows are dropped, never
+            // the whole contact.
+            val extraRows = com.tuxunqr.android.qr.ContactSaveLogic
+                .additionalRows(contact)
+            if (extraRows.isNotEmpty()) {
                 try {
-                    val row = ContentValues().apply {
-                        put(
-                            ContactsContract.Data.MIMETYPE,
-                            ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE
-                        )
-                        put(ContactsContract.CommonDataKinds.Website.URL, url)
+                    val rows = ArrayList<ContentValues>()
+                    for (row in extraRows) {
+                        rows += ContentValues().apply {
+                            when (row.kind) {
+                                com.tuxunqr.android.qr.ContactSaveLogic.RowKind.PHONE -> {
+                                    put(
+                                        ContactsContract.Data.MIMETYPE,
+                                        ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE
+                                    )
+                                    put(
+                                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                                        row.value
+                                    )
+                                }
+                                com.tuxunqr.android.qr.ContactSaveLogic.RowKind.EMAIL -> {
+                                    put(
+                                        ContactsContract.Data.MIMETYPE,
+                                        ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE
+                                    )
+                                    put(
+                                        ContactsContract.CommonDataKinds.Email.ADDRESS,
+                                        row.value
+                                    )
+                                }
+                                com.tuxunqr.android.qr.ContactSaveLogic.RowKind.WEBSITE -> {
+                                    put(
+                                        ContactsContract.Data.MIMETYPE,
+                                        ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE
+                                    )
+                                    put(
+                                        ContactsContract.CommonDataKinds.Website.URL,
+                                        row.value
+                                    )
+                                }
+                            }
+                        }
                     }
                     putParcelableArrayListExtra(
-                        ContactsContract.Intents.Insert.DATA,
-                        arrayListOf(row)
+                        ContactsContract.Intents.Insert.DATA, rows
                     )
                 } catch (e: Exception) {
-                    // website prefill is a bonus, not a requirement
+                    // extra rows are a bonus, not a requirement
                 }
             }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

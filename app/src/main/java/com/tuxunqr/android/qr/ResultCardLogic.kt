@@ -126,6 +126,22 @@ object ResultCardLogic {
         } else {
             null
         }
+        // Product barcodes show their GS1 registration place on
+        // the result page; the card carries it too (v1.0.56 audit).
+        // Appended after the rawText decision, like the note row,
+        // so a plain-text card's body is not duplicated as raw.
+        if (content is ScanContent.PlainText) {
+            val effectiveFormat =
+                format ?: (content as? ScanContent.PlainText)?.format
+            val place = Gs1Prefix.registrationPlace(effectiveFormat, content.raw)
+            val special = if (place == null) {
+                Gs1Prefix.specialKind(effectiveFormat, content.raw)
+            } else {
+                null
+            }
+            place?.let { clampedFields += "條碼註冊地" to clamp(it, MAX_FIELD_CHARS) }
+            special?.let { clampedFields += "條碼種類" to clamp(it, MAX_FIELD_CHARS) }
+        }
         // The entry's note is the last field row (v1.0.52).
         if (entryNote.isNotBlank()) {
             clampedFields += "備註" to clamp(entryNote, MAX_FIELD_CHARS)
