@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.22",
+            section(
+                "製作",
+                "製作頁的表單會即時提醒了：網址不用自己寫 https://、WiFi 密碼位數不對、電話和郵箱格式不對，填的時候就標出來，不用等點了生成才發現"
+            )
+        ),
+        entry(
             "1.0.21",
             section(
                 "歷史",

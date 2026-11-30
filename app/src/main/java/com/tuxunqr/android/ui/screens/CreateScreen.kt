@@ -275,7 +275,24 @@ fun CreateScreen(
         else -> null
     }
 
-    val canGenerate = if (batchMode && batchSupported) {
+    // Instant validation hints (one pure computation): error hints
+    // show under their field and block generation; info hints only
+    // inform. Batch mode validates per line elsewhere.
+    val formHints = com.tuxunqr.android.qr.CreateValidation.hintsFor(
+        type.name,
+        mapOf(
+            "url" to url,
+            "wifiPassword" to wifiPassword,
+            "wifiSecurity" to wifiSecurity,
+            "telNumber" to telNumber,
+            "mailAddress" to mailAddress,
+            "smsNumber" to smsNumber,
+            "email" to email,
+            "phone" to phone
+        )
+    )
+
+    val baseCanGenerate = if (batchMode && batchSupported) {
         val raw = if (type == CreateType.TEXT) text else barcodeInput
         com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw).isNotEmpty()
     } else when (type) {
@@ -291,6 +308,8 @@ fun CreateScreen(
         CreateType.EVENT -> eventTitle.isNotBlank() && eventStartMs != null &&
             eventError == null
     }
+    val canGenerate = baseCanGenerate &&
+        ((batchMode && batchSupported) || formHints.none { it.error })
 
     val generatedBitmap = remember(
         generatedPayload, generatedFormat, fgColorInt, ecChoice, centerIcon, appIconBitmap
@@ -551,27 +570,48 @@ fun CreateScreen(
                         }
                         CreateType.URL -> {
                             Field(value = url, onValueChange = { url = it }, label = "網址（可不寫 https://）")
+                            formHints.filter { it.field == "url" }.forEach {
+                                ValidationHintLine(it)
+                            }
                         }
                         CreateType.WIFI -> {
                             Field(value = ssid, onValueChange = { ssid = it }, label = "WiFi 名稱（SSID）")
                             Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = "WiFi 密碼")
                             SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
+                            formHints.filter { it.field == "wifiPassword" }.forEach {
+                                ValidationHintLine(it)
+                            }
                         }
                         CreateType.CONTACT -> {
                             Field(value = name, onValueChange = { name = it }, label = "姓名")
                             Field(value = phone, onValueChange = { phone = it }, label = "電話（可選）")
+                            formHints.filter { it.field == "phone" }.forEach {
+                                ValidationHintLine(it)
+                            }
                             Field(value = email, onValueChange = { email = it }, label = "郵箱（可選）")
+                            formHints.filter { it.field == "email" }.forEach {
+                                ValidationHintLine(it)
+                            }
                             Field(value = org, onValueChange = { org = it }, label = "公司（可選）")
                         }
                         CreateType.PHONE -> {
                             Field(value = telNumber, onValueChange = { telNumber = it }, label = "電話號碼")
+                            formHints.filter { it.field == "telNumber" }.forEach {
+                                ValidationHintLine(it)
+                            }
                         }
                         CreateType.EMAIL -> {
                             Field(value = mailAddress, onValueChange = { mailAddress = it }, label = "郵箱地址")
+                            formHints.filter { it.field == "mailAddress" }.forEach {
+                                ValidationHintLine(it)
+                            }
                             Field(value = mailSubject, onValueChange = { mailSubject = it }, label = "主題（可選）")
                         }
                         CreateType.SMS -> {
                             Field(value = smsNumber, onValueChange = { smsNumber = it }, label = "手機號碼")
+                            formHints.filter { it.field == "smsNumber" }.forEach {
+                                ValidationHintLine(it)
+                            }
                             Field(value = smsBody, onValueChange = { smsBody = it }, label = "短信內容（可選）", multiLine = true)
                         }
                         CreateType.LOCATION -> {
@@ -994,6 +1034,18 @@ private fun QrAppearanceOptions(
             Switch(checked = centerIcon, onCheckedChange = onCenterIcon)
         }
     }
+}
+
+@Composable
+private fun ValidationHintLine(
+    hint: com.tuxunqr.android.qr.CreateValidation.Hint
+) {
+    Text(
+        hint.message,
+        color = if (hint.error) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium
+    )
 }
 
 @Composable
