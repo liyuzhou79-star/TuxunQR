@@ -154,6 +154,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_START_DESTINATION, value).apply()
         }
 
+    /**
+     * Appearance mode (v1.0.67, see AppearanceLogic): follow the
+     * system dark setting, or pin light / dark. Stored raw;
+     * readers normalise, so anything unexpected behaves as
+     * SYSTEM — the pre-v1.0.67 behaviour.
+     */
+    var appearanceMode: String
+        get() = prefs.getString(KEY_APPEARANCE_MODE, "SYSTEM") ?: "SYSTEM"
+        set(value) {
+            prefs.edit().putString(KEY_APPEARANCE_MODE, value).apply()
+        }
+
     /** Create-page form draft JSON (see CreateDraft); null when empty. */
     var createDraftJson: String?
         get() = prefs.getString(KEY_CREATE_DRAFT, null)
@@ -196,7 +208,8 @@ class SettingsStore(context: Context) {
         defaultEcLevel = defaultEcLevel,
         keepScreenOnScan = keepScreenOnScan,
         powerSaveScan = powerSaveScan,
-        startDestination = startDestination
+        startDestination = startDestination,
+        appearanceMode = appearanceMode
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -214,6 +227,7 @@ class SettingsStore(context: Context) {
         keepScreenOnScan = snapshot.keepScreenOnScan
         powerSaveScan = snapshot.powerSaveScan
         startDestination = snapshot.startDestination
+        appearanceMode = snapshot.appearanceMode
     }
 
     companion object {
@@ -231,7 +245,8 @@ class SettingsStore(context: Context) {
             KEY_KEEP_SCREEN_ON, KEY_POWER_SAVE, KEY_CREATE_DRAFT,
             KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED,
             KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
-            KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION
+            KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION,
+            KEY_APPEARANCE_MODE
         )
 
         const val KEY_THEME = "theme"
@@ -254,6 +269,7 @@ class SettingsStore(context: Context) {
         const val KEY_SCAN_CONTINUOUS = "scan_continuous"
         const val KEY_SCAN_FRONT_CAMERA = "scan_front_camera"
         const val KEY_START_DESTINATION = "start_destination"
+        const val KEY_APPEARANCE_MODE = "appearance_mode"
     }
 }
 

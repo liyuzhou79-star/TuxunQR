@@ -54,6 +54,18 @@ fun TuxunQRApp() {
     val historyStore = remember { HistoryStore(context.applicationContext) }
 
     var theme by remember { mutableStateOf(settings.theme ?: ThemeChoice.PURPLE) }
+    // Appearance mode (v1.0.67): SYSTEM keeps the pre-v1.0.67
+    // behaviour (dark follows the system); LIGHT / DARK pin the
+    // scheme either way. AppearanceLogic makes the one decision.
+    var appearanceMode by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.AppearanceLogic
+                .normalize(settings.appearanceMode)
+        )
+    }
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val darkTheme = com.tuxunqr.android.data.AppearanceLogic
+        .isDark(appearanceMode, systemDark)
     // History loads off the first frame: the home screen renders
     // immediately and the list fills in when the file read lands.
     // Every mutation goes through HistoryStore (which re-reads the
@@ -254,7 +266,7 @@ fun TuxunQRApp() {
 
     BackHandler(enabled = stack.size > 1) { back() }
 
-    TuxunQRTheme(choice = theme) {
+    TuxunQRTheme(choice = theme, darkTheme = darkTheme) {
         Surface(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = current,
@@ -536,6 +548,9 @@ fun TuxunQRApp() {
                             snapshot.theme?.let {
                                 theme = ThemeChoice.fromName(it)
                             }
+                            appearanceMode =
+                                com.tuxunqr.android.data.AppearanceLogic
+                                    .normalize(snapshot.appearanceMode)
                         },
                         onRestoreTemplates = { imported ->
                             val (merged, added) =
@@ -591,6 +606,11 @@ fun TuxunQRApp() {
                         onPick = {
                             theme = it
                             settings.theme = it
+                        },
+                        appearanceMode = appearanceMode,
+                        onAppearanceMode = {
+                            appearanceMode = it
+                            settings.appearanceMode = it
                         },
                         onBack = { back() }
                     )

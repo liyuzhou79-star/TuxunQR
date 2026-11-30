@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.67",
+            section(
+                "新功能",
+                "主題頁多了「外觀模式」：跟隨系統、淺色、深色三檔可以自己選了。以前只能跟著手機的深色模式走，現在想一直用深色或一直用淺色都行（默認還是跟隨系統，和以前一樣）"
+            )
+        ),
+        entry(
             "1.0.66",
             section(
                 "新功能",

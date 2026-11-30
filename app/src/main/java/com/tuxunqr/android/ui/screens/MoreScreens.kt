@@ -33,6 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,7 +121,10 @@ private fun MoreEntry(
 fun ThemesScreen(
     current: ThemeChoice,
     onPick: (ThemeChoice) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    appearanceMode: String =
+        com.tuxunqr.android.data.AppearanceLogic.SYSTEM,
+    onAppearanceMode: (String) -> Unit = {}
 ) {
     Scaffold(topBar = { BackTopBar("主題", onBack) }) { padding ->
         Column(
@@ -136,6 +140,44 @@ fun ThemesScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
+            // Appearance mode (v1.0.67): follow the system, or
+            // pin light / dark. Same radio-row shape as the
+            // settings pages; a tap applies at once.
+            Text(
+                "外觀模式",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(4.dp))
+            listOf(
+                com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
+                    ("跟隨系統" to "跟著手機的深色模式走"),
+                com.tuxunqr.android.data.AppearanceLogic.LIGHT to
+                    ("淺色" to "一直用淺色"),
+                com.tuxunqr.android.data.AppearanceLogic.DARK to
+                    ("深色" to "一直用深色")
+            ).forEach { (value, texts) ->
+                ListItem(
+                    headlineContent = { Text(texts.first) },
+                    supportingContent = { Text(texts.second) },
+                    leadingContent = {
+                        RadioButton(
+                            selected = appearanceMode == value,
+                            onClick = { onAppearanceMode(value) }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        onAppearanceMode(value)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "主題色",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(12.dp))
             val choices = ThemeChoice.entries
             for (rowStart in choices.indices step 2) {
                 Row(

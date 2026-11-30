@@ -25,7 +25,9 @@ data class SettingsSnapshot(
     /** Added in v1.0.38; same legacy-safe treatment. */
     val powerSaveScan: Boolean = false,
     /** Added in v1.0.65; raw stored value, see StartDestinationLogic. */
-    val startDestination: String = "HOME"
+    val startDestination: String = "HOME",
+    /** Added in v1.0.67; raw stored value, see AppearanceLogic. */
+    val appearanceMode: String = "SYSTEM"
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("theme", theme ?: JSONObject.NULL)
@@ -41,6 +43,7 @@ data class SettingsSnapshot(
         put("keepScreenOnScan", keepScreenOnScan)
         put("powerSaveScan", powerSaveScan)
         put("startDestination", startDestination)
+        put("appearanceMode", appearanceMode)
     }
 
     companion object {
@@ -87,7 +90,10 @@ data class SettingsSnapshot(
                 powerSaveScan = obj.optBoolean("powerSaveScan", false),
                 // Backups written before v1.0.65 have no such key:
                 // fall back to the setting's own default (home).
-                startDestination = obj.optString("startDestination", "HOME")
+                startDestination = obj.optString("startDestination", "HOME"),
+                // Backups written before v1.0.67 have no such key:
+                // fall back to the setting's own default (system).
+                appearanceMode = obj.optString("appearanceMode", "SYSTEM")
             )
         }
     }
