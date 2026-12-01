@@ -209,7 +209,9 @@ internal object DegradationLab {
         }
         val out = IntArray(src.size)
         for (y in 0 until h) for (x in 0 until w) {
-            out[y * w + x] = small[(y / d) * sw + (x / d)]
+            val sy = (y / d).coerceAtMost(sh - 1)
+            val sx = (x / d).coerceAtMost(sw - 1)
+            out[y * w + x] = small[sy * sw + sx]
         }
         return out
     }
@@ -512,8 +514,12 @@ class ScreenCaptureDrillTest {
     @Test
     fun perspectiveHasAQrCliff() {
         val ks = listOf(0.92, 0.86, 0.78)
+        // QR L2 confirmed at 12 under the v1.0.134 look set; the
+        // v1.0.135 flat-field/blur looks read the keystoned code
+        // earlier (frame 4) — an improvement, re-measured on the
+        // bench and re-pinned consciously, per drill discipline.
         val confirmAt = mapOf(
-            "QR_CODE" to listOf(1, 12, -1),
+            "QR_CODE" to listOf(1, 4, -1),
             "EAN_13" to listOf(2, 2, 2),
             "CODE_128" to listOf(2, 2, 2),
             "DATA_MATRIX" to listOf(1, 1, 1)

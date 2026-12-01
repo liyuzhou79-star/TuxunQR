@@ -441,6 +441,26 @@ object QrCodec {
         }
         if (nativeLuminance != null && nativeLuminance.size == width * height) {
             try {
+                // v1.0.135 (print drill): flat-field and the
+                // plain blur, the same two measured looks the
+                // camera chain gained (see decodeFromYPlane).
+                val flat = FrameEnhance.flatField(
+                    nativeLuminance, width, height
+                )
+                val flatSource = PlanarYUVLuminanceSource(
+                    flat, width, height, 0, 0, width, height, false
+                )
+                attempt { BinaryBitmap(HybridBinarizer(flatSource)) }
+                    ?.let { return it }
+                val blurredFull = FrameEnhance.boxBlur3(
+                    nativeLuminance, width, height
+                )
+                val blurFullSource = PlanarYUVLuminanceSource(
+                    blurredFull, width, height,
+                    0, 0, width, height, false
+                )
+                attempt { BinaryBitmap(HybridBinarizer(blurFullSource)) }
+                    ?.let { return it }
                 val half = resampleLuminanceCentre(
                     nativeLuminance, width, height, 0.5
                 )
@@ -459,11 +479,8 @@ object QrCodec {
                     attempt(halfMap) {
                         BinaryBitmap(GlobalHistogramBinarizer(halfSource))
                     }?.let { return it }
-                    val blurred = FrameEnhance.boxBlur3(
-                        nativeLuminance, width, height
-                    )
                     val blurHalf = resampleLuminanceCentre(
-                        blurred, width, height, 0.5
+                        blurredFull, width, height, 0.5
                     )
                     val blurSource = PlanarYUVLuminanceSource(
                         blurHalf.bytes, blurHalf.width, blurHalf.height,
@@ -597,10 +614,12 @@ object QrCodec {
                             bytes, width, height, 0, 0, width, height, false
                         )
                         tryDecode(source)?.let { return it }
-                        // v1.0.134 (screen-capture drill): three
-                        // extra looks, only on full-plan frames and
+                        // v1.0.134 (screen-capture drill): extra
+                        // looks, only on full-plan frames and
                         // only when the plain look missed, so a
-                        // clean frame costs nothing extra. Measured
+                        // clean frame costs nothing extra (the set
+                        // grew by two in v1.0.135, marked below).
+                        // Measured
                         // basis (Java chain, synthetic 1280x720
                         // screen shots): the GlobalHistogram look
                         // rescues Data Matrix under moire and
@@ -617,6 +636,32 @@ object QrCodec {
                         if (frameIndex % DecodePlan.FULL_PLAN_EVERY == 0L) {
                             tryDecode(source, global = true)?.let { return it }
                             try {
+                                // v1.0.135 (print drill): two more
+                                // measured looks ahead of the
+                                // half-size set — flat-field for
+                                // uneven light (shadowed and
+                                // creased 1D codes 0/6 -> 6/6) and
+                                // the plain blur for low-resolution
+                                // print staircases (1D codes
+                                // 0/6 -> 6/6). Neither moves a
+                                // pixel, so both report points in
+                                // frame space directly.
+                                val flat = FrameEnhance.flatField(
+                                    bytes, width, height
+                                )
+                                val flatSource = PlanarYUVLuminanceSource(
+                                    flat, width, height,
+                                    0, 0, width, height, false
+                                )
+                                tryDecode(flatSource)?.let { return it }
+                                val blurredFull = FrameEnhance.boxBlur3(
+                                    bytes, width, height
+                                )
+                                val blurFullSource = PlanarYUVLuminanceSource(
+                                    blurredFull, width, height,
+                                    0, 0, width, height, false
+                                )
+                                tryDecode(blurFullSource)?.let { return it }
                                 val half = resampleLuminanceCentre(
                                     bytes, width, height, 0.5
                                 )
@@ -632,11 +677,8 @@ object QrCodec {
                                         0, 0, half.width, half.height, false
                                     )
                                     tryDecode(halfSource, halfMap)?.let { return it }
-                                    val blurred = FrameEnhance.boxBlur3(
-                                        bytes, width, height
-                                    )
                                     val blurHalf = resampleLuminanceCentre(
-                                        blurred, width, height, 0.5
+                                        blurredFull, width, height, 0.5
                                     )
                                     val blurSource = PlanarYUVLuminanceSource(
                                         blurHalf.bytes, blurHalf.width,
