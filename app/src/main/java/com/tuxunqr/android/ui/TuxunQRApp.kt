@@ -448,6 +448,12 @@ fun TuxunQRApp() {
                                 noteEntry?.let {
                                     history = historyStore.setNote(it.id, saved)
                                 }
+                            },
+                            pinned = noteEntry?.pinned,
+                            onPinnedChange = { now ->
+                                noteEntry?.let {
+                                    history = historyStore.setPinned(it.id, now)
+                                }
                             }
                         )
                     }
@@ -503,6 +509,12 @@ fun TuxunQRApp() {
                             onNoteChange = { saved ->
                                 noteEntry?.let {
                                     history = historyStore.setNote(it.id, saved)
+                                }
+                            },
+                            pinned = noteEntry?.pinned,
+                            onPinnedChange = { now ->
+                                noteEntry?.let {
+                                    history = historyStore.setPinned(it.id, now)
                                 }
                             }
                         )
@@ -608,6 +620,9 @@ fun TuxunQRApp() {
                         },
                         onToggleFavorite = { entry ->
                             history = historyStore.toggleFavorite(entry.id)
+                        },
+                        onTogglePinned = { entry ->
+                            history = historyStore.setPinned(entry.id, !entry.pinned)
                         },
                         onClear = {
                             historyStore.clear()

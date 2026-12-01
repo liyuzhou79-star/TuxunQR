@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -117,6 +119,7 @@ fun HistoryScreen(
     onDeleteMany: (Set<Long>) -> Unit,
     onSetFavoriteMany: (Set<Long>, Boolean) -> Unit,
     onToggleFavorite: (HistoryEntry) -> Unit,
+    onTogglePinned: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
     onScan: () -> Unit,
     initialFavoritesOnly: Boolean = false,
@@ -226,8 +229,12 @@ fun HistoryScreen(
             selectedIds = emptySet()
         }
     }
-    val todayEntries = visible.filter { it.timestamp >= todayStart }
-    val earlierEntries = visible.filter { it.timestamp < todayStart }
+    // Pinned entries form their own group at the very top
+    // (v1.0.81); the today/earlier groups below only hold the
+    // unpinned rest, in every sort order.
+    val pinnedEntries = visible.filter { it.pinned }
+    val todayEntries = visible.filter { !it.pinned && it.timestamp >= todayStart }
+    val earlierEntries = visible.filter { !it.pinned && it.timestamp < todayStart }
 
     // Backup: one JSON document through CreateDocument (no permission).
     val backupLauncher = rememberLauncherForActivityResult(
@@ -625,6 +632,66 @@ fun HistoryScreen(
                     if (sortOrder ==
                         com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST
                     ) {
+                    if (pinnedEntries.isNotEmpty()) {
+                        item(key = "group-pinned") {
+                            GroupHeader("置頂", pinnedEntries.size)
+                        }
+                        items(pinnedEntries, key = { it.id }) { entry ->
+                            HistoryRow(
+                                entry = entry,
+                                modifier = Modifier.animateItem(),
+                                selectionMode = selectMode,
+                                selected = entry.id in selectedIds,
+                                onClick = {
+                                    if (selectMode) {
+                                        selectedIds = if (entry.id in selectedIds) {
+                                            selectedIds - entry.id
+                                        } else {
+                                            selectedIds + entry.id
+                                        }
+                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                        onOpenCreate(entry)
+                                    } else {
+                                        onOpenScan(entry)
+                                    }
+                                },
+                                onDelete = {
+                                    pendingDelete?.let { onDelete(it) }
+                                    pendingDelete = entry
+                                },
+                                onToggleFavorite = { onToggleFavorite(entry) },
+                                onTogglePinned = { onTogglePinned(entry) },
+                                onRecreate = { onRecreate(entry) },
+                                onCopyContent = {
+                                    com.tuxunqr.android.util.Actions
+                                        .copyText(context, entry.content)
+                                    scope.launch {
+                                        snackbar.showSnackbar("已複製")
+                                    }
+                                },
+                                onShareContent = {
+                                    // Same share text as the result
+                                    // page: structured entries share
+                                    // readable lines, not the raw
+                                    // machine payload.
+                                    com.tuxunqr.android.util.Actions
+                                        .shareText(
+                                            context,
+                                            com.tuxunqr.android.qr.ShareTextLogic
+                                                .textFor(
+                                                    com.tuxunqr.android.qr
+                                                        .classifyContent(
+                                                            entry.content,
+                                                            entry.format
+                                                        ),
+                                                    entry.format,
+                                                    entry.note
+                                                )
+                                        )
+                                }
+                            )
+                        }
+                    }
                     if (todayEntries.isNotEmpty()) {
                         item(key = "group-today") {
                             GroupHeader("今天", todayEntries.size)
@@ -653,6 +720,7 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
+                                onTogglePinned = { onTogglePinned(entry) },
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
@@ -712,6 +780,7 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
+                                onTogglePinned = { onTogglePinned(entry) },
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
@@ -768,6 +837,7 @@ fun HistoryScreen(
                                     pendingDelete = entry
                                 },
                                 onToggleFavorite = { onToggleFavorite(entry) },
+                                onTogglePinned = { onTogglePinned(entry) },
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
@@ -1137,6 +1207,7 @@ private fun HistoryRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onTogglePinned: () -> Unit = {},
     onRecreate: () -> Unit = {},
     onCopyContent: () -> Unit = {},
     onShareContent: () -> Unit = {}
@@ -1215,11 +1286,25 @@ private fun HistoryRow(
                     }
                 },
                 leadingContent = {
-                    Icon(
-                        if (entry.kind == HistoryEntry.KIND_CREATE) Icons.Filled.QrCode2
-                        else Icons.Filled.QrCodeScanner,
-                        contentDescription = null
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // A pinned entry carries a small pin ahead
+                        // of its kind icon (v1.0.81); unpinned rows
+                        // render exactly as before.
+                        if (entry.pinned) {
+                            Icon(
+                                Icons.Filled.PushPin,
+                                contentDescription = "已置頂",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Icon(
+                            if (entry.kind == HistoryEntry.KIND_CREATE) Icons.Filled.QrCode2
+                            else Icons.Filled.QrCodeScanner,
+                            contentDescription = null
+                        )
+                    }
                 },
                 trailingContent = {
                     if (selectionMode) {
@@ -1294,6 +1379,20 @@ private fun HistoryRow(
                                 )
                             },
                             onClick = { menuOpen = false; onToggleFavorite() }
+                        )
+                    com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_PIN ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (entry.pinned) "取消置頂" else "置頂")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (entry.pinned) Icons.Filled.PushPin
+                                    else Icons.Outlined.PushPin,
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = { menuOpen = false; onTogglePinned() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.RECREATE ->
                         DropdownMenuItem(

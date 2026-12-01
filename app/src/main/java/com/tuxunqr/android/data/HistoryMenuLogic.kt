@@ -14,6 +14,7 @@ object HistoryMenuLogic {
         COPY,
         SHARE,
         TOGGLE_FAVORITE,
+        TOGGLE_PIN,
         RECREATE,
         DELETE
     }
@@ -24,7 +25,8 @@ object HistoryMenuLogic {
             Action.OPEN,
             Action.COPY,
             Action.SHARE,
-            Action.TOGGLE_FAVORITE
+            Action.TOGGLE_FAVORITE,
+            Action.TOGGLE_PIN
         )
         if (entry.kind == HistoryEntry.KIND_CREATE) {
             actions += Action.RECREATE

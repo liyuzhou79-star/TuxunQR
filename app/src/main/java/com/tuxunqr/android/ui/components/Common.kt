@@ -194,6 +194,52 @@ fun ThemeCard(
 }
 
 /**
+ * The history-entry pin row shared by the result page and the
+ * code view (v1.0.81): a card in the note card's shape holding a
+ * pin icon, the label and a switch. Flipping the switch reports
+ * the new value through [onToggle]; the caller owns persistence
+ * and the snackbar. Pinned entries lead the history list.
+ */
+@Composable
+fun PinSection(pinned: Boolean, onToggle: (Boolean) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Filled.PushPin,
+                contentDescription = null,
+                tint = if (pinned) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.size(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "置頂這條記錄",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    "置頂後一直排在歷史列表最前面",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            androidx.compose.material3.Switch(
+                checked = pinned,
+                onCheckedChange = onToggle
+            )
+        }
+    }
+}
+
+/**
  * The history-entry note section shared by the result page and
  * the code view (v1.0.51): a card showing the current note (or a
  * grey invitation to add one); tapping it opens the editor

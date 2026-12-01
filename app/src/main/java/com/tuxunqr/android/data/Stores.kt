@@ -302,7 +302,14 @@ data class HistoryEntry(
      * keep the exact pre-v1.0.51 shape; a missing key reads back
      * as "" for old data and old backups.
      */
-    val note: String = ""
+    val note: String = "",
+    /**
+     * Pinned to the top of the history list (v1.0.81). Same
+     * storage shape as [note]: only written to JSON when true,
+     * so unpinned entries keep the exact pre-v1.0.81 shape; a
+     * missing key reads back as false for old data and backups.
+     */
+    val pinned: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -312,6 +319,7 @@ data class HistoryEntry(
         put("timestamp", timestamp)
         put("favorite", favorite)
         if (note.isNotBlank()) put("note", note)
+        if (pinned) put("pinned", true)
     }
 
     companion object {
@@ -326,7 +334,8 @@ data class HistoryEntry(
             format = if (obj.isNull("format")) null else obj.optString("format"),
             timestamp = obj.optLong("timestamp"),
             favorite = obj.optBoolean("favorite", false),
-            note = obj.optString("note", "")
+            note = obj.optString("note", ""),
+            pinned = obj.optBoolean("pinned", false)
         )
 
         fun listToJson(entries: List<HistoryEntry>): String {
@@ -419,6 +428,15 @@ class HistoryStore(context: Context) {
     fun setNote(id: Long, note: String): List<HistoryEntry> {
         val updated = load().map {
             if (it.id == id) it.copy(note = note) else it
+        }
+        save(updated)
+        return updated
+    }
+
+    /** Pin (or unpin) one entry; the store order itself never changes. */
+    fun setPinned(id: Long, pinned: Boolean): List<HistoryEntry> {
+        val updated = load().map {
+            if (it.id == id) it.copy(pinned = pinned) else it
         }
         save(updated)
         return updated

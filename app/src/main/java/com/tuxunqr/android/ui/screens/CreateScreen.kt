@@ -1575,7 +1575,11 @@ fun QrViewScreen(
     onBack: () -> Unit,
     /** The backing history entry's note; null hides the section. */
     note: String? = null,
-    onNoteChange: (String) -> Unit = {}
+    onNoteChange: (String) -> Unit = {},
+    /** The backing entry's pinned state; null hides the pin row
+     *  entirely (same gate as [note]). */
+    pinned: Boolean? = null,
+    onPinnedChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -1610,6 +1614,22 @@ fun QrViewScreen(
                     text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp)
+                )
+            }
+            // Pin toggle (v1.0.81), same row as the result page;
+            // only with a backing history entry.
+            if (pinned != null) {
+                Spacer(Modifier.height(16.dp))
+                com.tuxunqr.android.ui.components.PinSection(
+                    pinned = pinned,
+                    onToggle = { now ->
+                        onPinnedChange(now)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                if (now) "已置頂" else "已取消置頂"
+                            )
+                        }
+                    }
                 )
             }
             // The entry's own note (v1.0.51), same section as the

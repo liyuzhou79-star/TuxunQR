@@ -28,6 +28,7 @@ class HistoryMenuLogicTest {
                 HistoryMenuLogic.Action.COPY,
                 HistoryMenuLogic.Action.SHARE,
                 HistoryMenuLogic.Action.TOGGLE_FAVORITE,
+                HistoryMenuLogic.Action.TOGGLE_PIN,
                 HistoryMenuLogic.Action.DELETE
             ),
             actions

@@ -136,7 +136,7 @@ object HistoryLogic {
             }
             modeOk && formatOk && queryOk && timeOk
         }
-        return when (sort) {
+        val sorted = when (sort) {
             SortOrder.NEWEST -> filtered.sortedByDescending { it.timestamp }
             SortOrder.OLDEST -> filtered.sortedBy { it.timestamp }
             SortOrder.FAVORITES_FIRST -> filtered.sortedWith(
@@ -144,6 +144,14 @@ object HistoryLogic {
                     .thenByDescending { it.timestamp }
             )
         }
+        // Pinned entries always lead the visible list (v1.0.81):
+        // the sort above decides the order inside each group and
+        // partition keeps that order, so a pinned group reads
+        // exactly like the same sort applied to pinned entries
+        // alone. With nothing pinned this is the old output,
+        // entry for entry.
+        val (pinned, rest) = sorted.partition { it.pinned }
+        return pinned + rest
     }
 
     /**
