@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCode
@@ -28,6 +29,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -95,6 +99,27 @@ fun ResultScreen(
     // anything else opens straight away, as before.
     var confirmHttpOpen by remember { mutableStateOf(false) }
 
+    // Encrypted envelopes (v1.0.107) gate the whole page behind
+    // a password prompt; once unlocked, the plaintext is
+    // reclassified and the page continues as that content. The
+    // password lives only in the prompt's own state — it is
+    // never written anywhere.
+    var unlockedContent by remember(content.raw) {
+        mutableStateOf<ScanContent?>(null)
+    }
+    if (content is ScanContent.Encrypted && unlockedContent == null) {
+        UnlockPane(
+            envelope = content.raw,
+            onBack = onBack,
+            onUnlocked = { plain ->
+                unlockedContent =
+                    com.tuxunqr.android.qr.classifyContent(plain, format)
+            }
+        )
+        return
+    }
+    val content: ScanContent = unlockedContent ?: content
+
     val typeLabel = when (content) {
         is ScanContent.Url -> "網址"
         is ScanContent.Wifi -> "WiFi"
@@ -105,6 +130,7 @@ fun ResultScreen(
         is ScanContent.Geo -> "位置"
         is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
+        is ScanContent.Encrypted -> "加密內容"
     }
     // The real symbology that was scanned (QR, Data Matrix, PDF417,
     // ...), shown in human words — never a hardcoded "QR_CODE".
@@ -586,6 +612,7 @@ fun ResultScreen(
                         scope.launch { snackbar.showSnackbar("沒有找到日曆 App") }
                     }
                 }
+                is ScanContent.Encrypted -> BigAction("已加密") { }
                 is ScanContent.PlainText -> BigAction("複製") {
                     Actions.copyText(context, content.raw)
                     scope.launch { snackbar.showSnackbar("已複製") }
@@ -1017,6 +1044,125 @@ private fun ActionTile(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * The password gate for an encrypted envelope (v1.0.107). Shown
+ * instead of the whole result page until the content is unlocked;
+ * a wrong password and a tampered payload look exactly alike
+ * under AES-GCM, and the copy says so instead of guessing.
+ */
+@Composable
+private fun UnlockPane(
+    envelope: String,
+    onBack: () -> Unit,
+    onUnlocked: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Scaffold(topBar = { BackTopBar("加密內容", onBack) }) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp)
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor =
+                        MaterialTheme.colorScheme.primaryContainer
+                ),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Lock, contentDescription = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "這段內容加了密",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "任何掃碼 App 掃到它都只能看到一串密文，" +
+                            "只有知道密碼的人能解開。密碼是這段" +
+                            "內容自帶的門檻，加密格式本身是公開" +
+                            "的——安全只靠密碼，不靠格式保密。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme
+                            .onPrimaryContainer
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = {
+                    password = it
+                    failed = false
+                },
+                label = { Text("密碼") },
+                singleLine = true,
+                isError = failed,
+                visualTransformation = if (showPassword) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingIcon = {
+                    TextButton(
+                        onClick = { showPassword = !showPassword }
+                    ) {
+                        Text(if (showPassword) "隱藏" else "顯示")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (failed) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "解不開：密碼不對，或者內容不完整、被改過" +
+                        "——這兩種情況看起來一樣，沒法分辨。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    val plain = com.tuxunqr.android.qr.SecretEnvelope
+                        .decrypt(envelope, password)
+                    if (plain != null) {
+                        com.tuxunqr.android.util.Feedback
+                            .lightTap(context)
+                        onUnlocked(plain)
+                    } else {
+                        failed = true
+                        com.tuxunqr.android.util.Feedback
+                            .error(context)
+                    }
+                },
+                enabled = password.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Text("解開")
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "密碼不會被保存：關掉這個頁面，下次打開這條" +
+                    "記錄還要再輸一次。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

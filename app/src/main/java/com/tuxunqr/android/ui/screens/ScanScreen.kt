@@ -322,7 +322,12 @@ fun ScanScreen(
         // The single-mode tail of handleDecoded, run only now
         // that the user confirmed: habit switches fire here,
         // never at decode time.
-        if (autoCopyOnScan) {
+        // Encrypted envelopes are not auto-copied (v1.0.107):
+        // copying ciphertext helps nobody; the plaintext can be
+        // copied from the result page after unlocking.
+        if (autoCopyOnScan &&
+            !com.tuxunqr.android.qr.SecretEnvelope.isEnvelope(decoded.text)
+        ) {
             Actions.copyText(context, decoded.text)
         }
         val content = classifyContent(decoded.text, decoded.format)
@@ -400,7 +405,12 @@ fun ScanScreen(
             return
         }
         if (successCode != null) return
-        if (autoCopyOnScan) {
+        // Encrypted envelopes are not auto-copied (v1.0.107):
+        // copying ciphertext helps nobody; the plaintext can be
+        // copied from the result page after unlocking.
+        if (autoCopyOnScan &&
+            !com.tuxunqr.android.qr.SecretEnvelope.isEnvelope(decoded.text)
+        ) {
             Actions.copyText(context, decoded.text)
         }
         val content = classifyContent(decoded.text, decoded.format)

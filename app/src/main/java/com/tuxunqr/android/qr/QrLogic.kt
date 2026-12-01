@@ -111,6 +111,14 @@ sealed interface ScanContent {
     ) : ScanContent
 
     data class PlainText(override val raw: String, val format: String?) : ScanContent
+
+    /**
+     * A password-encrypted envelope (v1.0.107, see
+     * [SecretEnvelope]): the raw IS the ciphertext. The result
+     * page asks for the password and, once unlocked, reclassifies
+     * the plaintext and continues as that content.
+     */
+    data class Encrypted(override val raw: String) : ScanContent
 }
 
 object QrCodec {
@@ -682,6 +690,12 @@ private fun percentDecode(value: String): String {
 
 /** Classify scanned text using ZXing's own result parsers. */
 fun classifyContent(raw: String, format: String?): ScanContent {
+    // Encrypted envelopes first (v1.0.107): the prefix is the
+    // whole claim; anything TXE1-shaped goes to the unlock page,
+    // which reports honestly when it cannot be opened.
+    if (SecretEnvelope.isEnvelope(raw)) {
+        return ScanContent.Encrypted(raw)
+    }
     // mailto: is split by hand — ZXing's parser does not reliably
     // extract the subject/body query parameters, and the result
     // page needs them.

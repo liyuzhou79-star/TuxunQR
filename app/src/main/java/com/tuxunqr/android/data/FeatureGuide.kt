@@ -76,8 +76,8 @@ object FeatureGuide {
             "製作",
             listOf(
                 GuideEntry(
-                    "十種內容製作",
-                    "文字、網址、WiFi、名片、電話、郵箱、短信、位置、日曆事件和條碼都能做成碼",
+                    "十一種內容製作",
+                    "文字、網址、WiFi、名片、電話、郵箱、短信、位置、日曆事件、條碼和加密文字都能做成碼",
                     TARGET_CREATE
                 ),
                 GuideEntry(

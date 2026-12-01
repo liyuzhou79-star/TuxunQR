@@ -90,7 +90,8 @@ private enum class CreateType(val label: String) {
     SMS("短信"),
     LOCATION("位置"),
     BARCODE("條碼"),
-    EVENT("日曆事件")
+    EVENT("日曆事件"),
+    SECRET("加密文字")
 }
 
 private val FG_CHOICES = listOf("THEME", "BLACK", "PURPLE", "PINK", "BLUE")
@@ -142,6 +143,11 @@ fun CreateScreen(
         )
     }
     var text by remember { mutableStateOf(prefill ?: draft?.text ?: "") }
+    // Encrypted-text fields (v1.0.107): deliberately NOT seeded
+    // from the draft and never written into it — the plaintext and
+    // the password stay in memory only.
+    var secretText by remember { mutableStateOf("") }
+    var secretPassword by remember { mutableStateOf("") }
     var url by remember { mutableStateOf(draft?.url ?: "") }
     var ssid by remember { mutableStateOf(draft?.ssid ?: "") }
     var wifiPassword by remember { mutableStateOf(draft?.wifiPassword ?: "") }
@@ -448,6 +454,20 @@ fun CreateScreen(
             }
         }
         CreateType.BARCODE -> null
+        CreateType.SECRET -> if (
+            secretText.isNotBlank() && secretPassword.isNotBlank()
+        ) {
+            // Capacity only needs the envelope's length; the real
+            // encryption (with its deliberate KDF cost) runs once,
+            // in generate(). The estimate string is never encoded.
+            val len = com.tuxunqr.android.qr.SecretEnvelope
+                .envelopeLength(
+                    secretText.toByteArray(Charsets.UTF_8).size
+                )
+            "A".repeat(len)
+        } else {
+            null
+        }
         CreateType.EVENT -> {
             val begin = eventStartMs
             if (eventTitle.isNotBlank() && begin != null && eventError == null) {
@@ -477,6 +497,8 @@ fun CreateScreen(
         CreateType.SMS -> smsNumber.isNotBlank()
         CreateType.LOCATION -> latValue != null && lngValue != null && locationError == null
         CreateType.BARCODE -> barcodeValidation is BarcodeValidation.Ok
+        CreateType.SECRET -> secretText.isNotBlank() &&
+            secretPassword.isNotBlank()
         CreateType.EVENT -> eventTitle.isNotBlank() && eventStartMs != null &&
             eventError == null
     }
@@ -615,6 +637,11 @@ fun CreateScreen(
                     }
                 }
             }
+            CreateType.SECRET -> {
+                payload = com.tuxunqr.android.qr.SecretEnvelope
+                    .encrypt(secretText, secretPassword)
+                format = "QR_CODE"
+            }
             CreateType.EVENT -> {
                 val begin = eventStartMs
                 if (begin == null || eventError != null) {
@@ -729,8 +756,22 @@ fun CreateScreen(
                 Spacer(Modifier.weight(1f))
                 androidx.compose.material3.TextButton(
                     onClick = {
-                        onSaveTemplate(snapshotDraft())
-                        scope.launch { snackbar.showSnackbar("已存為模板") }
+                        // The encrypted type never templates
+                        // (v1.0.107): its fields are not in the
+                        // draft at all, so a saved template would
+                        // restore an empty form and lie about it.
+                        if (type == CreateType.SECRET) {
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    "加密文字不存模板：內容和密碼都不落盤"
+                                )
+                            }
+                        } else {
+                            onSaveTemplate(snapshotDraft())
+                            scope.launch {
+                                snackbar.showSnackbar("已存為模板")
+                            }
+                        }
                     }
                 ) { Text("存為模板") }
             }
@@ -874,6 +915,28 @@ fun CreateScreen(
                                 )
                             }
                         }
+                        CreateType.SECRET -> {
+                            Field(
+                                value = secretText,
+                                onValueChange = { secretText = it },
+                                label = "要加密的內容",
+                                multiLine = true
+                            )
+                            Field(
+                                value = secretPassword,
+                                onValueChange = { secretPassword = it },
+                                label = "密碼"
+                            )
+                            Text(
+                                "生成的是普通 QR：任何 App 都能掃，" +
+                                    "但看到的只是一串密文，只有知道" +
+                                    "密碼的人能解開。密碼和內容不會" +
+                                    "存進草稿或模板。",
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                         CreateType.BARCODE -> {
                             BarcodeFormatDropdown(
                                 selected = barcodeFormat,
@@ -977,7 +1040,12 @@ fun CreateScreen(
             // same applyDraft channel templates use. The user's
             // appearance picks stay untouched, and the snackbar's
             // undo restores the form exactly as it was.
-            if (!(batchMode && batchSupported)) {
+            // No fill-in example for the encrypted type
+            // (v1.0.107): an example would need a preset password,
+            // which teaches exactly the wrong habit.
+            if (!(batchMode && batchSupported) &&
+                type != CreateType.SECRET
+            ) {
                 Spacer(Modifier.height(16.dp))
                 FilledTonalButton(
                     onClick = {

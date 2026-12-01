@@ -39,6 +39,7 @@ object ResultCardLogic {
         is ScanContent.Geo -> "位置"
         is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
+        is ScanContent.Encrypted -> "加密內容"
     }
 
     private fun timeText(ms: Long): String =
@@ -113,6 +114,12 @@ object ResultCardLogic {
             }
             is ScanContent.Url -> body = content.url
             is ScanContent.PlainText -> body = content.raw
+            is ScanContent.Encrypted -> {
+                // The card shows the lock state, never a guess at
+                // the content; the ciphertext itself rides along
+                // as the raw text below, as any scanner would see.
+                fields += "狀態" to "已加密，解開後才能看內容"
+            }
         }
         val clampedFields = fields.map { (label, value) ->
             label to clamp(value, MAX_FIELD_CHARS)
