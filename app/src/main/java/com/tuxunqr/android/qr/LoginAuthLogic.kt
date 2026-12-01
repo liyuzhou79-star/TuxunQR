@@ -38,6 +38,19 @@ import java.net.URI
  *   identity key, adv secret, client type). The older bare
  *   comma string without the wa.me prefix is not a link and is
  *   deliberately not matched.
+ * - Steam (v1.0.138): host s.team with path /q/<digits>/<digits>
+ *   (second segment at least 8 digits) — the QR-login challenge
+ *   URL. A real decoded sample (s.team/q/1/1711614348354244891)
+ *   was published in the Evil QR phishing research (unsafe.sh),
+ *   and both node-steam-session and steamguard-cli confirm the
+ *   code content is exactly the server-issued challenge_url
+ *   string from BeginAuthSessionViaQR.
+ * - NetEase Cloud Music (v1.0.138): host music.163.com with
+ *   path /login and a codekey= parameter — the web scan-login
+ *   link. Multiple independent open-source clients (the Kodi
+ *   music163 plugin, the NeteaseCloudMusicApi ecosystem) build
+ *   the QR from exactly this URL around the server-issued
+ *   unikey, matching the official /login/qr/create qrurl.
  *
  * Platforms whose login-code payloads could not be verified are
  * NOT in the table. Round two (v1.0.124) re-checked the rest:
@@ -50,12 +63,22 @@ import java.net.URI
  * documented, but the code content itself is not), Steam (a
  * challenge_url exists per steamguard-cli / JavaSteam docs,
  * but its host/path shape could not be verified from a decoded
- * sample). Misses are fine — an unrecognised link simply lands
- * on the normal result page — false hits are not: every row
- * pins host + path (+ parameter), never a bare domain, so
- * ordinary links from the same platforms (qq.com pages, weixin
- * articles, discord invites, t.me links, wa.me chat links,
- * mihoyo.com pages) never match.
+ * sample). Round three (v1.0.138) closed the Steam and NetEase
+ * gaps with the evidence above and re-checked the remaining
+ * four: Taobao (still only flow descriptions — one write-up
+ * decoded a login code and described it only as "a short URL
+ * with a login_token", never printing the content), Alipay
+ * login (still only open-platform OAuth and payment material,
+ * no scan-login payload), Douyin (only signing-algorithm repos
+ * and open-platform OAuth; no first-party web scan-login
+ * payload shape), Weibo (no payload shape in any source found).
+ * Misses are fine — an unrecognised link simply lands on the
+ * normal result page — false hits are not: every row pins
+ * host + path (+ parameter), never a bare domain, so ordinary
+ * links from the same platforms (qq.com pages, weixin articles,
+ * discord invites, t.me links, wa.me chat links, mihoyo.com
+ * pages, steamcommunity.com pages, music.163.com song links)
+ * never match.
  */
 object LoginAuthLogic {
 
@@ -87,8 +110,27 @@ object LoginAuthLogic {
                 hasQueryParam(uri, "tk") -> "米哈遊"
             host == "wa.me" && path == "/settings/linked_devices" &&
                 hasPairingFragment(uri) -> "WhatsApp"
+            host == "s.team" && isSteamChallengePath(path) -> "Steam"
+            host == "music.163.com" && path == "/login" &&
+                hasQueryParam(uri, "codekey") -> "網易雲音樂"
             else -> null
         }
+    }
+
+    /**
+     * The Steam challenge URL is /q/<version>/<challenge id>,
+     * both segments numeric (the verified sample is
+     * /q/1/1711614348354244891). Requiring the full numeric
+     * shape keeps any other s.team short link — and any
+     * hand-made lookalike — out of the table.
+     */
+    private fun isSteamChallengePath(path: String): Boolean {
+        val segments = path.split('/').filter { it.isNotEmpty() }
+        if (segments.size != 3 || segments[0] != "q") return false
+        val version = segments[1]
+        val challengeId = segments[2]
+        return version.isNotEmpty() && version.all { it.isDigit() } &&
+            challengeId.length >= 8 && challengeId.all { it.isDigit() }
     }
 
     /**
@@ -150,6 +192,8 @@ object LoginAuthLogic {
         "嗶哩嗶哩" -> "tv.danmaku.bili"
         "米哈遊" -> "com.mihoyo.hyperion"
         "WhatsApp" -> "com.whatsapp"
+        "Steam" -> "com.valvesoftware.android.steam.community"
+        "網易雲音樂" -> "com.netease.cloudmusic"
         else -> null
     }
 
