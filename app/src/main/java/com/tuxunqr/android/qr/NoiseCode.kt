@@ -352,6 +352,14 @@ object NoiseCode {
             // time-boxed across all rotations: on texture-heavy
             // non-code photos the locator may find many plausible
             // sync rows, and a fallback must never hang an import.
+            // Candidates come normal-first, anisotropic last
+            // (v1.0.137): a vertically squeezed code's sync band
+            // is far thinner than its horizontal pitch implies,
+            // and only the anisotropic candidates can anchor it —
+            // this is what lets the camera read a squeezed old
+            // save shown on paper or another screen, where the
+            // whole-frame aspect rescue (stage C) cannot fire
+            // because the camera crop is square.
             tryLocate(src, w, h, locateDeadline)?.let { return it }
         }
         return null
@@ -454,6 +462,17 @@ object NoiseCode {
      *  above the floor even after this downscale. */
     private const val LOCATE_MAX_SIDE = 1600
     private const val MAX_SYNC_CANDIDATES = 16
+    /** Cap on anisotropic (vertically squeezed) candidates per
+     *  locate pass (v1.0.137); they are tried after all normal
+     *  candidates and share the same time budget. */
+    private const val MAX_ANISO_CANDIDATES = 8
+    /** Band height / horizontal run median at or above which a
+     *  sync band counts as a normal (isotropic) code. */
+    private const val ANISO_NORMAL_MIN = 0.45f
+    /** Thinnest band still admitted as an anisotropic candidate:
+     *  a 4:1 vertical squeeze leaves a band of 0.25× the
+     *  horizontal median; 0.24 keeps a hair of margin. */
+    private const val ANISO_MIN_BAND_RATIO = 0.24f
     /** Total time stage B may spend across all rotations of one
      *  decode call before it gives up and returns null. */
     private const val LOCATE_BUDGET_MS = 2500L
@@ -466,7 +485,15 @@ object NoiseCode {
         /** Centre row of the sync band. */
         val centreY: Float,
         /** Sync band height in px (≈ the vertical module pitch). */
-        val bandHeight: Float
+        val bandHeight: Float,
+        /** True when the band is much thinner than the horizontal
+         *  pitch implies — a code squeezed vertically (v1.0.137:
+         *  pre-v1.0.129 saves at 8:3, seen by the camera on paper
+         *  or another screen). Such candidates are only tried
+         *  after every normal one: the thinner gate also matches
+         *  more photo textures, and the normal path's cost and
+         *  behaviour must stay exactly as measured before. */
+        val anisotropic: Boolean = false
     )
 
     private fun tryLocate(
@@ -568,7 +595,8 @@ object NoiseCode {
         h: Int,
         deadline: Long
     ): List<SyncCandidate> {
-        val out = ArrayList<SyncCandidate>()
+        val normal = ArrayList<SyncCandidate>()
+        val aniso = ArrayList<SyncCandidate>()
         val seen = HashSet<Triple<Int, Int, Int>>()
         for (y in 0 until h) {
             // The scan itself is the expensive part on
@@ -587,14 +615,26 @@ object NoiseCode {
                         cand.boundaries[0].toInt() / 4,
                         cand.centreY.toInt() / 4
                     )
-                    if (seen.add(key)) {
-                        out.add(cand)
-                        if (out.size >= MAX_SYNC_CANDIDATES) return out
+                    if (!seen.add(key)) continue
+                    // Normal candidates keep their own cap and
+                    // are all tried first; anisotropic ones are
+                    // a capped fallback (v1.0.137).
+                    val bucket = if (cand.anisotropic) aniso else normal
+                    val cap = if (cand.anisotropic) {
+                        MAX_ANISO_CANDIDATES
+                    } else {
+                        MAX_SYNC_CANDIDATES
+                    }
+                    if (bucket.size < cap) bucket.add(cand)
+                    if (normal.size >= MAX_SYNC_CANDIDATES &&
+                        aniso.size >= MAX_ANISO_CANDIDATES
+                    ) {
+                        return normal + aniso
                     }
                 }
             }
         }
-        return out
+        return normal + aniso
     }
 
     /**
@@ -677,8 +717,21 @@ object NoiseCode {
             walked++
         }
         val bandHeight = (yBottom - yTop + 1).toFloat()
-        if (bandHeight < median * 0.45f ||
-            bandHeight > median * 2.4f
+        if (bandHeight > median * 2.4f) return null
+        // A normal code's band is about one vertical module
+        // tall, and its pitch is isotropic, so the band sits at
+        // [ANISO_NORMAL_MIN, 2.4] of the horizontal median. A
+        // much thinner band is a vertically squeezed code
+        // (v1.0.137 — pre-v1.0.129 saves at 8:3, met again on
+        // paper or another screen): admissible down to
+        // ANISO_MIN_BAND_RATIO of the median, but only with a
+        // real vertical pitch (≥3 px at the locate scale), and
+        // flagged so the caller tries it after every normal
+        // candidate.
+        val anisotropic = bandHeight < median * ANISO_NORMAL_MIN
+        if (anisotropic &&
+            (bandHeight < median * ANISO_MIN_BAND_RATIO ||
+                bandHeight < 3f)
         ) {
             return null
         }
@@ -709,7 +762,9 @@ object NoiseCode {
                 boundaries = nb
             }
         }
-        return SyncCandidate(n, boundaries, centreY, bandHeight)
+        return SyncCandidate(
+            n, boundaries, centreY, bandHeight, anisotropic
+        )
     }
 
     /**
@@ -733,15 +788,22 @@ object NoiseCode {
         val b = cand.boundaries
         val avgPitch = (b[n] - b[0]) / n
         if (avgPitch < 2f) return null
-        val step = avgPitch / 4f
+        // The mini-sample's offsets follow each axis' own pitch
+        // (v1.0.137): a squeezed code's modules are much shorter
+        // than wide, and sampling a full horizontal quarter-pitch
+        // up and down smears three rows into every cell. For an
+        // isotropic candidate bandHeight ≈ avgPitch, so normal
+        // codes sample exactly as before.
+        val stepX = avgPitch / 4f
+        val stepY = cand.bandHeight / 4f
         fun lumAt(cx: Float, cy: Float): Int {
             var sum = 0
             var count = 0
             for (dy in -1..1) {
                 for (dx in -1..1) {
-                    val sx = (cx + dx * step).toInt()
+                    val sx = (cx + dx * stepX).toInt()
                         .coerceIn(0, w - 1)
-                    val sy = (cy + dy * step).toInt()
+                    val sy = (cy + dy * stepY).toInt()
                         .coerceIn(0, h - 1)
                     sum += px[sy * w + sx]
                     count++

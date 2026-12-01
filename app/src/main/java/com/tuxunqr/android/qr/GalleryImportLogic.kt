@@ -16,10 +16,15 @@ object GalleryImportLogic {
      * Whether a picture's shape matches the pre-v1.0.129 save
      * bug: square codes written to an 8:3 rectangle (ratio
      * ≈2.67 at every save size). The import-failure message uses
-     * this to add one honest line for old noise-code images —
-     * they were squeezed when saved and a fresh copy from the
-     * current version is the fix. The band is kept narrow so
-     * ordinary wide photos never trigger it.
+     * this to add one honest line for old noise-code images.
+     * Since v1.0.129 the pixel chain stretches such a picture
+     * back to a square and usually reads it (v1.0.137 measured
+     * rescues up to 16:1 at tier 25), so a failure inside this
+     * band means the copy is degraded beyond its shape; the
+     * line now points at the two remaining ways out — point the
+     * camera at the picture (the camera reads squeezes up to
+     * 4:1 since v1.0.137), or regenerate the code. The band is
+     * kept narrow so ordinary wide photos never trigger it.
      */
     fun looksLikeSquashedSave(width: Int, height: Int): Boolean {
         if (width <= 0 || height <= 0) return false

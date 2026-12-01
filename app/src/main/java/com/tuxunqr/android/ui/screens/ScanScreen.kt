@@ -527,7 +527,7 @@ fun ScanScreen(
                         com.tuxunqr.android.qr.GalleryImportLogic
                             .looksLikeSquashedSave(dims.first, dims.second)
                     ) {
-                        "；如果這張是舊版存的噪點碼圖，它存的時候被壓變形了，請用新版重新生成一張"
+                        "；如果這張是舊版存的噪點碼圖（存的時候被壓變形了），可以改用相機對著這張圖掃，或者用新版重新生成一張"
                     } else {
                         ""
                     }
