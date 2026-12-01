@@ -1109,10 +1109,15 @@ private fun HistoryRow(
                         // place (v1.0.36); other entries are unchanged.
                         val gs1Suffix = com.tuxunqr.android.qr.Gs1Prefix
                             .historySuffix(entry.format, entry.content)
+                        // A failed check digit is worth row space
+                        // even here (v1.0.76); a valid one is not.
+                        val checkWarning = com.tuxunqr.android.qr.Gs1CheckDigit
+                            .historyWarning(entry.format, entry.content)
                         Text(
                             "$kindLabel · " +
                                 com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
                                 (gs1Suffix?.let { " · $it" } ?: "") +
+                                (checkWarning?.let { " · $it" } ?: "") +
                                 " · $timeText"
                         )
                         // The entry's note rides one small line

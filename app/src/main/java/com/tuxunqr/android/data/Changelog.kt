@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.76",
+            section(
+                "新功能",
+                "掃到商品條碼（EAN-13、EAN-8、UPC-A）時，結果頁和結果圖片卡上會多一行校驗位結論。條碼最後一位是校驗位，用來防誤讀；解碼時已經驗過一次，這次是把號碼按 GS1 規則再算一遍給你看：對得上顯示「校驗位已核對」，對不上會提醒「校驗位對不上，可能是誤讀」。ISBN、ISSN 的書刊條碼同樣適用"
+            )
+        ),
+        entry(
             "1.0.75",
             section(
                 "新功能",

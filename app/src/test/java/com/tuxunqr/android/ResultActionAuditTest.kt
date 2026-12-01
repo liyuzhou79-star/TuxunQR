@@ -68,7 +68,16 @@ class ResultActionAuditTest {
         val model = ResultCardLogic.build(
             ScanContent.PlainText("6901234567890", "EAN_13"), "EAN_13", 0L
         )
-        assertEquals(listOf("條碼註冊地" to "中國"), model.fields)
+        // v1.0.76: the check-digit row rides after the GS1 rows.
+        // This fixture's last digit is not the GS1 check digit
+        // (should be 2), so the row truthfully says so.
+        assertEquals(
+            listOf(
+                "條碼註冊地" to "中國",
+                "校驗位" to "對不上，可能是誤讀（正確應為 2）"
+            ),
+            model.fields
+        )
         // The body stays the raw digits and is not duplicated.
         assertEquals("6901234567890", model.body)
         assertNull(model.rawText)
@@ -79,7 +88,15 @@ class ResultActionAuditTest {
         val model = ResultCardLogic.build(
             ScanContent.PlainText("9787111111111", "EAN_13"), "EAN_13", 0L
         )
-        assertEquals(listOf("條碼種類" to "圖書（ISBN）"), model.fields)
+        // v1.0.76: check-digit row appended (this fixture's
+        // check digit should be 5, not 1).
+        assertEquals(
+            listOf(
+                "條碼種類" to "圖書（ISBN）",
+                "校驗位" to "對不上，可能是誤讀（正確應為 5）"
+            ),
+            model.fields
+        )
     }
 
     @Test
@@ -92,8 +109,15 @@ class ResultActionAuditTest {
             ScanContent.PlainText("6901234567890", "EAN_13"), "EAN_13", 0L,
             entryNote = "超市的"
         )
+        // The note stays last; the v1.0.76 check-digit row sits
+        // with the other GS1 rows, before it.
         assertEquals(
-            listOf("條碼註冊地" to "中國", "備註" to "超市的"), noted.fields
+            listOf(
+                "條碼註冊地" to "中國",
+                "校驗位" to "對不上，可能是誤讀（正確應為 2）",
+                "備註" to "超市的"
+            ),
+            noted.fields
         )
     }
 

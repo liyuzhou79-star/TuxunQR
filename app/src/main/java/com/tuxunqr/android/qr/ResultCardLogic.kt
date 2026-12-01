@@ -141,6 +141,11 @@ object ResultCardLogic {
             }
             place?.let { clampedFields += "條碼註冊地" to clamp(it, MAX_FIELD_CHARS) }
             special?.let { clampedFields += "條碼種類" to clamp(it, MAX_FIELD_CHARS) }
+            // Same check-digit verdict as the result page
+            // (v1.0.76), from the same one implementation.
+            Gs1CheckDigit.cardValue(effectiveFormat, content.raw)?.let {
+                clampedFields += "校驗位" to clamp(it, MAX_FIELD_CHARS)
+            }
         }
         // The entry's note is the last field row (v1.0.52).
         if (entryNote.isNotBlank()) {

@@ -85,6 +85,13 @@ fun ResultScreen(
     } else {
         null
     }
+    // Check-digit verdict for product barcodes (v1.0.76): an
+    // independent GS1 recomputation shown next to the GS1
+    // lines — see Gs1CheckDigit for the honest basis (the
+    // decoder already enforces the same check).
+    val gs1Check = com.tuxunqr.android.qr.Gs1CheckDigit.cardValue(
+        effectiveFormat, content.raw
+    )
 
     Scaffold(
         topBar = { BackTopBar("掃描結果", onBack) },
@@ -109,11 +116,12 @@ fun ResultScreen(
             )
             Spacer(Modifier.height(16.dp))
 
-            if (gs1Place != null || gs1Special != null) {
+            if (gs1Place != null || gs1Special != null || gs1Check != null) {
                 InfoCard(
                     lines = listOfNotNull(
                         gs1Place?.let { "條碼註冊地" to it },
-                        gs1Special?.let { "條碼種類" to it }
+                        gs1Special?.let { "條碼種類" to it },
+                        gs1Check?.let { "校驗位" to it }
                     )
                 )
                 Spacer(Modifier.height(16.dp))
