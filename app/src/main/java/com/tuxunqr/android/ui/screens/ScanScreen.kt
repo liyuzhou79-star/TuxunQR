@@ -1787,7 +1787,7 @@ private fun CameraPreview(
                             // so two sampler hits 32 frames apart
                             // confirm exactly like two QR reads.
                             var hitCapture = capture
-                            if (rawHit == null && capture != null &&
+                            if (capture?.code == null && capture != null &&
                                 frameIndex % 32L == 16L
                             ) {
                                 val noise = QrAndroid.noiseFromYPlane(
