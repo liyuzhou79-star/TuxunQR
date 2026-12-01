@@ -44,7 +44,17 @@ object FeatureGuide {
             listOf(
                 GuideEntry(
                     "相機實時掃描",
-                    "對準 QR 碼或條碼，自動識別",
+                    "對準 QR 碼或條碼，自動識別；模糊、歪斜、偏小的碼也更能認",
+                    TARGET_SCAN
+                ),
+                GuideEntry(
+                    "定格確認",
+                    "掃到先定格畫面、碼上打標記，點確認才打開；一幅畫面有幾個碼，點哪個選哪個",
+                    TARGET_SCAN
+                ),
+                GuideEntry(
+                    "支付碼識別",
+                    "掃到微信、支付寶或雲閃付收款碼會標明是哪家的，點一下打開對應 App；想掃到自動打開，去設置裡開",
                     TARGET_SCAN
                 ),
                 GuideEntry(
@@ -78,6 +88,11 @@ object FeatureGuide {
                 GuideEntry(
                     "十一種內容製作",
                     "文字、網址、WiFi、名片、電話、郵箱、短信、位置、日曆事件、條碼和加密文字都能做成碼",
+                    TARGET_CREATE
+                ),
+                GuideEntry(
+                    "噪點碼",
+                    "在「加密文字」裡選：整幅圖是黑白噪點、沒有定位角，別的 App 認不出是碼；帶密碼是真加密，不帶密碼只有偽裝",
                     TARGET_CREATE
                 ),
                 GuideEntry(
