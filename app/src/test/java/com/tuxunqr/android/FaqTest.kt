@@ -8,8 +8,8 @@ import org.junit.Test
 class FaqTest {
 
     @Test
-    fun hasEightEntries() {
-        assertEquals(8, Faq.ENTRIES.size)
+    fun hasTenEntries() {
+        assertEquals(10, Faq.ENTRIES.size)
     }
 
     @Test
