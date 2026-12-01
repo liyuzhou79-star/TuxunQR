@@ -511,7 +511,16 @@ fun ScanScreen(
                 uris.map { uri ->
                     try {
                         val source = ImageDecoder.createSource(context.contentResolver, uri)
-                        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                            // Source-size cap (v1.0.149): a
+                            // full-sensor photo is a 96-200 MB
+                            // bitmap nobody downstream needs.
+                            val (tw, th) =
+                                com.tuxunqr.android.qr.GalleryImportLogic
+                                    .sourceDecodeSize(
+                                        info.size.width, info.size.height
+                                    )
+                            decoder.setTargetSize(tw, th)
                             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                             decoder.isMutableRequired = false
                         }

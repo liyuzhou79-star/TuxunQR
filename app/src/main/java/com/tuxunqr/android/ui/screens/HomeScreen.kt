@@ -270,7 +270,13 @@ fun HomeScreen(
                             context.contentResolver, uri
                         )
                         val bitmap = android.graphics.ImageDecoder
-                            .decodeBitmap(source) { decoder, _, _ ->
+                            .decodeBitmap(source) { decoder, info, _ ->
+                                val (tw, th) =
+                                    com.tuxunqr.android.qr.GalleryImportLogic
+                                        .sourceDecodeSize(
+                                            info.size.width, info.size.height
+                                        )
+                                decoder.setTargetSize(tw, th)
                                 decoder.allocator =
                                     android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                                 decoder.isMutableRequired = false

@@ -90,8 +90,118 @@ object QrAndroid {
             QrCodec.decodeFromPixels(
                 pixels, bitmap.width, bitmap.height
             ) ?: decodeNoise(pixels, bitmap.width, bitmap.height)
+            ?: decodeTilesSingle(original)
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Tile rescue for the single still decode (v1.0.149): the
+     * downscaled chain above threw away every pixel past a
+     * 1600 px longest side, which measuredly destroys a small
+     * code sitting in a corner of a big photo. Only when the
+     * whole chain missed, the source picture is cut into
+     * [TileRescue] tiles and each tile is fed to the same two
+     * engines at native resolution — native reader first, then
+     * the Java chain (whose still-image 1D verification applies
+     * per tile unchanged). First hit wins; its points are
+     * offset back into source-picture coordinates. The noise
+     * sampler never runs on tiles: cutting a noise code into
+     * pieces cannot help it, and it already had its turn on the
+     * whole picture above.
+     */
+    private fun decodeTilesSingle(original: Bitmap): DecodedCode? {
+        if (!TileRescue.needed(original.width, original.height)) {
+            return null
+        }
+        for (rect in TileRescue.rects(original.width, original.height)) {
+            val tile = try {
+                Bitmap.createBitmap(
+                    original, rect.x, rect.y, rect.width, rect.height
+                )
+            } catch (e: Exception) {
+                continue
+            }
+            val hit = ZxingCppEngine.decodeBitmap(tile) ?: run {
+                val pixels = IntArray(tile.width * tile.height)
+                tile.getPixels(
+                    pixels, 0, tile.width, 0, 0, tile.width, tile.height
+                )
+                QrCodec.decodeFromPixels(pixels, tile.width, tile.height)
+            }
+            if (hit != null) {
+                return hit.copy(
+                    points = hit.points.map { (x, y) ->
+                        (x + rect.x) to (y + rect.y)
+                    }
+                )
+            }
+        }
+        return null
+    }
+
+    /**
+     * Tile supplement for the multi still decode (v1.0.149):
+     * same rescue as [decodeTilesSingle], merged into [into]
+     * behind everything the downscaled pass already found.
+     * Only codes the downscaled pass missed are added
+     * (deduplicated by text + format, tile order); their points
+     * are mapped into the displayed downscale's coordinates via
+     * [TileRescue.mapPoint], with a mapped tile-centre point
+     * synthesised when a decoder reported no points, so the
+     * picker's marker lands in the right tile instead of the
+     * frame-centre fallback.
+     */
+    private fun decodeTilesMulti(
+        original: Bitmap,
+        display: Bitmap,
+        into: LinkedHashMap<Pair<String, String>, DecodedCode>
+    ) {
+        if (!TileRescue.needed(original.width, original.height)) return
+        for (rect in TileRescue.rects(original.width, original.height)) {
+            val tile = try {
+                Bitmap.createBitmap(
+                    original, rect.x, rect.y, rect.width, rect.height
+                )
+            } catch (e: Exception) {
+                continue
+            }
+            val found = LinkedHashMap<Pair<String, String>, DecodedCode>()
+            for (code in ZxingCppEngine.decodeBitmapMulti(tile)) {
+                found[code.text to code.format] = code
+            }
+            val pixels = IntArray(tile.width * tile.height)
+            tile.getPixels(
+                pixels, 0, tile.width, 0, 0, tile.width, tile.height
+            )
+            for (code in QrCodec.decodeMultipleFromPixels(
+                pixels, tile.width, tile.height
+            )) {
+                val key = code.text to code.format
+                if (key !in found) found[key] = code
+            }
+            for ((key, code) in found) {
+                if (key in into) continue
+                val mapped = if (code.points.isNotEmpty()) {
+                    code.points.map { (x, y) ->
+                        TileRescue.mapPoint(
+                            x, y, rect,
+                            original.width, original.height,
+                            display.width, display.height
+                        )
+                    }
+                } else {
+                    listOf(
+                        TileRescue.mapPoint(
+                            rect.width / 2f, rect.height / 2f, rect,
+                            original.width, original.height,
+                            display.width, display.height
+                        )
+                    )
+                }
+                into[key] = code.copy(points = mapped)
+            }
         }
     }
 
@@ -143,6 +253,16 @@ object QrAndroid {
                 val key = code.text to code.format
                 if (key !in merged) merged[key] = code
             }
+            // Tile supplement (v1.0.149): small codes the
+            // downscale destroyed are looked for at native
+            // resolution in the source picture and merged in
+            // behind the downscaled pass's finds. Runs even
+            // when the downscaled pass found nothing (a picture
+            // of only small codes still deserves the picker);
+            // the noise fallback below still only fires when
+            // no standard code exists anywhere, tiles included
+            // — the same rule the downscaled pass always kept.
+            decodeTilesMulti(original, bitmap, merged)
             val codes = if (merged.isNotEmpty()) {
                 merged.values.toList()
             } else {

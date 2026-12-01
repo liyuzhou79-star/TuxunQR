@@ -13,6 +13,42 @@ object GalleryImportLogic {
     const val MAX_IMAGES = 20
 
     /**
+     * Longest side a still image is decoded at (v1.0.149).
+     * Source pictures arrive at full sensor size — 6000×4000 is
+     * a 96 MB bitmap, 8160×6120 roughly 200 MB — while every
+     * decode engine downstream works at most on a 1600 px
+     * downscale plus native-resolution tiles. Decoding the
+     * source at 4096 keeps at least 2.5× the main chain's
+     * material for the tile rescue while bounding the bitmap a
+     * user can be handed by their own photo library.
+     */
+    const val SOURCE_MAX_DIM = 4096
+
+    /**
+     * The size a source picture of [width]×[height] should be
+     * decoded at: unchanged when already within [SOURCE_MAX_DIM]
+     * on both sides, otherwise scaled down proportionally so the
+     * longest side is exactly the cap (integer arithmetic, the
+     * short side never rounds to zero). The three ImageDecoder
+     * call sites (gallery, clipboard, shared-in) all size their
+     * decode through here so the cap cannot drift between them.
+     */
+    fun sourceDecodeSize(width: Int, height: Int): Pair<Int, Int> {
+        if (width <= 0 || height <= 0) return width to height
+        val longest = maxOf(width, height)
+        if (longest <= SOURCE_MAX_DIM) return width to height
+        val shortest = minOf(width, height)
+        val scaledShort =
+            (shortest.toLong() * SOURCE_MAX_DIM / longest)
+                .toInt().coerceAtLeast(1)
+        return if (width >= height) {
+            SOURCE_MAX_DIM to scaledShort
+        } else {
+            scaledShort to SOURCE_MAX_DIM
+        }
+    }
+
+    /**
      * Whether a picture's shape matches the pre-v1.0.129 save
      * bug: square codes written to an 8:3 rectangle (ratio
      * ≈2.67 at every save size). The import-failure message uses
