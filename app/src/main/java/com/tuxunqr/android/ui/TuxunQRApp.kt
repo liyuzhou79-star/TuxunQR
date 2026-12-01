@@ -375,6 +375,7 @@ fun TuxunQRApp() {
                         autoCopyOnScan = settings.autoCopyOnScan,
                         autoOpenUrlOnScan = settings.autoOpenUrlOnScan,
                         continuousAutoSave = settings.continuousAutoSave,
+                        continuousDedupeOnce = settings.continuousDedupeOnce,
                         viewfinderSizeDp = com.tuxunqr.android.qr.ViewfinderLogic
                             .dpFor(settings.viewfinderSize),
                         autoTorchOnLowLight = settings.autoTorchOnLowLight,

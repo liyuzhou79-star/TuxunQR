@@ -70,6 +70,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean(KEY_CONT_AUTO_SAVE, value).apply()
         }
 
+    /**
+     * In continuous mode, record each code only once per batch
+     * (v1.0.75, see ScanDedupGate). Default off — off is exactly
+     * the long-standing behaviour (only the 3-second anti-jitter
+     * window dedupes).
+     */
+    var continuousDedupeOnce: Boolean
+        get() = prefs.getBoolean(KEY_CONT_DEDUPE_ONCE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_CONT_DEDUPE_ONCE, value).apply()
+        }
+
     /** Viewfinder frame size step on the scan page: SMALL/MEDIUM/LARGE. */
     var viewfinderSize: String
         get() = prefs.getString(KEY_VIEWFINDER, "MEDIUM") ?: "MEDIUM"
@@ -203,6 +215,7 @@ class SettingsStore(context: Context) {
         autoCopyOnScan = autoCopyOnScan,
         autoOpenUrlOnScan = autoOpenUrlOnScan,
         continuousAutoSave = continuousAutoSave,
+        continuousDedupeOnce = continuousDedupeOnce,
         viewfinderSize = viewfinderSize,
         autoTorchOnLowLight = autoTorchOnLowLight,
         defaultEcLevel = defaultEcLevel,
@@ -221,6 +234,7 @@ class SettingsStore(context: Context) {
         autoCopyOnScan = snapshot.autoCopyOnScan
         autoOpenUrlOnScan = snapshot.autoOpenUrlOnScan
         continuousAutoSave = snapshot.continuousAutoSave
+        continuousDedupeOnce = snapshot.continuousDedupeOnce
         viewfinderSize = snapshot.viewfinderSize
         autoTorchOnLowLight = snapshot.autoTorchOnLowLight
         defaultEcLevel = snapshot.defaultEcLevel
@@ -246,7 +260,7 @@ class SettingsStore(context: Context) {
             KEY_CREATE_TEMPLATES, KEY_PERMS_DONE, KEY_PERMS_DECLINED,
             KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
             KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION,
-            KEY_APPEARANCE_MODE
+            KEY_APPEARANCE_MODE, KEY_CONT_DEDUPE_ONCE
         )
 
         const val KEY_THEME = "theme"
@@ -270,6 +284,7 @@ class SettingsStore(context: Context) {
         const val KEY_SCAN_FRONT_CAMERA = "scan_front_camera"
         const val KEY_START_DESTINATION = "start_destination"
         const val KEY_APPEARANCE_MODE = "appearance_mode"
+        const val KEY_CONT_DEDUPE_ONCE = "continuous_dedupe_once"
     }
 }
 

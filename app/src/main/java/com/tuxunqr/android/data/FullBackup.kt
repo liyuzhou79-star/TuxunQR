@@ -27,7 +27,9 @@ data class SettingsSnapshot(
     /** Added in v1.0.65; raw stored value, see StartDestinationLogic. */
     val startDestination: String = "HOME",
     /** Added in v1.0.67; raw stored value, see AppearanceLogic. */
-    val appearanceMode: String = "SYSTEM"
+    val appearanceMode: String = "SYSTEM",
+    /** Added in v1.0.75; see ScanDedupGate. */
+    val continuousDedupeOnce: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("theme", theme ?: JSONObject.NULL)
@@ -44,6 +46,7 @@ data class SettingsSnapshot(
         put("powerSaveScan", powerSaveScan)
         put("startDestination", startDestination)
         put("appearanceMode", appearanceMode)
+        put("continuousDedupeOnce", continuousDedupeOnce)
     }
 
     companion object {
@@ -93,7 +96,10 @@ data class SettingsSnapshot(
                 startDestination = obj.optString("startDestination", "HOME"),
                 // Backups written before v1.0.67 have no such key:
                 // fall back to the setting's own default (system).
-                appearanceMode = obj.optString("appearanceMode", "SYSTEM")
+                appearanceMode = obj.optString("appearanceMode", "SYSTEM"),
+                // Backups written before v1.0.75 have no such key:
+                // fall back to the setting's own default (off).
+                continuousDedupeOnce = obj.optBoolean("continuousDedupeOnce", false)
             )
         }
     }

@@ -114,7 +114,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.tuxunqr.android.qr.BatchDeduper
 import com.tuxunqr.android.qr.DecodedCode
 import com.tuxunqr.android.qr.MinIntervalGate
 import com.tuxunqr.android.qr.QrAndroid
@@ -173,6 +172,7 @@ fun ScanScreen(
     autoCopyOnScan: Boolean,
     autoOpenUrlOnScan: Boolean,
     continuousAutoSave: Boolean,
+    continuousDedupeOnce: Boolean = false,
     viewfinderSizeDp: Int = 264,
     autoTorchOnLowLight: Boolean = false,
     keepScreenOnScan: Boolean = true,
@@ -268,7 +268,14 @@ fun ScanScreen(
     var batchExpanded by remember { mutableStateOf(false) }
     var flashItem by remember { mutableStateOf<DecodedCode?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
-    val deduper = remember { BatchDeduper() }
+    // One gate decides what joins the batch (v1.0.75): the
+    // 3-second anti-jitter window, or — with the dedupe-once
+    // habit on — once per batch. The skip count is mirrored
+    // into Compose state for the batch bar's hint line.
+    val dedupGate = remember(continuousDedupeOnce) {
+        com.tuxunqr.android.qr.ScanDedupGate(continuousDedupeOnce)
+    }
+    var dedupSkipped by remember { mutableStateOf(0) }
     val feedbackGate = remember { MinIntervalGate(300) }
 
     var focusMarker by remember { mutableStateOf<Pair<Offset, Long>?>(null) }
@@ -296,7 +303,10 @@ fun ScanScreen(
     fun handleDecoded(decoded: DecodedCode) {
         val now = System.currentTimeMillis()
         if (continuous) {
-            if (!deduper.tryRecord(decoded.text, decoded.format, now)) return
+            if (!dedupGate.shouldRecord(decoded.text, decoded.format, now)) {
+                dedupSkipped = dedupGate.skippedOnceCount
+                return
+            }
             batch = batch + BatchItem(System.nanoTime(), decoded.text, decoded.format, now)
             if (continuousAutoSave) onRecord(decoded)
             if (feedbackGate.tryPass(now)) {
@@ -379,14 +389,23 @@ fun ScanScreen(
             // one is recorded directly.
             summary.kept.forEachIndexed { index, decoded ->
                 if (continuous) {
-                    deduper.tryRecord(
-                        decoded.text, decoded.format, System.currentTimeMillis()
-                    )
-                    batch = batch + BatchItem(
-                        System.nanoTime() + index, decoded.text, decoded.format,
-                        System.currentTimeMillis()
-                    )
-                    if (continuousAutoSave) onRecord(decoded)
+                    // Imports join the batch through the same
+                    // dedup gate as camera hits (v1.0.75): with
+                    // dedupe-once on, a code already in this batch
+                    // is skipped here too; with it off the gate
+                    // keeps the historical always-land behaviour.
+                    if (dedupGate.shouldRecordImport(
+                            decoded.text, decoded.format,
+                            System.currentTimeMillis()
+                        )
+                    ) {
+                        batch = batch + BatchItem(
+                            System.nanoTime() + index, decoded.text,
+                            decoded.format, System.currentTimeMillis()
+                        )
+                        if (continuousAutoSave) onRecord(decoded)
+                    }
+                    dedupSkipped = dedupGate.skippedOnceCount
                 } else {
                     onRecord(decoded)
                 }
@@ -467,7 +486,8 @@ fun ScanScreen(
             onBatchFinish(batch.map { DecodedCode(it.text, it.format) })
         }
         batch = emptyList()
-        deduper.reset()
+        dedupGate.reset()
+        dedupSkipped = 0
         onBack()
     }
 
@@ -708,7 +728,8 @@ fun ScanScreen(
                         onScanMemoryChange(on, useFrontCamera)
                         if (!on) {
                             batch = emptyList()
-                            deduper.reset()
+                            dedupGate.reset()
+                            dedupSkipped = 0
                             batchExpanded = false
                         }
                     }
@@ -828,7 +849,9 @@ fun ScanScreen(
                     onToggleExpand = { batchExpanded = !batchExpanded },
                     onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
                     onFinish = { finishBatch() },
-                    onExport = exportBatch
+                    onExport = exportBatch,
+                    dedupeOnce = continuousDedupeOnce,
+                    dedupSkipped = dedupSkipped
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -983,7 +1006,8 @@ fun ScanScreen(
                     TextButton(onClick = {
                         confirmExit = false
                         batch = emptyList()
-                        deduper.reset()
+                        dedupGate.reset()
+                        dedupSkipped = 0
                         onBack()
                     }) { Text("放棄這批") }
                     TextButton(onClick = { confirmExit = false }) { Text("繼續掃") }
@@ -1000,7 +1024,9 @@ private fun BatchBar(
     onToggleExpand: () -> Unit,
     onDeleteItem: (BatchItem) -> Unit,
     onFinish: () -> Unit,
-    onExport: (String) -> Unit
+    onExport: (String) -> Unit,
+    dedupeOnce: Boolean = false,
+    dedupSkipped: Int = 0
 ) {
     var showExportDialog by remember { mutableStateOf(false) }
     Card(
@@ -1048,6 +1074,16 @@ private fun BatchBar(
                 ) {
                     Text("導出本批")
                 }
+            }
+            // Dedupe-once hint (v1.0.75): a quiet line, only
+            // while the habit is on and something was actually
+            // skipped — no snackbar, scanning is never blocked.
+            if (dedupeOnce && dedupSkipped > 0) {
+                Text(
+                    "同一條碼只記一次，已跳過重複 $dedupSkipped 次",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (expanded && batch.isNotEmpty()) {
                 LazyColumn(

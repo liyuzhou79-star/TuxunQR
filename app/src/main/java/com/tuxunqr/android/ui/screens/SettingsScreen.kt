@@ -233,7 +233,7 @@ fun SettingsScanScreen(
             }
             ListItem(
                 headlineContent = { Text("掃描習慣") },
-                supportingContent = { Text("自動複製、自動打開網址、連續掃描保存方式") },
+                supportingContent = { Text("自動複製、自動打開網址、連續掃描保存與去重") },
                 leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -254,6 +254,7 @@ fun SettingsScanHabitsScreen(
     var autoCopy by remember { mutableStateOf(settings.autoCopyOnScan) }
     var autoOpen by remember { mutableStateOf(settings.autoOpenUrlOnScan) }
     var contSave by remember { mutableStateOf(settings.continuousAutoSave) }
+    var dedupeOnce by remember { mutableStateOf(settings.continuousDedupeOnce) }
     Scaffold(topBar = { BackTopBar("掃描習慣", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -287,6 +288,15 @@ fun SettingsScanHabitsScreen(
                 onCheckedChange = {
                     contSave = it
                     settings.continuousAutoSave = it
+                }
+            )
+            SwitchRow(
+                title = "同一條碼只記一次",
+                subtitle = "連續掃描時，同一個碼在這一批裡只記第一條",
+                checked = dedupeOnce,
+                onCheckedChange = {
+                    dedupeOnce = it
+                    settings.continuousDedupeOnce = it
                 }
             )
             Spacer(Modifier.height(24.dp))
