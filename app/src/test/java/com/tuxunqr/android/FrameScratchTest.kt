@@ -3,6 +3,8 @@ package com.tuxunqr.android
 import androidx.camera.core.ImageProxy
 import com.tuxunqr.android.qr.QrAndroid
 import com.tuxunqr.android.qr.QrCodec
+import java.lang.reflect.Array as ReflectArray
+import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -19,41 +21,67 @@ import org.junit.Test
  * pin the three ownership rules against the production entry
  * point (the local zxing-cpp stub is inert, so the Java chain
  * does the decoding — the scratch logic is engine-agnostic).
+ *
+ * The fake ImageProxy is a reflective proxy so the same test
+ * compiles against the local stub interface and the real
+ * CameraX one (PlaneProxy / ImageInfo shapes differ).
  */
 class FrameScratchTest {
 
-    private class FakePlane(
-        override val buffer: ByteBuffer,
-        override val rowStride: Int,
-        override val pixelStride: Int
-    ) : ImageProxy.Plane
-
-    private class FakeInfo(
-        override val rotationDegrees: Int = 0
-    ) : ImageProxy.ImageInfo
-
-    private class FakeImage(
-        private val yBytes: ByteArray,
-        override val width: Int,
-        override val height: Int,
+    private fun fakeImage(
+        yBytes: ByteArray,
+        width: Int,
+        height: Int,
         rowStride: Int = width,
         pixelStride: Int = 1
-    ) : ImageProxy {
-        override val planes: Array<ImageProxy.Plane> = run {
-            val buf = ByteBuffer.allocate(rowStride * height)
-            for (y in 0 until height) {
-                for (x in 0 until width) {
-                    buf.put(
-                        y * rowStride + x * pixelStride,
-                        yBytes[y * width + x]
-                    )
-                }
+    ): ImageProxy {
+        val buf = ByteBuffer.allocate(rowStride * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                buf.put(
+                    y * rowStride + x * pixelStride,
+                    yBytes[y * width + x]
+                )
             }
-            buf.position(0)
-            arrayOf(FakePlane(buf, rowStride, pixelStride))
         }
-        override val imageInfo: ImageProxy.ImageInfo = FakeInfo()
-        override fun close() {}
+        buf.position(0)
+        val loader = ImageProxy::class.java.classLoader
+        val planeType = ImageProxy::class.java
+            .getMethod("getPlanes").returnType.componentType
+        val plane = Proxy.newProxyInstance(
+            loader, arrayOf(planeType)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getBuffer" -> buf
+                "getRowStride" -> rowStride
+                "getPixelStride" -> pixelStride
+                else -> null
+            }
+        }
+        val planes = ReflectArray.newInstance(planeType, 1)
+        ReflectArray.set(planes, 0, plane)
+        val infoType = ImageProxy::class.java
+            .getMethod("getImageInfo").returnType
+        val info = Proxy.newProxyInstance(
+            loader, arrayOf(infoType)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getRotationDegrees" -> 0
+                "getTimestamp" -> 0L
+                else -> null
+            }
+        }
+        return Proxy.newProxyInstance(
+            loader, arrayOf(ImageProxy::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getWidth" -> width
+                "getHeight" -> height
+                "getPlanes" -> planes
+                "getImageInfo" -> info
+                else -> null
+            }
+        } as ImageProxy
     }
 
     private fun qrFrame(text: String): Triple<ByteArray, Int, Int> {
@@ -76,7 +104,7 @@ class FrameScratchTest {
     fun hitFrameOwnsItsPixelsAcrossLaterFrames() {
         val (bytesA, w, h) = qrFrame("scratch-hit")
         val captureA = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(bytesA, w, h), frameIndex = 1L, retainFrame = false
+            fakeImage(bytesA, w, h), frameIndex = 1L, retainFrame = false
         )
         assertNotNull(captureA)
         assertEquals("scratch-hit", captureA!!.code?.text)
@@ -84,7 +112,7 @@ class FrameScratchTest {
         // A later, different frame runs through the scratch.
         val blank = ByteArray(w * h) { 96 }
         val captureB = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(blank, w, h), frameIndex = 2L, retainFrame = false
+            fakeImage(blank, w, h), frameIndex = 2L, retainFrame = false
         )
         assertNull(captureB?.code)
         assertTrue(
@@ -101,10 +129,10 @@ class FrameScratchTest {
         val dark = ByteArray(w * h) { 40 }
         val light = ByteArray(w * h) { -1 }
         val miss1 = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(dark, w, h), frameIndex = 1L, retainFrame = false
+            fakeImage(dark, w, h), frameIndex = 1L, retainFrame = false
         )!!
         val miss2 = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(light, w, h), frameIndex = 2L, retainFrame = false
+            fakeImage(light, w, h), frameIndex = 2L, retainFrame = false
         )!!
         assertNull(miss1.code)
         assertNull(miss2.code)
@@ -116,11 +144,11 @@ class FrameScratchTest {
         assertEquals(-1, miss1.yPlane[0].toInt())
 
         val retained = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(dark, w, h), frameIndex = 3L, retainFrame = true
+            fakeImage(dark, w, h), frameIndex = 3L, retainFrame = true
         )!!
         assertNotSame(retained.yPlane, miss1.yPlane)
         val after = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(light, w, h), frameIndex = 4L, retainFrame = false
+            fakeImage(light, w, h), frameIndex = 4L, retainFrame = false
         )!!
         assertEquals(40, retained.yPlane[0].toInt())
         assertSame(miss1.yPlane, after.yPlane)
@@ -130,7 +158,7 @@ class FrameScratchTest {
     fun pixelStrideTwoStillDecodes() {
         val (bytes, w, h) = qrFrame("scratch-stride")
         val capture = QrAndroid.decodeImageProxyWithFrame(
-            FakeImage(bytes, w, h, rowStride = w * 2, pixelStride = 2),
+            fakeImage(bytes, w, h, rowStride = w * 2, pixelStride = 2),
             frameIndex = 1L, retainFrame = false
         )
         assertEquals("scratch-stride", capture?.code?.text)

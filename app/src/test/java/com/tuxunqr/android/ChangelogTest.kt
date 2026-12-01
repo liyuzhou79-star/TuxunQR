@@ -58,6 +58,6 @@ class ChangelogTest {
     fun currentAndPreviousSplitTheList() {
         assertEquals(Changelog.ENTRIES.first(), Changelog.current())
         assertEquals(Changelog.ENTRIES.drop(1), Changelog.previous())
-        assertEquals("1.0.115", Changelog.previous().first().version)
+        assertEquals("1.0.116", Changelog.previous().first().version)
     }
 }
