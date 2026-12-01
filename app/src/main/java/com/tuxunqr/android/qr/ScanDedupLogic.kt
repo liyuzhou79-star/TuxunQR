@@ -35,6 +35,15 @@ class ScanDedupGate(private val dedupeOnce: Boolean) {
     var skippedOnceCount: Int = 0
         private set
 
+    /** Distinct payloads in the dedupe-once seen-set
+     *  (tests/diagnostics; always 0 in window mode). */
+    val seenOnceCount: Int
+        get() = seenOnce.size
+
+    /** Keys tracked by the window-mode deduper (tests/diagnostics). */
+    val windowTrackedCount: Int
+        get() = window.trackedCount
+
     private fun key(text: String, format: String?): String = "$format|$text"
 
     /** Camera path: should this decoded hit join the batch? */

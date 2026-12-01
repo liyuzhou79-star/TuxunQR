@@ -185,17 +185,44 @@ class BatchDeduper(private val windowMs: Long = 3_000L) {
 
     private val lastSeen = HashMap<String, Long>()
 
+    /** Keys currently tracked (tests/diagnostics). */
+    val trackedCount: Int
+        get() = lastSeen.size
+
     /** Returns true when this scan should be recorded. */
     fun tryRecord(text: String, format: String?, nowMs: Long): Boolean {
         val key = "$format|$text"
         val last = lastSeen[key]
         if (last != null && nowMs - last < windowMs) return false
         lastSeen[key] = nowMs
+        pruneExpired(nowMs)
         return true
+    }
+
+    /**
+     * Drop entries whose window has fully passed (v1.0.153,
+     * long-scan stability drill). Such an entry is
+     * indistinguishable from an absent one — the next sighting
+     * records either way — so pruning changes no verdict; it
+     * only keeps the map bounded by the distinct codes seen
+     * inside one window instead of growing for the whole
+     * batch lifetime. Runs only once the map is past
+     * [PRUNE_WHEN_OVER], so ordinary batches never pay for it.
+     */
+    private fun pruneExpired(nowMs: Long) {
+        if (lastSeen.size <= PRUNE_WHEN_OVER) return
+        val it = lastSeen.entries.iterator()
+        while (it.hasNext()) {
+            if (nowMs - it.next().value >= windowMs) it.remove()
+        }
     }
 
     fun reset() {
         lastSeen.clear()
+    }
+
+    companion object {
+        const val PRUNE_WHEN_OVER = 64
     }
 }
 
