@@ -83,31 +83,25 @@ object ZxingCppEngine {
         }
     }
 
-    /** Wrapper format names in the app's own vocabulary. */
+    /** Wrapper format names in the app's own vocabulary. The
+     *  3.0.2 wrapper reports symbologies at family level (an
+     *  ISBN book comes back as EAN_13 natively, PDF417 variants
+     *  as PDF_417), so the mapping is short. */
     private fun formatName(format: BarcodeReader.Format): String =
         when (format) {
             BarcodeReader.Format.QR_CODE,
-            BarcodeReader.Format.QR_CODE_MODEL_1,
-            BarcodeReader.Format.QR_CODE_MODEL_2,
             BarcodeReader.Format.MICRO_QR_CODE -> "QR_CODE"
             BarcodeReader.Format.DATA_MATRIX -> "DATA_MATRIX"
-            BarcodeReader.Format.AZTEC,
-            BarcodeReader.Format.AZTEC_CODE -> "AZTEC"
-            BarcodeReader.Format.PDF_417,
-            BarcodeReader.Format.COMPACT_PDF_417,
-            BarcodeReader.Format.MICRO_PDF_417 -> "PDF_417"
-            BarcodeReader.Format.EAN_13,
-            BarcodeReader.Format.ISBN -> "EAN_13"
+            BarcodeReader.Format.AZTEC -> "AZTEC"
+            BarcodeReader.Format.PDF_417 -> "PDF_417"
+            BarcodeReader.Format.EAN_13 -> "EAN_13"
             BarcodeReader.Format.EAN_8 -> "EAN_8"
             BarcodeReader.Format.UPC_A -> "UPC_A"
             BarcodeReader.Format.UPC_E -> "UPC_E"
             BarcodeReader.Format.CODE_128 -> "CODE_128"
-            BarcodeReader.Format.CODE_39,
-            BarcodeReader.Format.CODE_39_STD,
-            BarcodeReader.Format.CODE_39_EXT -> "CODE_39"
+            BarcodeReader.Format.CODE_39 -> "CODE_39"
             BarcodeReader.Format.CODE_93 -> "CODE_93"
-            BarcodeReader.Format.ITF,
-            BarcodeReader.Format.ITF_14 -> "ITF"
+            BarcodeReader.Format.ITF -> "ITF"
             BarcodeReader.Format.CODABAR -> "CODABAR"
             else -> format.name
         }
