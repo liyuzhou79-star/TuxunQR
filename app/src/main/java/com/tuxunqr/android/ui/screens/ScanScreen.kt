@@ -1317,6 +1317,12 @@ private fun CameraPreview(
     // Power-save throttle (v1.0.38): consulted only when the
     // setting is on; off means every frame decodes, as before.
     val powerSaveThrottle = remember { com.tuxunqr.android.qr.PowerSaveThrottle() }
+    // Cross-frame confirmation (v1.0.99): a raw decode hit is
+    // only handed up once the same code has been decoded on
+    // several consecutive decoded frames — periodic textures
+    // (floor tiles, blinds) otherwise slip one-frame fake 1D
+    // hits through. See ScanConfirmTracker for the measurements.
+    val confirmTracker = remember { com.tuxunqr.android.qr.ScanConfirmTracker() }
     val luminanceRef = remember { mutableStateOf(onLuminance) }
     luminanceRef.value = onLuminance
     val frameCounter = remember { java.util.concurrent.atomic.AtomicLong(0) }
@@ -1327,6 +1333,7 @@ private fun CameraPreview(
         onBindState(CameraBindState.Binding)
         rig.camera = null
         powerSaveThrottle.reset()
+        confirmTracker.reset()
         try {
             val provider = awaitCameraProvider(context)
             providerRef = provider
@@ -1360,18 +1367,34 @@ private fun CameraPreview(
                                 } else {
                                     null
                                 }
-                            QrAndroid.decodeImageProxy(
+                            val rawHit = QrAndroid.decodeImageProxy(
                                 imageProxy,
                                 invertRef.value,
                                 frameIndex,
                                 reportLuminance
-                            )?.let { decoded ->
+                            )
+                            if (rawHit != null) {
+                                // Any raw hit — even one still
+                                // being confirmed — means a code
+                                // (or something code-like) is in
+                                // view: the power-save throttle
+                                // stays at full speed.
                                 powerSaveThrottle.onDecoded(
                                     System.currentTimeMillis()
                                 )
-                                decodedRef.value(decoded)
+                            }
+                            // The confirmation gate is the only
+                            // road up: unconfirmed hits never reach
+                            // the result page, history or feedback.
+                            confirmTracker.onFrame(rawHit)?.let { confirmed ->
+                                decodedRef.value(confirmed)
                             }
                         }
+                    } else {
+                        // Scanning is paused (e.g. a single-mode
+                        // result is being shown): a half-counted
+                        // candidate must not survive the pause.
+                        confirmTracker.reset()
                     }
                 } catch (e: Exception) {
                     // a bad frame is just a frame with no code in it
