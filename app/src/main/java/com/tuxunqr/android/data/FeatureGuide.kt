@@ -59,7 +59,7 @@ object FeatureGuide {
                 ),
                 GuideEntry(
                     "登錄授權碼說明",
-                    "掃到微信、QQ 等 App 的登錄授權碼，會打開專門的說明頁，講清為什麼要在官方 App 裡確認",
+                    "掃到微信、QQ、Discord、Telegram、嗶哩嗶哩、米哈遊、WhatsApp 的登錄授權碼，會打開專門的說明頁，講清為什麼要在官方 App 裡確認；裝了對應 App 的，頁上還能直接打開它",
                     TARGET_SCAN
                 ),
                 GuideEntry(

@@ -103,6 +103,25 @@ object LoginAuthLogic {
         return fragment.split(',').size >= 4
     }
 
+    /**
+     * Package of the platform's own app, for the explain page's
+     * "open the app" button (v1.0.125). The button only ever
+     * launches the app itself — no payload is handed over, and
+     * launching is not authorising: the confirm step still
+     * happens inside that app, with its own scanner. Null for a
+     * platform with no mapped package.
+     */
+    fun appPackageName(platform: String): String? = when (platform) {
+        "微信" -> "com.tencent.mm"
+        "QQ" -> "com.tencent.mobileqq"
+        "Discord" -> "com.discord"
+        "Telegram" -> "org.telegram.messenger"
+        "嗶哩嗶哩" -> "tv.danmaku.bili"
+        "米哈遊" -> "com.mihoyo.hyperion"
+        "WhatsApp" -> "com.whatsapp"
+        else -> null
+    }
+
     private fun hasQueryParam(uri: URI, name: String): Boolean {
         val query = uri.rawQuery ?: return false
         return query.split('&').any { pair ->

@@ -66,6 +66,23 @@ fun LoginAuthScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val platform = content.platform
+    // "Open the app" is offered only when the platform's own app
+    // is actually installed (v1.0.125). It launches the app
+    // itself and hands over nothing — the confirm step still
+    // happens in there, with its own scanner.
+    val appPackage = remember(platform) {
+        com.tuxunqr.android.qr.LoginAuthLogic.appPackageName(platform)
+    }
+    val appInstalled = remember(appPackage) {
+        appPackage?.let { pkg ->
+            try {
+                context.packageManager
+                    .getLaunchIntentForPackage(pkg) != null
+            } catch (e: Exception) {
+                false
+            }
+        } == true
+    }
     Scaffold(
         topBar = { BackTopBar("登錄授權碼", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
@@ -132,19 +149,61 @@ fun LoginAuthScreen(
                 }
             }
             RawContentCard(raw = content.raw)
-            Button(
-                onClick = {
-                    Feedback.lightTap(context)
-                    Actions.copyText(context, content.raw)
-                    scope.launch { snackbar.showSnackbar("已複製") }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(vertical = 4.dp),
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text("複製內容", style = MaterialTheme.typography.titleMedium)
+            val copyAction: () -> Unit = {
+                Feedback.lightTap(context)
+                Actions.copyText(context, content.raw)
+                scope.launch { snackbar.showSnackbar("已複製") }
+            }
+            if (appInstalled && appPackage != null) {
+                Button(
+                    onClick = {
+                        Feedback.lightTap(context)
+                        if (!Actions.openApp(context, appPackage)) {
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    "打開失敗，請手動打開${platform}"
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(vertical = 4.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(
+                        "打開${platform}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                OutlinedButton(
+                    onClick = copyAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(vertical = 4.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(
+                        "複製內容",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            } else {
+                Button(
+                    onClick = copyAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(vertical = 4.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(
+                        "複製內容",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
             OutlinedButton(
                 onClick = {
