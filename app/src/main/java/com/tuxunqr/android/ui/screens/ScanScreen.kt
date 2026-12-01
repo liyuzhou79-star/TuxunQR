@@ -352,6 +352,12 @@ fun ScanScreen(
     var gallerySummary by remember {
         mutableStateOf<com.tuxunqr.android.qr.GalleryImportLogic.Summary?>(null)
     }
+    // How many of the last import's kept items the dedupe-once
+    // gate dropped because this batch already had them (v1.0.77
+    // audit fix): the summary dialog counts recognised codes,
+    // so without this line its numbers and the batch's would
+    // quietly disagree while dedupe-once is on.
+    var galleryGateSkipped by remember { mutableStateOf(0) }
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(
             com.tuxunqr.android.qr.GalleryImportLogic.MAX_IMAGES
@@ -383,6 +389,7 @@ fun ScanScreen(
                 return@launch
             }
             val summary = com.tuxunqr.android.qr.GalleryImportLogic.summarize(results)
+            val gateSkippedBefore = dedupGate.skippedOnceCount
             // Kept items follow the same history rules as camera
             // scans: continuous mode collects them into the batch
             // (auto-save records them right away), otherwise each
@@ -409,6 +416,11 @@ fun ScanScreen(
                 } else {
                     onRecord(decoded)
                 }
+            }
+            galleryGateSkipped = if (continuous) {
+                dedupGate.skippedOnceCount - gateSkippedBefore
+            } else {
+                0
             }
             if (summary.kept.isEmpty()) {
                 snackbar.showSnackbar("這批圖裡沒找到 QR 碼或條碼")
@@ -937,6 +949,12 @@ fun ScanScreen(
                             }
                             if (summary.notFound > 0) {
                                 append("，${summary.notFound} 張沒找到碼")
+                            }
+                            if (galleryGateSkipped > 0) {
+                                append(
+                                    "，其中 ${galleryGateSkipped} 條這批已掃過、" +
+                                        "按「同一條碼只記一次」跳過"
+                                )
                             }
                             if (summary.kept.isEmpty()) {
                                 append("。換幾張清楚一點的圖再試試。")
