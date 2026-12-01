@@ -25,28 +25,88 @@ package com.tuxunqr.android.qr
  */
 object FrameEnhance {
 
-    /** 3x3 box blur; edge pixels average their in-bounds neighbours. */
+    /**
+     * 3x3 box blur; edge pixels average their in-bounds
+     * neighbours. Sliding-window form (v1.0.147, decode-speed
+     * pass): a horizontal sliding sum per row, then a vertical
+     * sliding sum over those. The window is a Cartesian product
+     * of its x- and y-windows, so the neighbour count factorises
+     * and every output byte is identical to the naive 9-tap
+     * original — pinned byte-for-byte by FrameEnhanceTest.
+     * Measured locally (JVM, interleaved A/B against the naive
+     * form): about 65-70% of the original's time at 1280x720
+     * and 1600x1200.
+     */
     fun boxBlur3(src: ByteArray, width: Int, height: Int): ByteArray {
         if (width <= 0 || height <= 0 || src.size < width * height) {
             return src
         }
-        val out = ByteArray(width * height)
+        // Horizontal pass: hSum[y][x] = sum of the in-bounds
+        // x-1..x+1 window on row y; colCount[x] = its size.
+        val hSum = IntArray(width * height)
+        val colCount = IntArray(width)
         for (y in 0 until height) {
+            val rowBase = y * width
+            var sum = 0
+            var cnt = 0
+            val hi0 = minOf(1, width - 1)
+            for (xx in 0..hi0) {
+                sum += src[rowBase + xx].toInt() and 0xFF
+                cnt++
+            }
             for (x in 0 until width) {
-                var sum = 0
-                var n = 0
-                for (dy in -1..1) {
-                    val yy = y + dy
-                    if (yy < 0 || yy >= height) continue
-                    val rowBase = yy * width
-                    for (dx in -1..1) {
-                        val xx = x + dx
-                        if (xx < 0 || xx >= width) continue
-                        sum += src[rowBase + xx].toInt() and 0xFF
-                        n++
+                if (x > 0) {
+                    val outX = x - 2
+                    if (outX >= 0) {
+                        sum -= src[rowBase + outX].toInt() and 0xFF
+                        cnt--
+                    }
+                    val inX = x + 1
+                    if (inX < width) {
+                        sum += src[rowBase + inX].toInt() and 0xFF
+                        cnt++
                     }
                 }
-                out[y * width + x] = (sum / n).toByte()
+                hSum[rowBase + x] = sum
+                if (y == 0) colCount[x] = cnt
+            }
+        }
+        // Vertical pass: one running sum per column, slid row
+        // by row so every access stays row-major. The row
+        // window size depends only on y; the 2D neighbour
+        // count is colCount[x] * rowCount(y).
+        val out = ByteArray(width * height)
+        val vSum = IntArray(width)
+        val hiRows = minOf(1, height - 1)
+        for (yy in 0..hiRows) {
+            val rb = yy * width
+            for (x in 0 until width) {
+                vSum[x] += hSum[rb + x]
+            }
+        }
+        var rowCount = hiRows + 1
+        for (y in 0 until height) {
+            if (y > 0) {
+                val outY = y - 2
+                if (outY >= 0) {
+                    val rb = outY * width
+                    for (x in 0 until width) {
+                        vSum[x] -= hSum[rb + x]
+                    }
+                    rowCount--
+                }
+                val inY = y + 1
+                if (inY < height) {
+                    val rb = inY * width
+                    for (x in 0 until width) {
+                        vSum[x] += hSum[rb + x]
+                    }
+                    rowCount++
+                }
+            }
+            val rowBase = y * width
+            for (x in 0 until width) {
+                out[rowBase + x] = (vSum[x] / (colCount[x] * rowCount)).toByte()
             }
         }
         return out
@@ -87,6 +147,23 @@ object FrameEnhance {
                 small[cy * sw + cx] = if (n > 0) sum.toDouble() / n else 255.0
             }
         }
+        // The column geometry (gx, its cell pair and fraction)
+        // is the same for every pixel in a column; the original
+        // recomputed it per pixel (v1.0.147 hoists it — the
+        // per-pixel double arithmetic itself is untouched, so
+        // every output byte is unchanged; pinned by
+        // FrameEnhanceTest).
+        val colX0 = IntArray(width)
+        val colX1 = IntArray(width)
+        val colFx = DoubleArray(width)
+        for (x in 0 until width) {
+            val gx = (x.toDouble() * sw / width - 0.5)
+                .coerceIn(0.0, (sw - 1).toDouble())
+            val x0 = gx.toInt()
+            colX0[x] = x0
+            colX1[x] = minOf(x0 + 1, sw - 1)
+            colFx[x] = gx - x0
+        }
         val out = ByteArray(width * height)
         for (y in 0 until height) {
             val gy = (y.toDouble() * sh / height - 0.5)
@@ -95,16 +172,16 @@ object FrameEnhance {
             val y1 = minOf(y0 + 1, sh - 1)
             val fy = gy - y0
             val rowBase = y * width
+            val topRow = y0 * sw
+            val botRow = y1 * sw
             for (x in 0 until width) {
-                val gx = (x.toDouble() * sw / width - 0.5)
-                    .coerceIn(0.0, (sw - 1).toDouble())
-                val x0 = gx.toInt()
-                val x1 = minOf(x0 + 1, sw - 1)
-                val fx = gx - x0
-                val top = small[y0 * sw + x0] +
-                    (small[y0 * sw + x1] - small[y0 * sw + x0]) * fx
-                val bot = small[y1 * sw + x0] +
-                    (small[y1 * sw + x1] - small[y1 * sw + x0]) * fx
+                val x0 = colX0[x]
+                val x1 = colX1[x]
+                val fx = colFx[x]
+                val top = small[topRow + x0] +
+                    (small[topRow + x1] - small[topRow + x0]) * fx
+                val bot = small[botRow + x0] +
+                    (small[botRow + x1] - small[botRow + x0]) * fx
                 val bg = top + (bot - top) * fy
                 val denom = maxOf(bg, 40.0)
                 val v = src[rowBase + x].toInt() and 0xFF

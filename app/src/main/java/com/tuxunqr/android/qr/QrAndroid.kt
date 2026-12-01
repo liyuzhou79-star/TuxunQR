@@ -77,16 +77,19 @@ object QrAndroid {
             } else {
                 original
             }
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             // Engine order for still images (v1.0.111): the
             // native zxing-cpp reader first, the Java ZXing
-            // chain second, the noise sampler last.
-            ZxingCppEngine.decodeBitmap(bitmap)
-                ?: QrCodec.decodeFromPixels(
-                    pixels, bitmap.width, bitmap.height
-                )
-                ?: decodeNoise(pixels, bitmap.width, bitmap.height)
+            // chain second, the noise sampler last. The pixel
+            // copy only feeds the second and third engines, so
+            // it is taken only when the native reader missed
+            // (v1.0.147: one full-frame copy saved on every
+            // native hit — the common case for still imports).
+            ZxingCppEngine.decodeBitmap(bitmap)?.let { return it }
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            QrCodec.decodeFromPixels(
+                pixels, bitmap.width, bitmap.height
+            ) ?: decodeNoise(pixels, bitmap.width, bitmap.height)
         } catch (e: Exception) {
             null
         }
