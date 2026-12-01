@@ -208,7 +208,8 @@ fun ResultScreen(
                         Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = {
-                                Feedback.lightTap(context)
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
                                 val ok = when {
                                     isAlipay -> Actions
                                         .openAlipayPayment(
