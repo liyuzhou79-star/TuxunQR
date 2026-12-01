@@ -675,6 +675,7 @@ fun CreateScreen(
                     FilterChip(
                         selected = type == item,
                         onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
                             type = item
                             generatedPayload = null
                             formError = null
@@ -701,6 +702,7 @@ fun CreateScreen(
                     Switch(
                         checked = batchMode,
                         onCheckedChange = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
                             batchMode = it
                             clearBatchResults()
                             formError = null
@@ -711,7 +713,10 @@ fun CreateScreen(
             if (batchMode && batchSupported) {
                 Spacer(Modifier.height(12.dp))
                 FilledTonalButton(
-                    onClick = { batchImportLauncher.launch(arrayOf("text/plain")) },
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        batchImportLauncher.launch(arrayOf("text/plain"))
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("從文件導入") }
             }
@@ -740,6 +745,7 @@ fun CreateScreen(
                     items(templates, key = { it.id }) { template ->
                         Card(
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 applyDraft(template.draft)
                                 scope.launch {
                                     snackbar.showSnackbar("已套用模板「${template.name}」")
@@ -760,7 +766,10 @@ fun CreateScreen(
                                     )
                                 )
                                 androidx.compose.material3.IconButton(
-                                    onClick = { onDeleteTemplate(template.id) },
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        onDeleteTemplate(template.id)
+                                    },
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     androidx.compose.material3.Icon(
@@ -972,6 +981,7 @@ fun CreateScreen(
                 Spacer(Modifier.height(16.dp))
                 FilledTonalButton(
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         val before = snapshotDraft()
                         val startMs = System.currentTimeMillis() +
                             7L * 24 * 3_600_000L
@@ -1016,7 +1026,10 @@ fun CreateScreen(
             val generateInteraction = remember { MutableInteractionSource() }
             val generateScale = rememberPressScale(generateInteraction)
             Button(
-                onClick = { generate() },
+                onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    generate()
+                },
                 enabled = canGenerateWithCapacity,
                 interactionSource = generateInteraction,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -1082,6 +1095,7 @@ fun CreateScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = generatedBitmap ?: return@FilledTonalButton
                                 val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                                 when (val result = Actions.saveBitmapToDownloads(
@@ -1098,7 +1112,10 @@ fun CreateScreen(
                                             snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
                                         }
                                     is Actions.SaveImageResult.Failed ->
-                                        scope.launch { snackbar.showSnackbar(result.reason) }
+                                        scope.launch {
+                                            com.tuxunqr.android.util.Feedback.error(context)
+                                            snackbar.showSnackbar(result.reason)
+                                        }
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -1106,6 +1123,7 @@ fun CreateScreen(
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = generatedBitmap
                                     ?: return@FilledTonalButton
                                 if (!Actions.shareBitmap(
@@ -1126,6 +1144,7 @@ fun CreateScreen(
                     Spacer(Modifier.height(12.dp))
                     FilledTonalButton(
                         onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
                             val bmp = generatedBitmap ?: return@FilledTonalButton
                             val toPrint = bmp.scaledForSave(
                                 generatedFormat, saveSize, barcodeHeight
@@ -1172,6 +1191,7 @@ fun CreateScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         val format = resultFormat
                         val okItems = planned.filterIsInstance<
                             com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
@@ -1218,6 +1238,7 @@ fun CreateScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         val format = resultFormat
                         val okItems = planned.filterIsInstance<
                             com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
@@ -1327,13 +1348,17 @@ private fun Bitmap.scaledForSave(
 /** Save-size chip row shared by the single and batch result areas. */
 @Composable
 private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("保存尺寸（像素）", style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(com.tuxunqr.android.qr.ImageSizeLogic.CHOICES) { choice ->
                 FilterChip(
                     selected = saveSize == choice,
-                    onClick = { onSelect(choice) },
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onSelect(choice)
+                    },
                     label = { Text("$choice") }
                 )
             }
@@ -1348,6 +1373,7 @@ private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
  */
 @Composable
 internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val labels = listOf(
         com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_SHORT to "矮",
         com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_STANDARD to "標準",
@@ -1359,7 +1385,10 @@ internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
             items(labels) { (value, label) ->
                 FilterChip(
                     selected = tier == value,
-                    onClick = { onSelect(value) },
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onSelect(value)
+                    },
                     label = { Text(label) }
                 )
             }
@@ -1420,6 +1449,7 @@ private fun BatchResultCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = bitmap ?: return@FilledTonalButton
                                 val fileName = FileNames.codeImageFileName(
                                     System.currentTimeMillis()
@@ -1438,7 +1468,10 @@ private fun BatchResultCard(
                                             snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
                                         }
                                     is Actions.SaveImageResult.Failed ->
-                                        scope.launch { snackbar.showSnackbar(result.reason) }
+                                        scope.launch {
+                                            com.tuxunqr.android.util.Feedback.error(context)
+                                            snackbar.showSnackbar(result.reason)
+                                        }
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -1446,6 +1479,7 @@ private fun BatchResultCard(
                         ) { Text("保存到下載") }
                         FilledTonalButton(
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = bitmap ?: return@FilledTonalButton
                                 if (!Actions.shareBitmap(context, bmp)) {
                                     scope.launch {
@@ -1460,6 +1494,7 @@ private fun BatchResultCard(
                     Spacer(Modifier.height(8.dp))
                     FilledTonalButton(
                         onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
                             val bmp = bitmap ?: return@FilledTonalButton
                             if (!com.tuxunqr.android.util.CodePrint.print(
                                     context,
@@ -1501,13 +1536,17 @@ private fun QrAppearanceOptions(
     centerIcon: Boolean,
     onCenterIcon: (Boolean) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("顏色", style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FG_CHOICES) { choice ->
                 FilterChip(
                     selected = fgChoice == choice,
-                    onClick = { onFgChoice(choice) },
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onFgChoice(choice)
+                    },
                     label = {
                         Text(
                             when (choice) {
@@ -1527,7 +1566,10 @@ private fun QrAppearanceOptions(
             items(EC_CHOICES) { choice ->
                 FilterChip(
                     selected = ecChoice == choice,
-                    onClick = { onEcChoice(choice) },
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onEcChoice(choice)
+                    },
                     label = { Text(choice) }
                 )
             }
@@ -1544,7 +1586,13 @@ private fun QrAppearanceOptions(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = centerIcon, onCheckedChange = onCenterIcon)
+            Switch(
+                checked = centerIcon,
+                onCheckedChange = { now ->
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onCenterIcon(now)
+                }
+            )
         }
     }
 }
@@ -1581,6 +1629,7 @@ private fun Field(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("WPA", "WEP", "nopass")
     val labels = mapOf("WPA" to "WPA/WPA2（最常用）", "WEP" to "WEP（老舊）", "nopass" to "無密碼")
@@ -1604,6 +1653,7 @@ private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
                 DropdownMenuItem(
                     text = { Text(labels[option] ?: option) },
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         onSelect(option)
                         expanded = false
                     }
@@ -1616,6 +1666,7 @@ private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -1637,6 +1688,7 @@ private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) 
                 DropdownMenuItem(
                     text = { Text(BarcodeLogic.label(option)) },
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         onSelect(option)
                         expanded = false
                     }
@@ -1797,6 +1849,7 @@ fun QrViewScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalButton(
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         val bmp = bitmap ?: return@FilledTonalButton
                         val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                         when (val result = Actions.saveBitmapToDownloads(
@@ -1816,7 +1869,10 @@ fun QrViewScreen(
                                     snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
                                 }
                             is Actions.SaveImageResult.Failed ->
-                                scope.launch { snackbar.showSnackbar(result.reason) }
+                                scope.launch {
+                                    com.tuxunqr.android.util.Feedback.error(context)
+                                    snackbar.showSnackbar(result.reason)
+                                }
                         }
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -1824,6 +1880,7 @@ fun QrViewScreen(
                 ) { Text("保存到下載") }
                 FilledTonalButton(
                     onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         val bmp = bitmap ?: return@FilledTonalButton
                         if (!Actions.shareBitmap(
                                 context,
@@ -1842,6 +1899,7 @@ fun QrViewScreen(
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
                 onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
                     val bmp = bitmap ?: return@FilledTonalButton
                     val toPrint = bmp.scaledForSave(
                         format ?: "QR_CODE",

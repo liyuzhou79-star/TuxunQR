@@ -62,12 +62,16 @@ private fun ClipboardEntry(
     kind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val enabled = kind != com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.38f)
-            .clickable(enabled = enabled) { onClick() }
+            .clickable(enabled = enabled) {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onClick()
+            }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -113,10 +117,14 @@ private fun TodayCard(
             ).format(java.util.Date(summary.latest.timestamp))
         )
     }
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interactionSource)
     Card(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         interactionSource = interactionSource,
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             scaleX = pressScale
@@ -267,12 +275,18 @@ fun HomeScreen(
             }
             when {
                 decoded != null -> onClipboardImageDecoded(decoded)
-                unreadable -> snackbar.showSnackbar(
-                    com.tuxunqr.android.qr.ClipboardLogic.MSG_UNREADABLE
-                )
-                else -> snackbar.showSnackbar(
-                    com.tuxunqr.android.qr.ClipboardLogic.MSG_NO_CODE
-                )
+                unreadable -> {
+                    com.tuxunqr.android.util.Feedback.error(context)
+                    snackbar.showSnackbar(
+                        com.tuxunqr.android.qr.ClipboardLogic.MSG_UNREADABLE
+                    )
+                }
+                else -> {
+                    com.tuxunqr.android.util.Feedback.error(context)
+                    snackbar.showSnackbar(
+                        com.tuxunqr.android.qr.ClipboardLogic.MSG_NO_CODE
+                    )
+                }
             }
         }
     }
@@ -375,10 +389,14 @@ private fun HomeEntryCard(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(interactionSource)
     Card(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         interactionSource = interactionSource,
         modifier = Modifier.fillMaxWidth().graphicsLayer {
             scaleX = pressScale

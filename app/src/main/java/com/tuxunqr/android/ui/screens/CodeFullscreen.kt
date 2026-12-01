@@ -44,11 +44,15 @@ import androidx.compose.ui.window.DialogProperties
  */
 @Composable
 fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var fullscreen by remember { mutableStateOf(false) }
     Column {
         Box(
             modifier = if (bitmap != null) {
-                Modifier.clickable { fullscreen = true }
+                Modifier.clickable {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    fullscreen = true
+                }
             } else {
                 Modifier
             }

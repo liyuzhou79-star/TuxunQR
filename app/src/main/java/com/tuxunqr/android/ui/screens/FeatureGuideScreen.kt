@@ -89,6 +89,7 @@ private fun GuideEntryCard(
     icon: ImageVector,
     onTarget: (String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val target = entry.target
     val colors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -114,7 +115,10 @@ private fun GuideEntryCard(
     }
     if (target != null) {
         Card(
-            onClick = { onTarget(target) },
+            onClick = {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onTarget(target)
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             colors = colors

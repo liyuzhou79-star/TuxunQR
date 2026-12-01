@@ -95,8 +95,12 @@ private fun GroupEntry(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Card(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -121,6 +125,7 @@ fun SettingsScanScreen(
     onBack: () -> Unit,
     onHabits: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var vibrate by remember { mutableStateOf(settings.vibrateOnScan) }
     var sound by remember { mutableStateOf(settings.soundOnScan) }
     var invert by remember { mutableStateOf(settings.invertScan) }
@@ -220,12 +225,14 @@ fun SettingsScanScreen(
                         RadioButton(
                             selected = viewfinder == step,
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 viewfinder = step
                                 settings.viewfinderSize = step
                             }
                         )
                     },
                     modifier = Modifier.clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         viewfinder = step
                         settings.viewfinderSize = step
                     }
@@ -238,7 +245,10 @@ fun SettingsScanScreen(
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
-                modifier = Modifier.clickable { onHabits() }
+                modifier = Modifier.clickable {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onHabits()
+                }
             )
             Spacer(Modifier.height(24.dp))
         }
@@ -310,6 +320,7 @@ fun SettingsCreateScreen(
     settings: SettingsStore,
     onBack: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var ecLevel by remember { mutableStateOf(settings.defaultEcLevel) }
     Scaffold(topBar = { BackTopBar("製作", onBack) }) { padding ->
         Column(
@@ -349,12 +360,14 @@ fun SettingsCreateScreen(
                         RadioButton(
                             selected = ecLevel == level,
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 ecLevel = level
                                 settings.defaultEcLevel = level
                             }
                         )
                     },
                     modifier = Modifier.clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         ecLevel = level
                         settings.defaultEcLevel = level
                     }
@@ -371,6 +384,7 @@ fun SettingsGeneralScreen(
     settings: SettingsStore,
     onBack: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var startDestination by remember {
         mutableStateOf(
             com.tuxunqr.android.data.StartDestinationLogic
@@ -411,12 +425,14 @@ fun SettingsGeneralScreen(
                         RadioButton(
                             selected = startDestination == value,
                             onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
                                 startDestination = value
                                 settings.startDestination = value
                             }
                         )
                     },
                     modifier = Modifier.clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         startDestination = value
                         settings.startDestination = value
                     }
@@ -438,6 +454,7 @@ fun SettingsDataScreen(
     onClearShareCache: () -> Long = { 0L },
     usageSummary: com.tuxunqr.android.data.UsageSummaryLogic.Summary? = null
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -623,13 +640,19 @@ fun SettingsDataScreen(
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 },
-                modifier = Modifier.clickable { onOpenHistory() }
+                modifier = Modifier.clickable {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onOpenHistory()
+                }
             )
             ListItem(
                 headlineContent = { Text("清空歷史") },
                 supportingContent = { Text("把掃描和製作的記錄全刪掉，刪了找不回來") },
                 leadingContent = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
-                modifier = Modifier.clickable(enabled = historyCount > 0) { confirmClear = true }
+                modifier = Modifier.clickable(enabled = historyCount > 0) {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    confirmClear = true
+                }
             )
             Spacer(Modifier.height(24.dp))
         }
@@ -660,12 +683,20 @@ private fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The one switch row behind every settings toggle: the flip
+    // gets its tap feedback here, whichever control was touched
+    // (v1.0.103 audit).
+    val flip = { now: Boolean ->
+        com.tuxunqr.android.util.Feedback.lightTap(context)
+        onCheckedChange(now)
+    }
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = flip)
         },
-        modifier = Modifier.clickable { onCheckedChange(!checked) }
+        modifier = Modifier.clickable { flip(!checked) }
     )
 }

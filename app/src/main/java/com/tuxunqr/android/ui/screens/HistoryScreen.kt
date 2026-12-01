@@ -514,7 +514,10 @@ fun HistoryScreen(
                 items(HistoryFilter.entries) { item ->
                     FilterChip(
                         selected = filter == item,
-                        onClick = { filter = item },
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            filter = item
+                        },
                         label = { Text(item.label) }
                     )
                 }
@@ -528,14 +531,22 @@ fun HistoryScreen(
                     item {
                         FilterChip(
                             selected = effectiveFormat == null,
-                            onClick = { formatFilter = null },
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
+                                formatFilter = null
+                            },
                             label = { Text("全部格式") }
                         )
                     }
                     items(formatOptions) { format ->
                         FilterChip(
                             selected = effectiveFormat == format,
-                            onClick = { formatFilter = format },
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
+                                formatFilter = format
+                            },
                             label = {
                                 Text(
                                     com.tuxunqr.android.qr.FormatNames
@@ -554,7 +565,10 @@ fun HistoryScreen(
                 items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
                     FilterChip(
                         selected = timeRange == range,
-                        onClick = { timeRange = range },
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            timeRange = range
+                        },
                         label = {
                             Text(
                                 when (range) {
@@ -578,7 +592,10 @@ fun HistoryScreen(
                 items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
                     FilterChip(
                         selected = sortOrder == order,
-                        onClick = { sortOrder = order },
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            sortOrder = order
+                        },
                         label = {
                             Text(
                                 when (order) {
@@ -1018,14 +1035,25 @@ private fun ExportScopeRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onClick() }
+            .clickable(enabled = enabled) {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onClick()
+            }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = onClick, enabled = enabled)
+        RadioButton(
+            selected = selected,
+            onClick = {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onClick()
+            },
+            enabled = enabled
+        )
         Text(
             label,
             style = MaterialTheme.typography.bodyLarge,
@@ -1044,6 +1072,7 @@ private fun EmptyHistory(
     kind: com.tuxunqr.android.data.HistoryLogic.EmptyKind,
     onClearFilters: () -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val filtered =
         kind == com.tuxunqr.android.data.HistoryLogic.EmptyKind.FILTERED
     Column(
@@ -1072,12 +1101,24 @@ private fun EmptyHistory(
         )
         if (filtered) {
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onClearFilters, shape = MaterialTheme.shapes.extraLarge) {
+            Button(
+                onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onClearFilters()
+                },
+                shape = MaterialTheme.shapes.extraLarge
+            ) {
                 Text("清除篩選")
             }
         } else {
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onScan, shape = MaterialTheme.shapes.extraLarge) {
+            Button(
+                onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onScan()
+                },
+                shape = MaterialTheme.shapes.extraLarge
+            ) {
                 Text("去掃一個")
             }
         }
@@ -1267,6 +1308,7 @@ private fun HistoryRow(
     onCopyContent: () -> Unit = {},
     onShareContent: () -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val timeText = remember(entry.timestamp) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.timestamp))
     }
@@ -1278,8 +1320,12 @@ private fun HistoryRow(
             modifier = Modifier.fillMaxWidth().combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = LocalIndication.current,
-                onClick = onClick,
+                onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onClick()
+                },
                 onLongClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
                     // Multi-select has no menu: a long press there
                     // just toggles the checkbox, like a tap.
                     if (menuActions.isNotEmpty()) {
@@ -1365,18 +1411,29 @@ private fun HistoryRow(
                     if (selectionMode) {
                         androidx.compose.material3.Checkbox(
                             checked = selected,
-                            onCheckedChange = { onClick() }
+                            onCheckedChange = {
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
+                                onClick()
+                            }
                         )
                     } else Row {
                         if (entry.kind == HistoryEntry.KIND_CREATE) {
-                            IconButton(onClick = onRecreate) {
+                            IconButton(onClick = {
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
+                                onRecreate()
+                            }) {
                                 Icon(
                                     Icons.Filled.Replay,
                                     contentDescription = "再做一個"
                                 )
                             }
                         }
-                        IconButton(onClick = onToggleFavorite) {
+                        IconButton(onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            onToggleFavorite()
+                        }) {
                             Icon(
                                 if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = if (entry.favorite) "取消收藏" else "收藏",
@@ -1384,7 +1441,10 @@ private fun HistoryRow(
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = onDelete) {
+                        IconButton(onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            onDelete()
+                        }) {
                             Icon(Icons.Filled.Delete, contentDescription = "刪除")
                         }
                     }
@@ -1403,7 +1463,7 @@ private fun HistoryRow(
                             leadingIcon = {
                                 Icon(Icons.Filled.OpenInNew, contentDescription = null)
                             },
-                            onClick = { menuOpen = false; onClick() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onClick() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.COPY ->
                         DropdownMenuItem(
@@ -1411,7 +1471,7 @@ private fun HistoryRow(
                             leadingIcon = {
                                 Icon(Icons.Filled.ContentCopy, contentDescription = null)
                             },
-                            onClick = { menuOpen = false; onCopyContent() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onCopyContent() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.SHARE ->
                         DropdownMenuItem(
@@ -1419,7 +1479,7 @@ private fun HistoryRow(
                             leadingIcon = {
                                 Icon(Icons.Filled.Share, contentDescription = null)
                             },
-                            onClick = { menuOpen = false; onShareContent() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onShareContent() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_FAVORITE ->
                         DropdownMenuItem(
@@ -1433,7 +1493,7 @@ private fun HistoryRow(
                                     contentDescription = null
                                 )
                             },
-                            onClick = { menuOpen = false; onToggleFavorite() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onToggleFavorite() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_PIN ->
                         DropdownMenuItem(
@@ -1447,7 +1507,7 @@ private fun HistoryRow(
                                     contentDescription = null
                                 )
                             },
-                            onClick = { menuOpen = false; onTogglePinned() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onTogglePinned() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.RECREATE ->
                         DropdownMenuItem(
@@ -1455,7 +1515,7 @@ private fun HistoryRow(
                             leadingIcon = {
                                 Icon(Icons.Filled.Replay, contentDescription = null)
                             },
-                            onClick = { menuOpen = false; onRecreate() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onRecreate() }
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.DELETE ->
                         DropdownMenuItem(
@@ -1472,7 +1532,7 @@ private fun HistoryRow(
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             },
-                            onClick = { menuOpen = false; onDelete() }
+                            onClick = { com.tuxunqr.android.util.Feedback.lightTap(context); menuOpen = false; onDelete() }
                         )
                 }
             }

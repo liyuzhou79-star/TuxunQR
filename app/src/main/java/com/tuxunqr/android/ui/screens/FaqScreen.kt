@@ -68,6 +68,7 @@ fun FaqScreen(onBack: () -> Unit) {
 
 @Composable
 private fun FaqCard(question: String, answer: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember(question) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -85,7 +86,10 @@ private fun FaqCard(question: String, answer: String) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded },
+                    .clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        expanded = !expanded
+                    },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(

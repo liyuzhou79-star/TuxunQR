@@ -65,10 +65,16 @@ fun AppIconImage(size: Dp, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackTopBar(title: String, onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     TopAppBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = {
+                // One wiring point gives every page's back
+                // button its tap feedback (v1.0.103 audit).
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onBack()
+            }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
             }
         }
@@ -208,6 +214,7 @@ fun PinSection(
     onToggle: (Boolean) -> Unit,
     bare: Boolean = false
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     // bare (v1.0.102): render the row without its own card, for
     // hosts that group this section into a shared card (the
     // result page's 「這條記錄」 group).
@@ -236,7 +243,10 @@ fun PinSection(
             }
             androidx.compose.material3.Switch(
                 checked = pinned,
-                onCheckedChange = onToggle
+                onCheckedChange = { now ->
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onToggle(now)
+                }
             )
         }
     }
@@ -269,6 +279,7 @@ fun NoteSection(
     onSave: (String) -> Unit,
     bare: Boolean = false
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var editing by remember { mutableStateOf(false) }
     // bare (v1.0.102): the same column without its own card; the
     // tap-to-edit moves onto the column itself.
@@ -278,7 +289,10 @@ fun NoteSection(
                 .fillMaxWidth()
                 .then(
                     if (bare) {
-                        Modifier.clickable { editing = true }
+                        Modifier.clickable {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            editing = true
+                        }
                     } else {
                         Modifier
                     }
@@ -306,7 +320,10 @@ fun NoteSection(
         body()
     } else {
         Card(
-            onClick = { editing = true },
+            onClick = {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                editing = true
+            },
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(

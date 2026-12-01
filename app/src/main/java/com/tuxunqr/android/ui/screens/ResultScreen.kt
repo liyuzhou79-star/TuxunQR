@@ -294,6 +294,8 @@ fun ResultScreen(
                         copyLines.forEach { line ->
                             Card(
                                 onClick = {
+                                    com.tuxunqr.android.util.Feedback
+                                        .lightTap(context)
                                     Actions.copyText(context, line.full)
                                     scope.launch {
                                         snackbar.showSnackbar("已複製第 ${line.number} 行")
@@ -615,6 +617,7 @@ fun ResultScreen(
                             )
                         }
                         if (bitmap == null) {
+                            com.tuxunqr.android.util.Feedback.error(context)
                             snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
                         } else {
                             val fileName = com.tuxunqr.android.util.FileNames
@@ -626,8 +629,11 @@ fun ResultScreen(
                             ) {
                                 is Actions.SaveImageResult.Ok ->
                                     snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
-                                is Actions.SaveImageResult.Failed ->
+                                is Actions.SaveImageResult.Failed -> {
+                                    com.tuxunqr.android.util.Feedback
+                                        .error(context)
                                     snackbar.showSnackbar(result.reason)
+                                }
                             }
                         }
                     }
@@ -645,8 +651,10 @@ fun ResultScreen(
                             )
                         }
                         if (bitmap == null) {
+                            com.tuxunqr.android.util.Feedback.error(context)
                             snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
                         } else if (!Actions.shareBitmap(context, bitmap)) {
+                            com.tuxunqr.android.util.Feedback.error(context)
                             snackbar.showSnackbar("分享沒能打開，請再試一次")
                         }
                     }
@@ -704,6 +712,8 @@ fun ResultScreen(
                                     }
                                 is Actions.SaveImageResult.Failed ->
                                     scope.launch {
+                                        com.tuxunqr.android.util.Feedback
+                                            .error(context)
                                         snackbar.showSnackbar(result.reason)
                                     }
                             }
@@ -831,8 +841,12 @@ private fun InfoCard(lines: List<Pair<String, String>>) {
 
 @Composable
 private fun BigAction(label: String, onClick: () -> Unit) {
+    val context = LocalContext.current
     Button(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         // min height, not fixed: large font scales the label up
         // instead of clipping it.
         modifier = Modifier.fillMaxWidth()
@@ -854,8 +868,12 @@ private fun ActionTile(
     label: String,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     Surface(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

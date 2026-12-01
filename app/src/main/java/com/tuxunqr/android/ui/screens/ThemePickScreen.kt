@@ -73,8 +73,12 @@ fun ThemePickScreen(
             Spacer(Modifier.height(16.dp))
         }
         Spacer(Modifier.height(12.dp))
+        val context = androidx.compose.ui.platform.LocalContext.current
         Button(
-            onClick = onDone,
+            onClick = {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onDone()
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp),

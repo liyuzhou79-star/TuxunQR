@@ -164,6 +164,7 @@ fun PermissionIntroScreen(
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
+                com.tuxunqr.android.util.Feedback.lightTap(context)
                 val missing = com.tuxunqr.android.data.FirstLaunchLogic
                     .pendingRequests(
                         PermissionCatalog.runtimePermissions(),

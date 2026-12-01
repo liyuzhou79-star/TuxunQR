@@ -464,6 +464,7 @@ fun ScanScreen(
                 if (decoded != null) {
                     handleDecoded(decoded)
                 } else {
+                    Feedback.error(context)
                     snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）")
                 }
                 return@launch
@@ -503,6 +504,7 @@ fun ScanScreen(
                 0
             }
             if (summary.kept.isEmpty()) {
+                Feedback.error(context)
                 snackbar.showSnackbar("這批圖裡沒找到 QR 碼或條碼")
             } else {
                 if (continuous) batchExpanded = true
@@ -807,6 +809,7 @@ fun ScanScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = {
+                    Feedback.lightTap(context)
                     if (continuous && batch.isNotEmpty() && !continuousAutoSave) {
                         confirmExit = true
                     } else {
@@ -833,6 +836,7 @@ fun ScanScreen(
                         checkedTrackColor = scanAccent
                     ),
                     onCheckedChange = { on ->
+                        Feedback.lightTap(context)
                         continuous = on
                         onScanMemoryChange(on, useFrontCamera)
                         if (!on) {
@@ -906,7 +910,10 @@ fun ScanScreen(
                 }
                 if (summary != null) {
                     Card(
-                        onClick = { onOpenLatest(latest) },
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onOpenLatest(latest)
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
@@ -1087,6 +1094,7 @@ fun ScanScreen(
                         items(summary.kept) { item ->
                             Card(
                                 onClick = {
+                                    Feedback.lightTap(context)
                                     gallerySummary = null
                                     onOpenResult(item)
                                 },
@@ -1365,9 +1373,13 @@ private fun ScanControlButton(
     label: String,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalIconButton(
-            onClick = onClick,
+            onClick = {
+                Feedback.lightTap(context)
+                onClick()
+            },
             modifier = Modifier.size(52.dp),
             shape = CircleShape
         ) {
@@ -1393,6 +1405,7 @@ private fun BatchBar(
     dedupeOnce: Boolean = false,
     dedupSkipped: Int = 0
 ) {
+    val context = LocalContext.current
     var showExportDialog by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1410,7 +1423,13 @@ private fun BatchBar(
                 TextButton(onClick = onToggleExpand, enabled = batch.isNotEmpty()) {
                     Text(if (expanded) "收起" else "展開")
                 }
-                Button(onClick = onFinish, shape = MaterialTheme.shapes.extraLarge) {
+                Button(
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onFinish()
+                    },
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
                     Text("完成")
                 }
             }
@@ -1511,6 +1530,7 @@ private fun CameraFailedCard(
     onRetry: () -> Unit,
     onGallery: () -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -1536,13 +1556,19 @@ private fun CameraFailedCard(
                 )
                 Spacer(Modifier.height(16.dp))
                 Button(
-                    onClick = onRetry,
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onRetry()
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("重試") }
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
-                    onClick = onGallery,
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onGallery()
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) { Text("從相冊導入") }
@@ -1591,7 +1617,10 @@ private fun NoPermissionContent(
                 Spacer(Modifier.height(16.dp))
                 if (permanentlyDenied) {
                     Button(
-                        onClick = onOpenSettings,
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onOpenSettings()
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
@@ -1599,7 +1628,10 @@ private fun NoPermissionContent(
                     }
                 } else {
                     Button(
-                        onClick = onRequest,
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onRequest()
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
@@ -1608,7 +1640,10 @@ private fun NoPermissionContent(
                 }
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
-                    onClick = onGallery,
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onGallery()
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {

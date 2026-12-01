@@ -97,8 +97,12 @@ private fun MoreEntry(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Card(
-        onClick = onClick,
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -126,6 +130,7 @@ fun ThemesScreen(
         com.tuxunqr.android.data.AppearanceLogic.SYSTEM,
     onAppearanceMode: (String) -> Unit = {}
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Scaffold(topBar = { BackTopBar("主題", onBack) }) { padding ->
         Column(
             modifier = Modifier
@@ -163,10 +168,15 @@ fun ThemesScreen(
                     leadingContent = {
                         RadioButton(
                             selected = appearanceMode == value,
-                            onClick = { onAppearanceMode(value) }
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback
+                                    .lightTap(context)
+                                onAppearanceMode(value)
+                            }
                         )
                     },
                     modifier = Modifier.clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
                         onAppearanceMode(value)
                     }
                 )
@@ -287,6 +297,7 @@ private fun ChangelogVersionCard(
     entry: com.tuxunqr.android.data.ChangelogEntry,
     heading: String
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember(entry.version) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -304,7 +315,10 @@ private fun ChangelogVersionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded },
+                    .clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        expanded = !expanded
+                    },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
                 Text(
