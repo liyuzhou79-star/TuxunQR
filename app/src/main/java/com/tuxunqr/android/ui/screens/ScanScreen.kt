@@ -1453,7 +1453,7 @@ private fun FrozenLayer(
                 Box(
                     modifier = Modifier
                         .size(markerSize)
-                        .background(Color(0xFF4CAF50), CircleShape)
+                        .background(Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt()), CircleShape)
                         .border(
                             if (selected) 3.dp else 2.dp,
                             Color.White,
@@ -1494,8 +1494,14 @@ private fun FrozenLayer(
             Spacer(Modifier.height(6.dp))
             Text(
                 com.tuxunqr.android.qr.FormatNames.displayName(selectedCode.format),
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.labelMedium
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(
+                        Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
             Spacer(Modifier.height(14.dp))
             Box(
@@ -1509,15 +1515,21 @@ private fun FrozenLayer(
                 Icon(
                     Icons.Filled.Check,
                     contentDescription = null,
-                    tint = Color(0xFF4CAF50),
+                    tint = Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt()),
                     modifier = Modifier.size(44.dp)
                 )
             }
             Spacer(Modifier.height(10.dp))
             Text(
                 "點畫面其他地方取消",
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.labelMedium
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .background(
+                        Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
     }
@@ -2046,7 +2058,7 @@ private fun CameraPreview(
 private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
     val frameSize = frameSizeDp.dp
     val frameColor by animateColorAsState(
-        targetValue = if (success) Color(0xFF4CAF50)
+        targetValue = if (success) Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt())
         else Color(
             com.tuxunqr.android.qr.ScanOverlayLogic.frameColorArgb(
                 MaterialTheme.colorScheme.primary.toArgb()
@@ -2135,7 +2147,7 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
             Icon(
                 Icons.Filled.CheckCircle,
                 contentDescription = "掃描成功",
-                tint = Color(0xFF4CAF50),
+                tint = Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt()),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(72.dp)

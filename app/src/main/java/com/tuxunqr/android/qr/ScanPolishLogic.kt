@@ -113,6 +113,19 @@ object ScanOverlayLogic {
     const val BLACK_ARGB = 0xFF000000L
     const val FALLBACK_FRAME_ARGB = 0xFFFFFFFFL
 
+    /**
+     * The one success green for every scan-page success surface
+     * (frame flash, success icon, freeze markers, the freeze
+     * confirm check). It has to read at both extremes of the
+     * camera image: on black it carries the frame flash, on the
+     * white confirm disc it is the check itself. The previous
+     * green (0xFF4CAF50) measured 2.78:1 against white — under
+     * the 3:1 graphical threshold — in the v1.0.139 audit; this
+     * one measures 4.12:1 against white and 5.10:1 against
+     * black, so both ends pass with margin.
+     */
+    const val SUCCESS_GREEN_ARGB = 0xFF388E3CL
+
     fun frameColorArgb(primaryArgb: Long): Long =
         if (com.tuxunqr.android.ui.theme.ContrastLogic
                 .ratio(primaryArgb, BLACK_ARGB) >= MIN_FRAME_CONTRAST

@@ -55,8 +55,9 @@ class ScanVisualAuditTest {
     @Test
     fun successGreenReadsOnBlack() {
         // The one hard-coded colour on the page: a semantic success
-        // green, identical in every theme by design.
-        assertTrue(ContrastLogic.ratio(0xFF4CAF50, 0xFF000000) >= 4.5)
+        // green, identical in every theme by design, owned by
+        // ScanOverlayLogic.SUCCESS_GREEN_ARGB since v1.0.139.
+        assertTrue(ContrastLogic.ratio(0xFF388E3C, 0xFF000000) >= 4.5)
     }
 
     @Test
