@@ -115,6 +115,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -842,6 +843,9 @@ fun ScanScreen(
                 Spacer(Modifier.width(6.dp))
                 Switch(
                     checked = continuous,
+                    modifier = Modifier.semantics {
+                        contentDescription = "連續掃描"
+                    },
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = scanAccent
                     ),
@@ -1309,32 +1313,55 @@ private fun FrozenLayer(
             )
             val selected = index == frozen.selectedIndex
             val markerSize = if (selected) 40.dp else 32.dp
+            // The touch target is a 48dp box around the visual
+            // circle (v1.0.118): the circle itself stays 32/40dp,
+            // but fingers and screen readers get the full
+            // minimum target, and each marker announces which
+            // code it is instead of every marker saying the same
+            // thing.
             Box(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            (screen.first.dp.toPx() - markerSize.toPx() / 2)
+                            (screen.first.dp.toPx() - 48.dp.toPx() / 2)
                                 .roundToInt(),
-                            (screen.second.dp.toPx() - markerSize.toPx() / 2)
+                            (screen.second.dp.toPx() - 48.dp.toPx() / 2)
                                 .roundToInt()
                         )
                     }
-                    .size(markerSize)
-                    .background(Color(0xFF4CAF50), CircleShape)
-                    .border(
-                        if (selected) 3.dp else 2.dp,
-                        Color.White,
-                        CircleShape
-                    )
+                    .size(48.dp)
                     .clickable { onSelect(index) }
-                    .semantics { contentDescription = "選擇這個碼" },
+                    .semantics {
+                        contentDescription =
+                            com.tuxunqr.android.qr.FreezeGeometry
+                                .markerContentDescription(
+                                    index,
+                                    frozen.codes.size,
+                                    com.tuxunqr.android.qr.FormatNames
+                                        .displayName(code.format),
+                                    selected
+                                )
+                        this.selected = selected
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                if (selected) {
-                    Box(
-                        modifier = Modifier.size(10.dp)
-                            .background(Color.White, CircleShape)
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(markerSize)
+                        .background(Color(0xFF4CAF50), CircleShape)
+                        .border(
+                            if (selected) 3.dp else 2.dp,
+                            Color.White,
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier.size(10.dp)
+                                .background(Color.White, CircleShape)
+                        )
+                    }
                 }
             }
         }
@@ -1409,7 +1436,10 @@ private fun ScanControlButton(
             modifier = Modifier.size(52.dp),
             shape = CircleShape
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            // The text label under the button is a sibling, not
+            // part of the button's semantics — without this the
+            // button announced nothing at all (v1.0.118).
+            Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(

@@ -59,6 +59,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1019,6 +1021,10 @@ fun CreateScreen(
                                             com.tuxunqr.android.util
                                                 .Feedback.lightTap(context)
                                             secretNoiseEncrypt = it
+                                        },
+                                        modifier = Modifier.semantics {
+                                            contentDescription =
+                                                "加密（需要密碼）"
                                         }
                                     )
                                     Spacer(Modifier.width(8.dp))

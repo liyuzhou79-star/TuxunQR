@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -246,6 +247,9 @@ fun PinSection(
                 onCheckedChange = { now ->
                     com.tuxunqr.android.util.Feedback.lightTap(context)
                     onToggle(now)
+                },
+                modifier = Modifier.semantics {
+                    contentDescription = "置頂這條記錄"
                 }
             )
         }

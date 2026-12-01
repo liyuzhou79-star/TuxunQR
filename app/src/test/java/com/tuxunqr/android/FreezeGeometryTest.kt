@@ -102,6 +102,27 @@ class FreezeGeometryTest {
     }
 
     @Test
+    fun markerDescriptionsDistinguishCodes() {
+        // v1.0.118: markers must not all announce the same label.
+        assertEquals(
+            "第 1 個碼，共 3 個，QR 碼，已選",
+            FreezeGeometry.markerContentDescription(0, 3, "QR 碼", true)
+        )
+        assertEquals(
+            "第 2 個碼，共 3 個，EAN-13",
+            FreezeGeometry.markerContentDescription(1, 3, "EAN-13", false)
+        )
+        assertEquals(
+            "這個碼，QR 碼，已選",
+            FreezeGeometry.markerContentDescription(0, 1, "QR 碼", true)
+        )
+        val labels = (0 until 3).map {
+            FreezeGeometry.markerContentDescription(it, 3, "QR 碼", it == 0)
+        }
+        assertEquals(3, labels.toSet().size)
+    }
+
+    @Test
     fun flipXMirrors() {
         assertEquals(0f, FreezeGeometry.flipX(1280f, 1280), 0.01f)
         assertEquals(880f, FreezeGeometry.flipX(400f, 1280), 0.01f)

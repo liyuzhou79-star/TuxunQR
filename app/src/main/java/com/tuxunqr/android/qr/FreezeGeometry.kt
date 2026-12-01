@@ -128,4 +128,26 @@ object FreezeGeometry {
 
     /** Mirror a point horizontally in an image of [width]. */
     fun flipX(x: Float, width: Int): Float = width - x
+
+    /**
+     * The screen-reader label for one freeze-frame marker
+     * (v1.0.118): every marker used to announce the same
+     * 「選擇這個碼」, so with several codes on screen a TalkBack
+     * user could not tell them apart. The label now names the
+     * position in the set, the format, and whether this marker
+     * is the selected one.
+     */
+    fun markerContentDescription(
+        index: Int,
+        total: Int,
+        formatDisplayName: String,
+        selected: Boolean
+    ): String {
+        val base = if (total > 1) {
+            "第 ${index + 1} 個碼，共 $total 個，$formatDisplayName"
+        } else {
+            "這個碼，$formatDisplayName"
+        }
+        return if (selected) "$base，已選" else base
+    }
 }
