@@ -29,11 +29,11 @@ class ChangelogTest {
 
     @Test
     fun coversEveryReleaseFromCurrentBackToFirst() {
-        assertEquals("1.0.129", Changelog.ENTRIES.first().version)
+        assertEquals("1.0.130", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.129, no gaps.
-        assertEquals(130, Changelog.ENTRIES.size)
-        val expected = (0..129).map { "1.0.$it" }.toSet()
+        // v1.0.0 through v1.0.130, no gaps.
+        assertEquals(131, Changelog.ENTRIES.size)
+        val expected = (0..130).map { "1.0.$it" }.toSet()
         assertEquals(expected, Changelog.ENTRIES.map { it.version }.toSet())
     }
 
@@ -58,6 +58,6 @@ class ChangelogTest {
     fun currentAndPreviousSplitTheList() {
         assertEquals(Changelog.ENTRIES.first(), Changelog.current())
         assertEquals(Changelog.ENTRIES.drop(1), Changelog.previous())
-        assertEquals("1.0.128", Changelog.previous().first().version)
+        assertEquals("1.0.129", Changelog.previous().first().version)
     }
 }

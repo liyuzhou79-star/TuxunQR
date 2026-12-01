@@ -273,6 +273,13 @@ object QrCodec {
      * code. A failed check is reported exactly like "no code in
      * this image" on all three import routes (gallery,
      * clipboard, shared image — all funnel through here).
+     *
+     * v1.0.130 (save-path audit): the check now tries up to
+     * three resample geometries (see STILL_VERIFY_GEOMETRIES) —
+     * the single floor-sampled copy was measured rejecting
+     * genuine dense 1D saves whose bars its phase destroyed.
+     * The rule itself is unchanged: a hit still needs an
+     * identical re-decode under a different geometry.
      */
     fun decodeFromPixels(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val hit = decodeChain(pixels, width, height) ?: return null
@@ -288,21 +295,55 @@ object QrCodec {
             // import on an internal edge.
             return hit
         }
-        val scaled = downscaleLuminance(luminance, width, height, STILL_VERIFY_SCALE)
-        val scaledPixels = IntArray(scaled.width * scaled.height) { i ->
-            val v = scaled.bytes[i].toInt() and 0xFF
-            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        // The hit must re-decode, same text and format, under a
+        // resampled geometry — never the native one twice. The
+        // first geometry is the v1.0.101 floor-sampled 0.85 copy.
+        // v1.0.130 adds two centre-sampled copies (0.85, 0.78):
+        // the save-path audit measured the floor copy's phase
+        // destroying dense genuine codes (an ITF of 10+ digits
+        // saved at 512 px is unreadable in the floor copy even
+        // to a bare reader, while centre-sampled copies of the
+        // same image read fine), so a single sampling was
+        // rejecting real codes the first pass had read correctly.
+        for ((factor, centre) in STILL_VERIFY_GEOMETRIES) {
+            val scaled = if (centre) {
+                resampleLuminanceCentre(
+                    luminance, width, height, factor
+                )
+            } else {
+                downscaleLuminance(luminance, width, height, factor)
+            }
+            val scaledPixels = IntArray(scaled.width * scaled.height) { i ->
+                val v = scaled.bytes[i].toInt() and 0xFF
+                (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }
+            val again = decodeChain(
+                scaledPixels, scaled.width, scaled.height
+            )
+            if (again != null && again.text == hit.text &&
+                again.format == hit.format
+            ) {
+                return hit
+            }
         }
-        val again = decodeChain(scaledPixels, scaled.width, scaled.height)
-        return if (again != null && again.text == hit.text && again.format == hit.format) {
-            hit
-        } else {
-            null
-        }
+        return null
     }
 
     /** Rescale-verification factor for still-image 1D hits (v1.0.101). */
     private const val STILL_VERIFY_SCALE = 0.85
+
+    /**
+     * Verify geometries for still-image 1D hits, tried in order:
+     * (factor, centre-sampled?). The floor-sampled 0.85 of
+     * v1.0.101 stays first so its measured behaviour is the
+     * common path; the centre-sampled copies only run when it
+     * could not confirm a hit.
+     */
+    private val STILL_VERIFY_GEOMETRIES = listOf(
+        STILL_VERIFY_SCALE to false,
+        STILL_VERIFY_SCALE to true,
+        0.78 to true
+    )
 
     /** One-dimensional formats: the texture-vulnerable family. */
     private val STILL_VERIFY_FORMATS = setOf(
@@ -327,6 +368,33 @@ object QrCodec {
             val sy = (dy / factor).toInt().coerceAtMost(height - 1)
             for (dx in 0 until newWidth) {
                 val sx = (dx / factor).toInt().coerceAtMost(width - 1)
+                out[dy * newWidth + dx] = src[sy * width + sx]
+            }
+        }
+        return FrameRotation.Rotated(out, newWidth, newHeight)
+    }
+
+    /**
+     * Centre-sampled nearest resample of a luminance plane
+     * (v1.0.130): output pixel (x, y) samples the input pixel
+     * under its centre, (((x + 0.5) / factor), ((y + 0.5) /
+     * factor)) — the sampling a bitmap scaler uses, and a
+     * different phase from [downscaleLuminance]'s floor rule.
+     * Same output dimensions as [downscaleLuminance] at the
+     * same factor.
+     */
+    fun resampleLuminanceCentre(
+        src: ByteArray, width: Int, height: Int, factor: Double
+    ): FrameRotation.Rotated {
+        val newWidth = (width * factor).toInt().coerceAtLeast(1)
+        val newHeight = (height * factor).toInt().coerceAtLeast(1)
+        val out = ByteArray(newWidth * newHeight)
+        for (dy in 0 until newHeight) {
+            val sy = ((dy + 0.5) / factor).toInt()
+                .coerceAtMost(height - 1)
+            for (dx in 0 until newWidth) {
+                val sx = ((dx + 0.5) / factor).toInt()
+                    .coerceAtMost(width - 1)
                 out[dy * newWidth + dx] = src[sy * width + sx]
             }
         }
