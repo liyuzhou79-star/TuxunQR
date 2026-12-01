@@ -352,6 +352,113 @@ object QrCodec {
     )
 
     /**
+     * Every code in a still image (v1.0.143), for the gallery
+     * import multi-code picker. The single-code entry above
+     * returns the first hit of a long attempt chain; a picture
+     * holding several codes needs them all, with positions.
+     * Sources mirror the camera multi pass (plain + inverted)
+     * plus the GlobalHistogram look the still chain uses:
+     * GenericMultipleBarcodeReader over Hybrid, GlobalHistogram
+     * and inverted-Hybrid, merged by (text + format), first
+     * occurrence wins.
+     *
+     * One-dimensional hits carry the same still-image burden of
+     * proof as the single path (v1.0.101): a texture can fake a
+     * 1D code in one look, so each 1D code must reappear — same
+     * text and format — in a multi pass over at least one
+     * resampled geometry (the same [STILL_VERIFY_GEOMETRIES]
+     * the single path verifies against). Two-dimensional codes
+     * pass on their error-correction structure, as before.
+     * Points are in the fed image's own coordinates (no source
+     * here is transformed). An empty list means "no code found",
+     * never an error.
+     */
+    fun decodeMultipleFromPixels(
+        pixels: IntArray,
+        width: Int,
+        height: Int
+    ): List<DecodedCode> {
+        if (width <= 0 || height <= 0 || pixels.size < width * height) {
+            return emptyList()
+        }
+        val found = multiPass(pixels, width, height)
+        if (found.isEmpty()) return emptyList()
+        val oneDimensional = found.filter {
+            it.format in STILL_VERIFY_FORMATS
+        }
+        if (oneDimensional.isEmpty()) return found
+        val luminance = try {
+            RGBLuminanceSource(width, height, pixels).matrix
+        } catch (e: Exception) {
+            null
+        }
+        if (luminance == null || luminance.size != width * height) {
+            // Cannot happen for a source the pass just decoded;
+            // if it ever did, keep the hits rather than break
+            // the import on an internal edge.
+            return found
+        }
+        val confirmed = HashSet<Pair<String, String>>()
+        for ((factor, centre) in STILL_VERIFY_GEOMETRIES) {
+            if (confirmed.size == oneDimensional.size) break
+            val scaled = if (centre) {
+                resampleLuminanceCentre(luminance, width, height, factor)
+            } else {
+                downscaleLuminance(luminance, width, height, factor)
+            }
+            val scaledPixels = IntArray(scaled.width * scaled.height) { i ->
+                val v = scaled.bytes[i].toInt() and 0xFF
+                (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }
+            for (code in multiPass(scaledPixels, scaled.width, scaled.height)) {
+                confirmed.add(code.text to code.format)
+            }
+        }
+        return found.filter {
+            it.format !in STILL_VERIFY_FORMATS ||
+                (it.text to it.format) in confirmed
+        }
+    }
+
+    /** One multi-code sweep over the three still sources. */
+    private fun multiPass(
+        pixels: IntArray,
+        width: Int,
+        height: Int
+    ): List<DecodedCode> {
+        val source = RGBLuminanceSource(width, height, pixels)
+        val reader = MultiFormatReader().apply { setHints(decodeHints) }
+        val multi = com.google.zxing.multi.GenericMultipleBarcodeReader(reader)
+        fun run(makeBitmap: () -> BinaryBitmap): List<DecodedCode> {
+            return try {
+                multi.decodeMultiple(makeBitmap()).map { result ->
+                    DecodedCode(
+                        result.text,
+                        result.barcodeFormat?.name ?: "QR_CODE",
+                        metadataOf(result),
+                        pointsOf(result)
+                    )
+                }
+            } catch (e: Exception) {
+                emptyList()
+            } finally {
+                reader.reset()
+            }
+        }
+        val out = LinkedHashMap<Pair<String, String>, DecodedCode>()
+        for (code in run { BinaryBitmap(HybridBinarizer(source)) }) {
+            out[code.text to code.format] = code
+        }
+        for (code in run { BinaryBitmap(GlobalHistogramBinarizer(source)) }) {
+            out[code.text to code.format] = code
+        }
+        for (code in run { BinaryBitmap(HybridBinarizer(source.invert())) }) {
+            out[code.text to code.format] = code
+        }
+        return out.values.toList()
+    }
+
+    /**
      * Nearest-neighbour downscale of a tightly packed luminance
      * plane (v1.0.101): output pixel (x, y) samples input
      * ((x / factor), (y / factor)), clamped to the plane — the

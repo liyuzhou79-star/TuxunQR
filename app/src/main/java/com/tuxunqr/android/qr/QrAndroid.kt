@@ -93,6 +93,67 @@ object QrAndroid {
     }
 
     /**
+     * The result of a multi-code still decode (v1.0.143): the
+     * bitmap the decode actually ran on (downscaled to at most
+     * 1600 px on a side, exactly like [decodeBitmap]) and every
+     * code found in it, positions in that bitmap's coordinates.
+     */
+    class MultiDecode(
+        val bitmap: Bitmap,
+        val codes: List<DecodedCode>
+    )
+
+    /**
+     * Decode every code in a gallery bitmap (v1.0.143), for the
+     * import multi-code picker. Engine order mirrors
+     * [decodeBitmap]: the native multi reader first, the Java
+     * multi pass merged in behind it (deduplicated by
+     * text + format, native order first), and the noise sampler
+     * only when no standard code was found at all — the same
+     * rule the single path keeps, so a picture holding both a
+     * standard code and a noise code offers the standard ones;
+     * the noise code still needs a picture of its own.
+     */
+    fun decodeBitmapMulti(original: Bitmap): MultiDecode? {
+        return try {
+            val maxDim = 1600
+            val scale = maxOf(original.width, original.height).toFloat() / maxDim
+            val bitmap = if (scale > 1f) {
+                Bitmap.createScaledBitmap(
+                    original,
+                    (original.width / scale).toInt(),
+                    (original.height / scale).toInt(),
+                    true
+                )
+            } else {
+                original
+            }
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val merged = LinkedHashMap<Pair<String, String>, DecodedCode>()
+            for (code in ZxingCppEngine.decodeBitmapMulti(bitmap)) {
+                merged[code.text to code.format] = code
+            }
+            for (code in QrCodec.decodeMultipleFromPixels(
+                pixels, bitmap.width, bitmap.height
+            )) {
+                val key = code.text to code.format
+                if (key !in merged) merged[key] = code
+            }
+            val codes = if (merged.isNotEmpty()) {
+                merged.values.toList()
+            } else {
+                listOfNotNull(
+                    decodeNoise(pixels, bitmap.width, bitmap.height)
+                )
+            }
+            MultiDecode(bitmap, codes)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
      * The camera-side noise attempt (v1.0.109): centre square of
      * a Y plane, downscaled to at most 720 px on the side, fed to
      * the same sampler as still images. The returned code carries

@@ -67,6 +67,33 @@ object FreezeGeometry {
     }
 
     /**
+     * Map an image point to container pixels under fit-centre
+     * (ContentScale.Fit): the image is scaled by the smaller
+     * ratio so it fits whole, centred with letterbox margins.
+     * The gallery import picker (v1.0.143) shows the imported
+     * picture this way — the whole picture must stay visible
+     * for its markers to make sense, unlike the freeze frame's
+     * crop-fill ([imageToContainer]).
+     */
+    fun imageToContainerFit(
+        x: Float,
+        y: Float,
+        imageWidth: Int,
+        imageHeight: Int,
+        containerWidth: Float,
+        containerHeight: Float
+    ): Pair<Float, Float> {
+        if (imageWidth <= 0 || imageHeight <= 0) return 0f to 0f
+        val scale = minOf(
+            containerWidth / imageWidth,
+            containerHeight / imageHeight
+        )
+        val originX = (containerWidth - imageWidth * scale) / 2f
+        val originY = (containerHeight - imageHeight * scale) / 2f
+        return (originX + x * scale) to (originY + y * scale)
+    }
+
+    /**
      * Carry a point through [turns] counter-clockwise quarter
      * turns — the same transform [FrameRotation] applies to
      * the bytes — starting from an image of ([width] x
