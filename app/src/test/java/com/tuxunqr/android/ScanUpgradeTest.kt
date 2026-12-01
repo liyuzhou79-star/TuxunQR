@@ -91,7 +91,11 @@ class ScanUpgradeTest {
             listOf(
                 DecodePlan.Attempt.NORMAL,
                 DecodePlan.Attempt.ROTATED,
-                DecodePlan.Attempt.CENTER_CROP
+                DecodePlan.Attempt.CENTER_CROP,
+                // Frame 0 is also a mirrored-pass frame
+                // (0 % MIRRORED_EVERY == 0, v1.0.88); frame 4 in
+                // the "full" case above is not.
+                DecodePlan.Attempt.MIRRORED
             ),
             noInvert
         )

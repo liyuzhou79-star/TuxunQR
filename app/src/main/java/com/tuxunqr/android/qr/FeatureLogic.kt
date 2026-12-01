@@ -299,9 +299,18 @@ class LowLightTracker(
  */
 object DecodePlan {
 
-    enum class Attempt { NORMAL, ROTATED, CENTER_CROP, INVERTED }
+    enum class Attempt { NORMAL, ROTATED, CENTER_CROP, MIRRORED, INVERTED }
 
     const val FULL_PLAN_EVERY = 4L
+
+    /**
+     * The mirrored pass (v1.0.88) runs on one frame in sixteen:
+     * most formats read mirrored images natively, so this only
+     * rescues Data Matrix / PDF417 (and mirrored+inverted
+     * stacks) — worth one byte-flip plus a decode on 1/16 of
+     * frames, not worth touching the other fifteen.
+     */
+    const val MIRRORED_EVERY = 16L
 
     fun attemptsFor(frameIndex: Long, tryInverted: Boolean): List<Attempt> {
         val full = frameIndex % FULL_PLAN_EVERY == 0L
@@ -312,6 +321,7 @@ object DecodePlan {
             // frame centre gets one more pass on its own before
             // the inverted attempt (v1.0.31).
             if (full) add(Attempt.CENTER_CROP)
+            if (frameIndex % MIRRORED_EVERY == 0L) add(Attempt.MIRRORED)
             if (tryInverted) add(Attempt.INVERTED)
         }
     }

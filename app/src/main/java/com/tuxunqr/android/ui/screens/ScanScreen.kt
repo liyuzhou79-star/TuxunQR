@@ -384,7 +384,7 @@ fun ScanScreen(
                 if (decoded != null) {
                     handleDecoded(decoded)
                 } else {
-                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼")
+                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）")
                 }
                 return@launch
             }

@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.88",
+            section(
+                "新功能",
+                "鏡像碼自動翻正識別：透過鏡面拍到的、或前置鏡頭預覽截圖那種左右相反的碼，實測十二種格式裡十種本來就能直接認，只有 Data Matrix 和 PDF417 認不出；現在 App 會自動把畫面翻正再試（相機每隔十幾幀試一次、相冊導入直接試），黑底白字的鏡像碼也會翻正加反色一起試。「常見問題」裡也補上了鏡像碼的說明"
+            )
+        ),
+        entry(
             "1.0.87",
             section(
                 "優化",

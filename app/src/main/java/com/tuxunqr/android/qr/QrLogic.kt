@@ -258,6 +258,20 @@ object QrCodec {
             attempt { BinaryBitmap(HybridBinarizer(cropSource)) }?.let { return it }
             attempt { BinaryBitmap(HybridBinarizer(cropSource.invert())) }?.let { return it }
         }
+        // Mirrored pass (v1.0.88): same FrameFlip as the camera
+        // path's MIRRORED attempt, on the luminance bytes already
+        // extracted above. Import is one-shot, so no frequency
+        // gate; the inverted variant follows (mirrored
+        // white-on-black codes need flip + invert together).
+        if (luminance != null && luminance.size == width * height) {
+            val flipped = FrameFlip.flipHorizontal(luminance, width, height)
+            val flipSource = PlanarYUVLuminanceSource(
+                flipped.bytes, flipped.width, flipped.height,
+                0, 0, flipped.width, flipped.height, false
+            )
+            attempt { BinaryBitmap(HybridBinarizer(flipSource)) }?.let { return it }
+            attempt { BinaryBitmap(HybridBinarizer(flipSource.invert())) }?.let { return it }
+        }
         return null
     }
 
@@ -358,6 +372,30 @@ object QrCodec {
                                     tryDecode(cropped.invert())?.let { return it }
                                 }
                             }
+                        }
+                    }
+                    DecodePlan.Attempt.MIRRORED -> {
+                        // Mirrored codes (shot through a mirror,
+                        // front-camera preview screenshots): most
+                        // formats read them natively and never get
+                        // here; Data Matrix and PDF417 do not
+                        // (v1.0.88 measurements). Flip the bytes
+                        // (FrameFlip) and retry; the inverted
+                        // sub-pass covers mirrored white-on-black
+                        // codes, which need flip + invert together.
+                        // Guarded like the other extra attempts.
+                        try {
+                            val flipped = FrameFlip.flipHorizontal(bytes, width, height)
+                            val source = PlanarYUVLuminanceSource(
+                                flipped.bytes, flipped.width, flipped.height,
+                                0, 0, flipped.width, flipped.height, false
+                            )
+                            tryDecode(source)?.let { return it }
+                            if (tryInverted) {
+                                tryDecode(source.invert())?.let { return it }
+                            }
+                        } catch (e: Exception) {
+                            // best-effort attempt; the frame goes on
                         }
                     }
                     DecodePlan.Attempt.INVERTED -> {
