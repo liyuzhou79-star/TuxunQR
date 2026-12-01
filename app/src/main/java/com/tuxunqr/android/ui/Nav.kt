@@ -16,7 +16,11 @@ sealed interface Screen {
         val format: String? = null,
         /** The history entry this result belongs to, when one was
          *  recorded; the note section only exists with an entry. */
-        val entryId: Long? = null
+        val entryId: Long? = null,
+        /** Decoder metadata of the just-finished decode (v1.0.85);
+         *  only fresh decodes carry it — results reopened from
+         *  history leave it empty and show no scan-info section. */
+        val metadata: Map<String, String> = emptyMap()
     ) : Screen
     data class Create(
         val prefill: String? = null,

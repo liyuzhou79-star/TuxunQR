@@ -174,7 +174,11 @@ object QrAndroid {
         fun tryDecode(source: LuminanceSource): DecodedCode? {
             return try {
                 val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
-                DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
+                DecodedCode(
+                    result.text,
+                    result.barcodeFormat?.name ?: "QR_CODE",
+                    QrCodec.metadataOf(result)
+                )
             } catch (e: Exception) {
                 null
             } finally {
@@ -191,14 +195,33 @@ object QrAndroid {
                         tryDecode(source)?.let { return it }
                     }
                     DecodePlan.Attempt.ROTATED -> {
-                        var source: LuminanceSource = PlanarYUVLuminanceSource(
-                            bytes, width, height, 0, 0, width, height, false
-                        )
                         // The plain orientation already failed; try the
-                        // other three for sideways 1D barcodes.
-                        repeat(3) {
-                            source = source.rotateCounterClockwise()
-                            tryDecode(source)?.let { return it }
+                        // other three for sideways 1D barcodes. The
+                        // rotation is done on the bytes themselves
+                        // (FrameRotation): PlanarYUVLuminanceSource
+                        // cannot rotate — its inherited
+                        // rotateCounterClockwise() always throws,
+                        // which used to kill the whole frame here and
+                        // silently swallow the CENTER_CROP and
+                        // INVERTED attempts behind this one (v1.0.85).
+                        // The whole attempt is guarded like
+                        // CENTER_CROP, so one bad orientation can
+                        // never take the remaining attempts with it.
+                        try {
+                            var rotated = FrameRotation.Rotated(bytes, width, height)
+                            repeat(3) {
+                                rotated = FrameRotation.rotateCounterClockwise(
+                                    rotated.bytes, rotated.width, rotated.height
+                                )
+                                val source = PlanarYUVLuminanceSource(
+                                    rotated.bytes, rotated.width, rotated.height,
+                                    0, 0, rotated.width, rotated.height, false
+                                )
+                                tryDecode(source)?.let { return it }
+                            }
+                        } catch (e: Exception) {
+                            // best-effort attempt; the frame goes on
+                            // to the remaining attempts
                         }
                     }
                     DecodePlan.Attempt.CENTER_CROP -> {

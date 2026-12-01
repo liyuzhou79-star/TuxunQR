@@ -162,7 +162,8 @@ fun TuxunQRApp() {
             Screen.Result(
                 classifyContent(decoded.text, decoded.format),
                 decoded.format,
-                entry.id
+                entry.id,
+                decoded.metadata
             )
         )
     }
@@ -401,7 +402,8 @@ fun TuxunQRApp() {
                                 Screen.Result(
                                     classifyContent(decoded.text, decoded.format),
                                     decoded.format,
-                                    entryId
+                                    entryId,
+                                    decoded.metadata
                                 )
                             )
                         },
@@ -438,6 +440,7 @@ fun TuxunQRApp() {
                         ResultScreen(
                             content = screen.content,
                             format = screen.format,
+                            metadata = screen.metadata,
                             onBack = { back() },
                             onScanAgain = { navigate(Screen.Scan) },
                             onEditAsText = { text ->

@@ -23,7 +23,19 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /** A decoded code: raw text plus the symbology name (QR_CODE, EAN_13, ...). */
-data class DecodedCode(val text: String, val format: String)
+data class DecodedCode(
+    val text: String,
+    val format: String,
+    /**
+     * What the decoder reported about this decode (error
+     * correction level, repairs, ...), extracted by
+     * [QrCodec.metadataOf]. A property of the decode event, not
+     * of the code: it is never written into history (v1.0.85
+     * design card), so results reopened from history carry an
+     * empty map and the scan-info section stays hidden.
+     */
+    val metadata: Map<String, String> = emptyMap()
+)
 
 /** What a piece of scanned text means, with the fields actions need. */
 sealed interface ScanContent {
@@ -148,6 +160,37 @@ object QrCodec {
         return MultiFormatWriter().encode(text, format, width, height, hints)
     }
 
+    /**
+     * The display-worthy slice of a ZXing [Result]'s metadata,
+     * as plain strings keyed by ResultMetadataType name. The
+     * whitelist is deliberate: raw byte segments, AIM symbology
+     * identifiers and the PDF417 metadata object are decoder
+     * internals, and POSSIBLE_COUNTRY would duplicate the GS1
+     * registration-place line with worse wording. One extraction
+     * point for every decode path (pixels here, camera frames in
+     * QrAndroid). See ScanInfoLogic for what gets displayed.
+     */
+    fun metadataOf(result: Result): Map<String, String> {
+        val all = result.resultMetadata ?: return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (key in DISPLAY_METADATA_KEYS) {
+            val value = try {
+                all[com.google.zxing.ResultMetadataType.valueOf(key)]
+            } catch (e: Exception) {
+                null
+            }
+            if (value != null) out[key] = value.toString()
+        }
+        return out
+    }
+
+    private val DISPLAY_METADATA_KEYS = listOf(
+        "ERROR_CORRECTION_LEVEL",
+        "ERRORS_CORRECTED",
+        "ERASURES_CORRECTED",
+        "UPC_EAN_EXTENSION"
+    )
+
     /** Decode a code from packed ARGB pixels. Pure JVM: safe to unit test. */
     fun decodeFromPixels(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val source = RGBLuminanceSource(width, height, pixels)
@@ -160,7 +203,11 @@ object QrCodec {
         for (makeBitmap in attempts) {
             try {
                 val result: Result = reader.decodeWithState(makeBitmap())
-                return DecodedCode(result.text, result.barcodeFormat?.name ?: "QR_CODE")
+                return DecodedCode(
+                    result.text,
+                    result.barcodeFormat?.name ?: "QR_CODE",
+                    metadataOf(result)
+                )
             } catch (e: Exception) {
                 // try the next binarizer
             } finally {

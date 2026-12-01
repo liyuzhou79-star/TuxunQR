@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 fun ResultScreen(
     content: ScanContent,
     format: String? = null,
+    /** Decoder metadata of the fresh decode (v1.0.85); empty for
+     *  results reopened from history, which hides the section. */
+    metadata: Map<String, String> = emptyMap(),
     onBack: () -> Unit,
     onScanAgain: () -> Unit = {},
     onEditAsText: (String) -> Unit = {},
@@ -230,6 +233,21 @@ fun ResultScreen(
                 else -> {
                     RawTextCard(content.raw)
                 }
+            }
+
+            // Scan info (v1.0.85): what the decoder itself
+            // reported about this decode — error-correction
+            // level, supplement digits, repairs it had to make.
+            // Only fresh decodes carry metadata; a result
+            // reopened from history has none and the whole
+            // section stays out, like it was never there.
+            val scanInfoLines = com.tuxunqr.android.qr.ScanInfoLogic
+                .displayLines(effectiveFormat, metadata)
+            if (scanInfoLines.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Text("掃描資訊", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(10.dp))
+                InfoCard(lines = scanInfoLines)
             }
 
             // Multi-line raw text (plain text / URL results shown as
