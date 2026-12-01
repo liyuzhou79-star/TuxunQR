@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.84",
+            section(
+                "新功能",
+                "製作條碼多了 ITF 和 Codabar 兩種（在製作頁選「條碼」就能看到，共六種）。ITF 常見於物流和倉儲的外箱標籤，只能填偶數位數字；Codabar 常見於圖書館、血站和快遞單，開頭結尾的起止符不用自己操心，不填 App 會自動補上 A，填了就兩頭都要填。兩種的輸入對不對，製作頁在你打字時就會即時講清，填錯生成不了，不會做出掃不出的壞碼"
+            )
+        ),
+        entry(
             "1.0.83",
             section(
                 "優化",

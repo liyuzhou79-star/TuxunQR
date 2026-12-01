@@ -854,7 +854,11 @@ fun CreateScreen(
                                     )
                                     is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
                                         Text(
-                                            "將按 ${v.value} 生成（已自動補校驗位或轉大寫）",
+                                            if (barcodeFormat == "CODABAR") {
+                                                "將按 ${v.value} 生成（已自動補上起止符或轉大寫）"
+                                            } else {
+                                                "將按 ${v.value} 生成（已自動補校驗位或轉大寫）"
+                                            },
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodyMedium
                                         )

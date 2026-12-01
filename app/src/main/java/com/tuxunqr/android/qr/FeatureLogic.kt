@@ -14,13 +14,15 @@ sealed interface BarcodeValidation {
 
 object BarcodeLogic {
 
-    val SUPPORTED = listOf("CODE_128", "EAN_13", "UPC_A", "CODE_39")
+    val SUPPORTED = listOf("CODE_128", "EAN_13", "UPC_A", "CODE_39", "ITF", "CODABAR")
 
     fun label(format: String): String = when (format) {
         "CODE_128" -> "Code 128"
         "EAN_13" -> "EAN-13"
         "UPC_A" -> "UPC-A"
         "CODE_39" -> "Code 39"
+        "ITF" -> "ITF"
+        "CODABAR" -> "Codabar"
         else -> format
     }
 
@@ -30,6 +32,8 @@ object BarcodeLogic {
         "UPC_A" -> validateUpcA(input.trim())
         "CODE_39" -> validateCode39(input)
         "CODE_128" -> validateCode128(input)
+        "ITF" -> validateItf(input.trim())
+        "CODABAR" -> validateCodabar(input)
         else -> BarcodeValidation.Error("不認識這個條碼格式")
     }
 
@@ -111,6 +115,63 @@ object BarcodeLogic {
         } else {
             BarcodeValidation.Ok(value)
         }
+    }
+
+    /**
+     * ITF (Interleaved 2 of 5): digits only, encoded in pairs, so
+     * the length must be even. The ZXing writer hard-fails on odd
+     * lengths and on more than 80 digits; both are refused here
+     * with plain wording instead of a failed generation.
+     */
+    private fun validateItf(value: String): BarcodeValidation {
+        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (!value.all { it.isDigit() }) {
+            return BarcodeValidation.Error("ITF 只能填數字")
+        }
+        if (value.length > 80) {
+            return BarcodeValidation.Error("ITF 最多 80 位數字，你填了 ${value.length} 位")
+        }
+        if (value.length % 2 != 0) {
+            return BarcodeValidation.Error("ITF 要填偶數位數字（兩位一組編碼），你填了 ${value.length} 位")
+        }
+        return BarcodeValidation.Ok(value)
+    }
+
+    private val CODABAR_GUARDS = "ABCD"
+    private val CODABAR_DATA_CHARS = "0123456789-$:/.+"
+
+    /**
+     * Codabar: a run of data characters (digits and -$:/.+) fenced
+     * by start/stop guard letters A–D. Mirrors the ZXing writer's
+     * own rules (verified against its bytecode): guards on both
+     * ends are kept as-is, no guards at all gets an automatic "A"
+     * on both ends, and a guard on only one end is an error there —
+     * here it is a plain-language refusal instead. Guards inside
+     * the data are not data characters and are refused by name.
+     * Note the reader strips the guards back off when scanning,
+     * so a created "A12345A" scans back as "12345".
+     */
+    private fun validateCodabar(input: String): BarcodeValidation {
+        val value = input.trim().uppercase()
+        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        val startsWithGuard = value.first() in CODABAR_GUARDS
+        val endsWithGuard = value.length >= 2 && value.last() in CODABAR_GUARDS
+        if (startsWithGuard != endsWithGuard) {
+            return BarcodeValidation.Error(
+                "起止符要兩頭都有：開頭和結尾各放一個 A、B、C、D，或者兩頭都不放，App 會自動補 A"
+            )
+        }
+        val data = if (startsWithGuard) value.substring(1, value.length - 1) else value
+        if (data.isEmpty()) {
+            return BarcodeValidation.Error("起止符中間要填上數字內容，例如 A12345A")
+        }
+        val bad = data.firstOrNull { it !in CODABAR_DATA_CHARS }
+        if (bad != null) {
+            return BarcodeValidation.Error(
+                "Codabar 不支持「$bad」這個字符，只能用數字和 - \$ : / . +，A 到 D 只能放在開頭和結尾當起止符"
+            )
+        }
+        return BarcodeValidation.Ok(if (startsWithGuard) value else "A${value}A")
     }
 }
 

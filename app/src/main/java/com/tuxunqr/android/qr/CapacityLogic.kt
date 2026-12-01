@@ -127,6 +127,11 @@ object CapacityLogic {
         "UPC_A" -> 12
         "CODE_39" -> 43
         "CODE_128" -> 80
+        // The ITF writer itself refuses more than 80 digits.
+        "ITF" -> 80
+        // No hard limit in the format; an app-side practical guard
+        // of the same size as Code 39's.
+        "CODABAR" -> 40
         else -> null
     }
 
