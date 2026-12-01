@@ -31,6 +31,7 @@ import com.tuxunqr.android.ui.screens.CreateScreen
 import com.tuxunqr.android.ui.screens.FeatureGuideScreen
 import com.tuxunqr.android.ui.screens.HistoryScreen
 import com.tuxunqr.android.ui.screens.HomeScreen
+import com.tuxunqr.android.ui.screens.LoginAuthScreen
 import com.tuxunqr.android.ui.screens.MoreScreen
 import com.tuxunqr.android.ui.screens.PermissionIntroScreen
 import com.tuxunqr.android.ui.screens.PermissionsSettingsScreen
@@ -433,6 +434,19 @@ fun TuxunQRApp() {
                         }
                     )
                     is Screen.Result -> {
+                        // Login-authorisation codes get their own
+                        // explain page (v1.0.121), never the normal
+                        // result page — from every entry path, since
+                        // they all land on this one dispatch.
+                        val loginAuth = screen.content as?
+                            com.tuxunqr.android.qr.ScanContent.LoginAuth
+                        if (loginAuth != null) {
+                            LoginAuthScreen(
+                                content = loginAuth,
+                                onBack = { back() },
+                                onScanAgain = { navigate(Screen.Scan) }
+                            )
+                        } else {
                         // The note is read live from the history
                         // state by entry id, so a save shows up
                         // everywhere at once.
@@ -469,6 +483,7 @@ fun TuxunQRApp() {
                                     ?: com.tuxunqr.android.qr.ImageSizeLogic
                                         .DEFAULT_HEIGHT_TIER
                         )
+                        }
                     }
                     is Screen.Create -> CreateScreen(
                         prefill = screen.prefill,

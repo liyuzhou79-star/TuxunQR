@@ -58,6 +58,11 @@ object FeatureGuide {
                     TARGET_SCAN
                 ),
                 GuideEntry(
+                    "登錄授權碼說明",
+                    "掃到微信、QQ 等 App 的登錄授權碼，會打開專門的說明頁，講清為什麼要在官方 App 裡確認",
+                    TARGET_SCAN
+                ),
+                GuideEntry(
                     "連續掃描",
                     "一次掃很多個，自動去重收集成一批，還能導出這一批",
                     TARGET_SCAN

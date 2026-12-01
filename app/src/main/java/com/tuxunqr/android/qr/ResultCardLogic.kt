@@ -40,6 +40,7 @@ object ResultCardLogic {
         is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
         is ScanContent.Encrypted -> "加密內容"
+        is ScanContent.LoginAuth -> "登錄授權碼 · ${content.platform}"
     }
 
     private fun timeText(ms: Long): String =
@@ -119,6 +120,10 @@ object ResultCardLogic {
                 // the content; the ciphertext itself rides along
                 // as the raw text below, as any scanner would see.
                 fields += "狀態" to "已加密，解開後才能看內容"
+            }
+            is ScanContent.LoginAuth -> {
+                fields += "平台" to content.platform
+                fields += "說明" to "登錄授權碼，要在${content.platform}裡確認"
             }
         }
         val clampedFields = fields.map { (label, value) ->

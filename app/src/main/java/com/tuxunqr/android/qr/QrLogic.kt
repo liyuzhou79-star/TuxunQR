@@ -119,6 +119,14 @@ sealed interface ScanContent {
      * the plaintext and continues as that content.
      */
     data class Encrypted(override val raw: String) : ScanContent
+
+    /**
+     * A platform login-authorisation payload (v1.0.121, see
+     * [LoginAuthLogic]): the final confirm step can only happen
+     * inside the platform's own app, so this content never gets
+     * the normal result page — it gets the explain page.
+     */
+    data class LoginAuth(override val raw: String, val platform: String) : ScanContent
 }
 
 object QrCodec {
@@ -694,6 +702,12 @@ fun classifyContent(raw: String, format: String?): ScanContent {
     // which reports honestly when it cannot be opened.
     if (SecretEnvelope.isEnvelope(raw)) {
         return ScanContent.Encrypted(raw)
+    }
+    // Login-authorisation payloads next (v1.0.121): they are URLs
+    // too, so they must be claimed before the generic parse below
+    // turns them into openable links.
+    LoginAuthLogic.detect(raw)?.let {
+        return ScanContent.LoginAuth(raw, it)
     }
     // mailto: is split by hand — ZXing's parser does not reliably
     // extract the subject/body query parameters, and the result

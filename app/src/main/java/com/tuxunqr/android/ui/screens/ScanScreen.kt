@@ -386,7 +386,7 @@ fun ScanScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    fun handleDecoded(decoded: DecodedCode) {
+    fun handleDecoded(decoded: DecodedCode, immediate: Boolean = false) {
         val now = System.currentTimeMillis()
         if (continuous) {
             if (!dedupGate.shouldRecord(decoded.text, decoded.format, now)) {
@@ -431,9 +431,19 @@ fun ScanScreen(
         }
         successCode = decoded
         Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
-        scope.launch {
-            delay(450)
+        if (immediate) {
+            // Gallery single import (v1.0.121): the picture path
+            // is one-shot — no cross-frame or freeze confirmation
+            // ever applied — and the result page follows with no
+            // artificial pause, so a short-lived code is seen and
+            // acted on as fast as possible. The success feedback
+            // above still fires; only the 450ms beat is skipped.
             onSingleResult(decoded)
+        } else {
+            scope.launch {
+                delay(450)
+                onSingleResult(decoded)
+            }
         }
     }
 
@@ -473,10 +483,10 @@ fun ScanScreen(
             if (uris.size == 1 && !continuous) {
                 val decoded = results.single()
                 if (decoded != null) {
-                    handleDecoded(decoded)
+                    handleDecoded(decoded, immediate = true)
                 } else {
                     Feedback.error(context)
-                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）")
+                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）；有時效的碼請截圖後立刻導入")
                 }
                 return@launch
             }

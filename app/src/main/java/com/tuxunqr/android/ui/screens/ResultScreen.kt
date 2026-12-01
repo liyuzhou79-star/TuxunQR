@@ -131,6 +131,7 @@ fun ResultScreen(
         is ScanContent.CalendarEvent -> "日曆事件"
         is ScanContent.PlainText -> "文字"
         is ScanContent.Encrypted -> "加密內容"
+        is ScanContent.LoginAuth -> "登錄授權碼 · ${content.platform}"
     }
     // The real symbology that was scanned (QR, Data Matrix, PDF417,
     // ...), shown in human words — never a hardcoded "QR_CODE".

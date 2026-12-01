@@ -1,0 +1,218 @@
+package com.tuxunqr.android.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.tuxunqr.android.qr.ScanContent
+import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.util.Actions
+import com.tuxunqr.android.util.Feedback
+import kotlinx.coroutines.launch
+
+/**
+ * 登錄授權碼說明頁 (v1.0.121): a login-authorisation code gets
+ * this page instead of the normal result page. It says plainly
+ * that TuxunQR cannot finish the login, explains why in one
+ * everyday metaphor, and points at the one route that works —
+ * the platform's own app, with the camera. The only actions are
+ * copying the raw content and reading it; nothing here may look
+ * like it could complete a login.
+ */
+@Composable
+fun LoginAuthScreen(
+    content: ScanContent.LoginAuth,
+    onBack: () -> Unit,
+    onScanAgain: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val platform = content.platform
+    Scaffold(
+        topBar = { BackTopBar("登錄授權碼", onBack) },
+        snackbarHost = { SnackbarHost(snackbar) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "這是${platform}的登錄授權碼",
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Text(
+                "這個我們辦不了。",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "為什麼辦不了",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，" +
+                            "最後點「確認登錄」那一下，還要刷你的身份證——" +
+                            "你的身份證只存在${platform}的 App 裡面。" +
+                            "別的 App 拿不到它，也變不出一張來，" +
+                            "所以不管用哪個 App 掃，都會卡在最後這一步。" +
+                            "這不是碼壞了，是規矩就這樣。",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "該怎麼辦",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "打開${platform}，用它裡面的掃一掃，" +
+                            "對著原來的碼、用攝像頭掃一次，就能確認登錄。",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            RawContentCard(raw = content.raw)
+            Button(
+                onClick = {
+                    Feedback.lightTap(context)
+                    Actions.copyText(context, content.raw)
+                    scope.launch { snackbar.showSnackbar("已複製") }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 4.dp),
+                shape = MaterialTheme.shapes.extraLarge
+            ) {
+                Text("複製內容", style = MaterialTheme.typography.titleMedium)
+            }
+            OutlinedButton(
+                onClick = {
+                    Feedback.lightTap(context)
+                    onScanAgain()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 4.dp),
+                shape = MaterialTheme.shapes.extraLarge
+            ) {
+                Text("返回掃描", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** The raw payload, folded away by default: for people who want
+ *  to see exactly what the code carries. Same expand motion as
+ *  the FAQ and changelog cards. */
+@Composable
+private fun RawContentCard(raw: String) {
+    var expanded by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(300),
+        label = "loginAuthChevron"
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "原始內容",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Filled.ExpandMore,
+                    contentDescription = if (expanded) "收起" else "展開",
+                    modifier = Modifier.rotate(chevronRotation)
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = tween(300)) +
+                    fadeIn(animationSpec = tween(300)),
+                exit = shrinkVertically(animationSpec = tween(300)) +
+                    fadeOut(animationSpec = tween(300))
+            ) {
+                Text(
+                    raw,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(
+                        start = 16.dp, end = 16.dp, bottom = 16.dp
+                    )
+                )
+            }
+        }
+    }
+}

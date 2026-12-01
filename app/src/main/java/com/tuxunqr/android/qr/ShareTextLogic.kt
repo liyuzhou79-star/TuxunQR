@@ -19,7 +19,8 @@ object ShareTextLogic {
         format: String? = null,
         entryNote: String = ""
     ): String = when (content) {
-        is ScanContent.Url, is ScanContent.PlainText -> content.raw
+        is ScanContent.Url, is ScanContent.PlainText,
+        is ScanContent.LoginAuth -> content.raw
         else -> humanText(content, format, entryNote)
     }
 

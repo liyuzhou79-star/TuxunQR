@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.121",
+            section(
+                "新功能",
+                "登錄授權碼有專門的說明頁了：掃到微信、QQ、Discord、Telegram、嗶哩嗶哩的登錄授權碼，不再打開普通結果頁，而是用大白話講清為什麼這一步要在官方 App 裡做、該怎麼做",
+                "相冊導入一張圖，識別成功後直接進結果頁，不再多等一拍；有時效的碼截圖後請立刻導入，存久了會作廢"
+            )
+        ),
+        entry(
             "1.0.120",
             section(
                 "優化",
