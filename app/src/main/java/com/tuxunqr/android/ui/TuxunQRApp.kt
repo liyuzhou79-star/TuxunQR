@@ -222,6 +222,12 @@ fun TuxunQRApp() {
     // create page. Shares stay pending until the first-launch steps
     // are done, exactly like shortcut targets, so nothing is lost.
     var shareError by remember { mutableStateOf(false) }
+    // Shared-in multi-code picker (v1.0.146): set when a shared
+    // picture holds two or more codes; the shared picker layer
+    // renders over whatever screen is current.
+    var sharePick by remember {
+        mutableStateOf<com.tuxunqr.android.ui.screens.MultiCodePick?>(null)
+    }
     val sharedImage = ShareBus.imageUri
     val sharedText = ShareBus.text
     LaunchedEffect(sharedImage, sharedText, stack) {
@@ -240,7 +246,14 @@ fun TuxunQRApp() {
                 val uriString = sharedImage ?: return@LaunchedEffect
                 ShareBus.imageUri = null
                 ShareBus.text = null
-                val decoded = kotlinx.coroutines.withContext(
+                // Null outcome = the picture itself could not be
+                // read; otherwise the pair carries the multi-code
+                // pass and the single-code chain, routed by
+                // MultiPickLogic (v1.0.146: a shared picture with
+                // two or more codes gets the same picker as
+                // gallery import; cancelling it records nothing
+                // and is not the failure dialog's business).
+                val outcome = kotlinx.coroutines.withContext(
                     kotlinx.coroutines.Dispatchers.IO
                 ) {
                     try {
@@ -253,15 +266,29 @@ fun TuxunQRApp() {
                                     android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                                 decoder.isMutableRequired = false
                             }
-                        com.tuxunqr.android.qr.QrAndroid.decodeBitmap(bitmap)
+                        val multi = com.tuxunqr.android.qr.QrAndroid
+                            .decodeBitmapMulti(bitmap)
+                        val single =
+                            if ((multi?.codes?.size ?: 0) >= 2) null
+                            else com.tuxunqr.android.qr.QrAndroid
+                                .decodeBitmap(bitmap)
+                        multi to single
                     } catch (e: Exception) {
                         null
                     }
                 }
-                if (decoded != null) {
-                    onScanDecoded(decoded)
-                } else {
-                    shareError = true
+                when {
+                    outcome == null -> shareError = true
+                    com.tuxunqr.android.qr.MultiPickLogic.route(
+                        outcome.first?.codes?.size ?: 0,
+                        outcome.second != null
+                    ) == com.tuxunqr.android.qr.MultiPickLogic.Route.PICK -> {
+                        val multi = outcome.first!!
+                        sharePick = com.tuxunqr.android.ui.screens
+                            .MultiCodePick(multi.bitmap, multi.codes)
+                    }
+                    outcome.second != null -> onScanDecoded(outcome.second!!)
+                    else -> shareError = true
                 }
             }
         }
@@ -823,6 +850,18 @@ fun TuxunQRApp() {
                     }
                 )
             }
+            sharePick?.let { pick ->
+                com.tuxunqr.android.ui.screens.MultiCodePickLayer(
+                    bitmap = pick.bitmap,
+                    codes = pick.codes,
+                    onPick = { code ->
+                        sharePick = null
+                        onScanDecoded(code)
+                    },
+                    onCancel = { sharePick = null }
+                )
+            }
+            BackHandler(enabled = sharePick != null) { sharePick = null }
         }
     }
 }

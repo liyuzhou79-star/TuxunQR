@@ -299,7 +299,7 @@ fun ScanScreen(
     // on the picture itself; tapping one follows the ordinary
     // single-import flow for that code. Only ever set from the
     // gallery launcher's single-picture, non-continuous branch.
-    var galleryPick by remember { mutableStateOf<GalleryPick?>(null) }
+    var galleryPick by remember { mutableStateOf<MultiCodePick?>(null) }
 
     // No-hit rotating hints (v1.0.127): a pure display layer.
     // lastHitAtMs is the wait clock — page entry and every
@@ -532,14 +532,18 @@ fun ScanScreen(
             }
             if (uris.size == 1 && !continuous) {
                 val multi = singleMulti
-                if (multi != null && multi.codes.size >= 2) {
+                val decoded = results.single()
+                if (multi != null &&
+                    com.tuxunqr.android.qr.MultiPickLogic.route(
+                        multi.codes.size, decoded != null
+                    ) == com.tuxunqr.android.qr.MultiPickLogic.Route.PICK
+                ) {
                     // Two or more codes in one picture: the user
                     // picks on the picture itself. Nothing is
                     // recorded until a marker is tapped.
-                    galleryPick = GalleryPick(multi.bitmap, multi.codes)
+                    galleryPick = MultiCodePick(multi.bitmap, multi.codes)
                     return@launch
                 }
-                val decoded = results.single()
                 if (decoded != null) {
                     handleDecoded(decoded, immediate = true)
                 } else {
@@ -1205,8 +1209,9 @@ fun ScanScreen(
         // (the picker comes only from the gallery launcher, the
         // freeze only from the camera).
         galleryPick?.let { pick ->
-            GalleryPickLayer(
-                pick = pick,
+            MultiCodePickLayer(
+                bitmap = pick.bitmap,
+                codes = pick.codes,
                 onPick = { code ->
                     galleryPick = null
                     handleDecoded(code, immediate = true)
@@ -1325,128 +1330,6 @@ private data class FrozenScan(
     val codes: List<DecodedCode>,
     val selectedIndex: Int
 )
-
-/** One imported picture holding two or more codes (v1.0.143). */
-private data class GalleryPick(
-    val bitmap: android.graphics.Bitmap,
-    val codes: List<DecodedCode>
-)
-
-/**
- * The gallery multi-code picker (v1.0.143): the imported
- * picture shown whole (fit-centre — every marker must stay
- * visible, so no crop), one freeze-style marker per code, and
- * no confirm step: tapping a marker opens that code's result
- * at once through the ordinary single-import flow. Tapping
- * anywhere else, the cancel button or the system back gesture
- * dismisses the layer with nothing recorded.
- */
-@Composable
-private fun GalleryPickLayer(
-    pick: GalleryPick,
-    onPick: (DecodedCode) -> Unit,
-    onCancel: () -> Unit
-) {
-    val context = LocalContext.current
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Color.Black)
-    ) {
-        val containerW = maxWidth.value
-        val containerH = maxHeight.value
-        Image(
-            bitmap = pick.bitmap.asImageBitmap(),
-            contentDescription = "導入的圖片",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
-        // A tap anywhere else cancels; the markers are composed
-        // later, so they take their taps first.
-        Box(
-            modifier = Modifier.fillMaxSize().pointerInput(pick) {
-                detectTapGestures { onCancel() }
-            }
-        )
-        pick.codes.forEachIndexed { index, code ->
-            val centre = com.tuxunqr.android.qr.FreezeGeometry.centerOf(
-                code.points, pick.bitmap.width, pick.bitmap.height
-            )
-            val screen = com.tuxunqr.android.qr.FreezeGeometry
-                .imageToContainerFit(
-                    centre.first, centre.second,
-                    pick.bitmap.width, pick.bitmap.height,
-                    containerW, containerH
-                )
-            // The freeze layer's marker (v1.0.102 visual,
-            // v1.0.118 touch box and per-code label), minus the
-            // selected state: a tap here goes straight to the
-            // result, there is nothing to confirm on a still.
-            Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (screen.first.dp.toPx() - 48.dp.toPx() / 2)
-                                .roundToInt(),
-                            (screen.second.dp.toPx() - 48.dp.toPx() / 2)
-                                .roundToInt()
-                        )
-                    }
-                    .size(48.dp)
-                    .clickable {
-                        Feedback.lightTap(context)
-                        onPick(code)
-                    }
-                    .semantics {
-                        contentDescription =
-                            com.tuxunqr.android.qr.FreezeGeometry
-                                .markerContentDescription(
-                                    index,
-                                    pick.codes.size,
-                                    com.tuxunqr.android.qr.FormatNames
-                                        .displayName(code.format),
-                                    false
-                                )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(
-                            Color(
-                                com.tuxunqr.android.qr.ScanOverlayLogic
-                                    .SUCCESS_GREEN_ARGB.toInt()
-                            ),
-                            CircleShape
-                        )
-                        .border(2.dp, Color.White, CircleShape)
-                )
-            }
-        }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "這張圖裡找到 ${pick.codes.size} 個碼，點一個標記看它的結果",
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .background(
-                        Color.Black.copy(alpha = 0.55f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onCancel) {
-                Text("取消", color = Color.White)
-            }
-        }
-    }
-}
 
 /**
  * Build the frozen frame off the UI thread (v1.0.102): run the

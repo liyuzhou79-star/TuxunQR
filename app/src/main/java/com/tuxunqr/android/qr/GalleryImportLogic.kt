@@ -73,3 +73,26 @@ object GalleryImportLogic {
         )
     }
 }
+
+/**
+ * The one routing rule for a single still picture held by the
+ * user (v1.0.146): when the multi-code pass finds two or more
+ * codes, the user picks one on the picture itself; with at most
+ * one, the ordinary single-code result (or its absence) decides,
+ * exactly as every still entry behaved before the picker
+ * existed. Every single-picture entry — gallery import,
+ * clipboard image, shared-in image — routes through here so the
+ * rule cannot drift between them. Batch and continuous imports
+ * never ask: they keep the one-code-per-picture rule pinned in
+ * v1.0.144. Pure JVM, unit-testable.
+ */
+object MultiPickLogic {
+
+    enum class Route { PICK, SINGLE, NONE }
+
+    fun route(multiCount: Int, singleFound: Boolean): Route = when {
+        multiCount >= 2 -> Route.PICK
+        singleFound -> Route.SINGLE
+        else -> Route.NONE
+    }
+}

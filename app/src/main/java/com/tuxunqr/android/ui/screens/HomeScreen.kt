@@ -216,6 +216,10 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Clipboard multi-code picker (v1.0.146): set when a
+    // clipboard picture holds two or more codes; the shared
+    // picker layer renders over the home page.
+    var clipboardPick by remember { mutableStateOf<MultiCodePick?>(null) }
     var clipboardKind by remember {
         mutableStateOf(com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE)
     }
@@ -244,8 +248,14 @@ fun HomeScreen(
     /** Read the clipboard image (tap only) and recognise it. */
     fun recogniseClipboardImage() {
         scope.launch {
-            var unreadable = false
-            val decoded = kotlinx.coroutines.withContext(
+            // Null outcome = the picture itself could not be
+            // read; otherwise the pair carries the multi-code
+            // pass and the single-code chain, routed by
+            // MultiPickLogic (v1.0.146: a clipboard picture with
+            // two or more codes gets the same picker as gallery
+            // import; at most one code keeps the old behaviour,
+            // including its two distinct snackbar messages).
+            val outcome = kotlinx.coroutines.withContext(
                 kotlinx.coroutines.Dispatchers.IO
             ) {
                 try {
@@ -254,7 +264,6 @@ fun HomeScreen(
                     ) as ClipboardManager
                     val uri = cm.primaryClip?.getItemAt(0)?.uri
                     if (uri == null) {
-                        unreadable = true
                         null
                     } else {
                         val source = android.graphics.ImageDecoder.createSource(
@@ -266,21 +275,33 @@ fun HomeScreen(
                                     android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
                                 decoder.isMutableRequired = false
                             }
-                        com.tuxunqr.android.qr.QrAndroid.decodeBitmap(bitmap)
+                        val multi = com.tuxunqr.android.qr.QrAndroid
+                            .decodeBitmapMulti(bitmap)
+                        val single =
+                            if ((multi?.codes?.size ?: 0) >= 2) null
+                            else com.tuxunqr.android.qr.QrAndroid
+                                .decodeBitmap(bitmap)
+                        multi to single
                     }
                 } catch (e: Exception) {
-                    unreadable = true
                     null
                 }
             }
             when {
-                decoded != null -> onClipboardImageDecoded(decoded)
-                unreadable -> {
+                outcome == null -> {
                     com.tuxunqr.android.util.Feedback.error(context)
                     snackbar.showSnackbar(
                         com.tuxunqr.android.qr.ClipboardLogic.MSG_UNREADABLE
                     )
                 }
+                com.tuxunqr.android.qr.MultiPickLogic.route(
+                    outcome.first?.codes?.size ?: 0, outcome.second != null
+                ) == com.tuxunqr.android.qr.MultiPickLogic.Route.PICK -> {
+                    val multi = outcome.first!!
+                    clipboardPick = MultiCodePick(multi.bitmap, multi.codes)
+                }
+                outcome.second != null ->
+                    onClipboardImageDecoded(outcome.second!!)
                 else -> {
                     com.tuxunqr.android.util.Feedback.error(context)
                     snackbar.showSnackbar(
@@ -379,6 +400,20 @@ fun HomeScreen(
             hostState = snackbar,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+        clipboardPick?.let { pick ->
+            MultiCodePickLayer(
+                bitmap = pick.bitmap,
+                codes = pick.codes,
+                onPick = { code ->
+                    clipboardPick = null
+                    onClipboardImageDecoded(code)
+                },
+                onCancel = { clipboardPick = null }
+            )
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = clipboardPick != null) {
+        clipboardPick = null
     }
 }
 
