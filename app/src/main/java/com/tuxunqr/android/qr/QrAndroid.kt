@@ -21,6 +21,26 @@ object QrAndroid {
     }
 
     /**
+     * Render a noise-code grid (v1.0.108) at [modulePx] pixels per
+     * module with the standard 4-module quiet zone, in the given
+     * foreground colour on white — the same geometry the sampler
+     * expects to find again.
+     */
+    fun noiseToBitmap(
+        grid: Array<BooleanArray>,
+        modulePx: Int = 16,
+        foreground: Int = 0xFF000000.toInt()
+    ): Bitmap {
+        val (gray, side) = NoiseCode.renderToPixels(grid, modulePx)
+        val argb = IntArray(gray.size) { i ->
+            if (gray[i] < 128) foreground else 0xFFFFFFFF.toInt()
+        }
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        bitmap.setPixels(argb, 0, side, 0, 0, side, side)
+        return bitmap
+    }
+
+    /**
      * Draw [icon] in the centre of a QR bitmap (used with higher error
      * correction so the covered modules still decode). A white rounded
      * pad sits behind the icon so it never touches the code directly.
@@ -60,9 +80,36 @@ object QrAndroid {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             QrCodec.decodeFromPixels(pixels, bitmap.width, bitmap.height)
+                ?: decodeNoise(pixels, bitmap.width, bitmap.height)
         } catch (e: Exception) {
             null
         }
+    }
+
+    /**
+     * The noise-code fallback for still images (v1.0.108): runs
+     * only after the whole ZXing chain found nothing, on the same
+     * pixels, converted to luminance. A hit becomes a DecodedCode
+     * in the NOISE format whose text is the payload's meaning —
+     * the envelope text for encrypted payloads (the result page's
+     * unlock flow takes it from there), the plaintext otherwise.
+     */
+    private fun decodeNoise(
+        argb: IntArray,
+        width: Int,
+        height: Int
+    ): DecodedCode? {
+        val gray = IntArray(argb.size)
+        for (i in argb.indices) {
+            val c = argb[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            gray[i] = (r * 299 + g * 587 + b * 114) / 1000
+        }
+        val decoded = NoiseCode.decodeFromPixels(gray, width, height)
+            ?: return null
+        return DecodedCode(decoded.toText(), NoiseCode.FORMAT_NAME)
     }
 
     /**

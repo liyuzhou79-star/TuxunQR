@@ -148,6 +148,21 @@ fun CreateScreen(
     // the password stay in memory only.
     var secretText by remember { mutableStateOf("") }
     var secretPassword by remember { mutableStateOf("") }
+    // Secret form choice (v1.0.108): plain QR carrying the
+    // envelope, or a noise code; the noise form may also skip
+    // encryption (camouflage only — the form copy says so).
+    var secretFormNoise by remember { mutableStateOf(false) }
+    var secretNoiseEncrypt by remember { mutableStateOf(true) }
+
+    /** Payload bytes the current secret form would carry. */
+    fun secretPayloadBytes(): Int {
+        val textBytes = secretText.toByteArray(Charsets.UTF_8).size
+        return if (secretFormNoise && !secretNoiseEncrypt) {
+            textBytes
+        } else {
+            com.tuxunqr.android.qr.SecretEnvelope.binaryLength(textBytes)
+        }
+    }
     var url by remember { mutableStateOf(draft?.url ?: "") }
     var ssid by remember { mutableStateOf(draft?.ssid ?: "") }
     var wifiPassword by remember { mutableStateOf(draft?.wifiPassword ?: "") }
@@ -455,6 +470,13 @@ fun CreateScreen(
         }
         CreateType.BARCODE -> null
         CreateType.SECRET -> if (
+            secretFormNoise || secretText.isBlank() ||
+            secretPassword.isBlank()
+        ) {
+            // Noise form: capacity is the grid's, enforced in
+            // canGenerate — no QR estimate applies.
+            null
+        } else if (
             secretText.isNotBlank() && secretPassword.isNotBlank()
         ) {
             // Capacity only needs the envelope's length; the real
@@ -498,7 +520,13 @@ fun CreateScreen(
         CreateType.LOCATION -> latValue != null && lngValue != null && locationError == null
         CreateType.BARCODE -> barcodeValidation is BarcodeValidation.Ok
         CreateType.SECRET -> secretText.isNotBlank() &&
-            secretPassword.isNotBlank()
+            if (secretFormNoise) {
+                (!secretNoiseEncrypt || secretPassword.isNotBlank()) &&
+                    com.tuxunqr.android.qr.NoiseCode
+                        .fits(secretPayloadBytes())
+            } else {
+                secretPassword.isNotBlank()
+            }
         CreateType.EVENT -> eventTitle.isNotBlank() && eventStartMs != null &&
             eventError == null
     }
@@ -533,7 +561,13 @@ fun CreateScreen(
     ) {
         val payload = generatedPayload ?: return@remember null
         try {
-            if (generatedFormat == "QR_CODE") {
+            if (generatedFormat == "NOISE") {
+                // No centre icon and no colour themes on a noise
+                // code: every module is data. Rendered through
+                // the one shared hub like every other viewer.
+                com.tuxunqr.android.util.CodeRender
+                    .render(payload, "NOISE")
+            } else if (generatedFormat == "QR_CODE") {
                 var bmp = QrAndroid.matrixToBitmap(
                     QrCodec.encodeQrMatrix(payload, ecLevel = ecLevelOf(ecChoice)),
                     foreground = fgColorInt
@@ -638,9 +672,24 @@ fun CreateScreen(
                 }
             }
             CreateType.SECRET -> {
-                payload = com.tuxunqr.android.qr.SecretEnvelope
-                    .encrypt(secretText, secretPassword)
-                format = "QR_CODE"
+                if (secretFormNoise) {
+                    // The recorded payload is the envelope text
+                    // (encrypted) or the text itself (plain):
+                    // CodeRender re-derives the noise payload
+                    // from it, and the history entry reopens as
+                    // the same noise code.
+                    payload = if (secretNoiseEncrypt) {
+                        com.tuxunqr.android.qr.SecretEnvelope
+                            .encrypt(secretText, secretPassword)
+                    } else {
+                        secretText
+                    }
+                    format = "NOISE"
+                } else {
+                    payload = com.tuxunqr.android.qr.SecretEnvelope
+                        .encrypt(secretText, secretPassword)
+                    format = "QR_CODE"
+                }
             }
             CreateType.EVENT -> {
                 val begin = eventStartMs
@@ -662,6 +711,14 @@ fun CreateScreen(
         try {
             if (format == "QR_CODE") {
                 QrCodec.encodeQrMatrix(payload, ecLevel = ecLevelOf(ecChoice))
+            } else if (format == "NOISE") {
+                val (bytes, encrypted) =
+                    com.tuxunqr.android.qr.NoiseCode
+                        .payloadBytesFor(payload)
+                        ?: throw IllegalStateException("noise payload")
+                com.tuxunqr.android.qr.NoiseCode
+                    .encode(bytes, encrypted)
+                    ?: throw IllegalStateException("noise capacity")
             } else {
                 QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
             }
@@ -919,19 +976,90 @@ fun CreateScreen(
                             Field(
                                 value = secretText,
                                 onValueChange = { secretText = it },
-                                label = "要加密的內容",
+                                label = if (secretFormNoise &&
+                                    !secretNoiseEncrypt
+                                ) {
+                                    "要藏起來的內容"
+                                } else {
+                                    "要加密的內容"
+                                },
                                 multiLine = true
                             )
-                            Field(
-                                value = secretPassword,
-                                onValueChange = { secretPassword = it },
-                                label = "密碼"
-                            )
+                            Row(
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = !secretFormNoise,
+                                    onClick = {
+                                        com.tuxunqr.android.util
+                                            .Feedback.lightTap(context)
+                                        secretFormNoise = false
+                                    },
+                                    label = { Text("普通 QR") }
+                                )
+                                FilterChip(
+                                    selected = secretFormNoise,
+                                    onClick = {
+                                        com.tuxunqr.android.util
+                                            .Feedback.lightTap(context)
+                                        secretFormNoise = true
+                                    },
+                                    label = { Text("噪點碼") }
+                                )
+                            }
+                            if (secretFormNoise) {
+                                Row(
+                                    verticalAlignment =
+                                        Alignment.CenterVertically
+                                ) {
+                                    Switch(
+                                        checked = secretNoiseEncrypt,
+                                        onCheckedChange = {
+                                            com.tuxunqr.android.util
+                                                .Feedback.lightTap(context)
+                                            secretNoiseEncrypt = it
+                                        }
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "加密（需要密碼）",
+                                        style = MaterialTheme.typography
+                                            .bodyMedium
+                                    )
+                                }
+                            }
+                            if (!secretFormNoise || secretNoiseEncrypt) {
+                                Field(
+                                    value = secretPassword,
+                                    onValueChange = {
+                                        secretPassword = it
+                                    },
+                                    label = "密碼"
+                                )
+                            }
                             Text(
-                                "生成的是普通 QR：任何 App 都能掃，" +
-                                    "但看到的只是一串密文，只有知道" +
-                                    "密碼的人能解開。密碼和內容不會" +
-                                    "存進草稿或模板。",
+                                when {
+                                    !secretFormNoise ->
+                                        "生成的是普通 QR：任何 App " +
+                                            "都能掃，但看到的只是" +
+                                            "一串密文，只有知道密碼" +
+                                            "的人能解開。密碼和內容" +
+                                            "不會存進草稿或模板。"
+                                    secretNoiseEncrypt ->
+                                        "噪點碼沒有定位角，整幅是" +
+                                            "噪點樣方塊：別的掃碼 " +
+                                            "App 認不出這是碼，只有" +
+                                            "本 App 能讀，讀出後一樣" +
+                                            "要輸密碼。噪點碼裝得下" +
+                                            "的內容不多（最多約 " +
+                                            "244 個英文字節的明文）。"
+                                    else ->
+                                        "噪點碼不加密只有偽裝、" +
+                                            "沒有真加密：拿到本 " +
+                                            "App 的人掃了就能直接" +
+                                            "看內容，別拿它當保險箱。"
+                                },
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium
@@ -1137,7 +1265,11 @@ fun CreateScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                     }
-                    ZoomableCodeCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
+                    ZoomableCodeCard(
+                        bitmap = generatedBitmap,
+                        wide = com.tuxunqr.android.qr.ImageSizeLogic
+                            .isOneDimensional(generatedFormat)
+                    )
                     Spacer(Modifier.height(16.dp))
                     SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
                     if (com.tuxunqr.android.qr.ImageSizeLogic
@@ -1829,7 +1961,8 @@ fun QrViewScreen(
                 .normalizeHeightTier(barcodeHeightTier)
         )
     }
-    val isBarcode = format != null && format != "QR_CODE"
+    val isBarcode = format != null && format != "QR_CODE" &&
+        format != "NOISE"
     val bitmap = remember(text, format, barcodeHeight) {
         com.tuxunqr.android.util.CodeRender.render(
             text, format ?: "QR_CODE",
@@ -1837,7 +1970,16 @@ fun QrViewScreen(
         )
     }
     Scaffold(
-        topBar = { BackTopBar(if (isBarcode) "查看條碼" else "查看 QR 碼", onBack) },
+        topBar = {
+            BackTopBar(
+                when {
+                    format == "NOISE" -> "查看噪點碼"
+                    isBarcode -> "查看條碼"
+                    else -> "查看 QR 碼"
+                },
+                onBack
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(

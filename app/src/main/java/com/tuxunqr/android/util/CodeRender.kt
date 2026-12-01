@@ -27,6 +27,18 @@ object CodeRender {
         heightTier: String = com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
     ): Bitmap? = try {
         when (format) {
+            "NOISE" -> {
+                // The payload text stands for the noise payload
+                // (v1.0.108): an envelope text is the encrypted
+                // form, anything else is the plain form's text.
+                val (bytes, encrypted) =
+                    com.tuxunqr.android.qr.NoiseCode
+                        .payloadBytesFor(payload)
+                        ?: return null
+                val grid = com.tuxunqr.android.qr.NoiseCode
+                    .encode(bytes, encrypted) ?: return null
+                QrAndroid.noiseToBitmap(grid, modulePx = 16)
+            }
             "QR_CODE" -> QrAndroid.matrixToBitmap(
                 QrCodec.encodeQrMatrix(payload, size = 320, ecLevel = ecLevel)
             )

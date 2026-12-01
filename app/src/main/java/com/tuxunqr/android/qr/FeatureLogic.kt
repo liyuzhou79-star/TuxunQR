@@ -23,6 +23,7 @@ object BarcodeLogic {
         "CODE_39" -> "Code 39"
         "ITF" -> "ITF"
         "CODABAR" -> "Codabar"
+        "NOISE" -> "噪點碼"
         else -> format
     }
 
