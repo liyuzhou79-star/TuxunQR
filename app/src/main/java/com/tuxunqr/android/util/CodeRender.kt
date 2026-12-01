@@ -100,4 +100,35 @@ object CodeRender {
         canvas.restore()
         return out
     }
+
+    /**
+     * The one exit geometry for code images (v1.0.133): every
+     * save / share / print of a code bitmap goes through here,
+     * so no exit can privately change the aspect ratio or drop
+     * below the save-size floor. The native render is scaled to
+     * [ImageSizeLogic.targetDimensions] for [format] at [size]
+     * (the page's chosen save size, or the default where the
+     * page has no size choice), then the optional caption band
+     * is appended below — downward extension, never a stretch.
+     * Print callers pass no caption (print carries none, the
+     * standing rule); the print framework scales the result to
+     * the page proportionally.
+     */
+    fun exitBitmap(
+        code: Bitmap,
+        format: String,
+        size: Int,
+        heightTier: String =
+            com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER,
+        caption: String = ""
+    ): Bitmap {
+        val (w, h) = com.tuxunqr.android.qr.ImageSizeLogic
+            .targetDimensions(format, size, heightTier)
+        val scaled = if (code.width == w && code.height == h) {
+            code
+        } else {
+            Bitmap.createScaledBitmap(code, w, h, false)
+        }
+        return withCaption(scaled, caption)
+    }
 }

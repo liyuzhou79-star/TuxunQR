@@ -878,7 +878,16 @@ fun ResultScreen(
                                 .codeImageFileName(System.currentTimeMillis())
                             when (
                                 val result = Actions.saveBitmapToDownloads(
-                                    context, bmp, fileName
+                                    context,
+                                    com.tuxunqr.android.util.CodeRender
+                                        .exitBitmap(
+                                            bmp,
+                                            recreateFormat ?: "QR_CODE",
+                                            com.tuxunqr.android.qr
+                                                .ImageSizeLogic.DEFAULT_SIZE,
+                                            barcodeHeight
+                                        ),
+                                    fileName
                                 )
                             ) {
                                 is Actions.SaveImageResult.Ok ->
@@ -902,7 +911,18 @@ fun ResultScreen(
                         onClick = {
                             val bmp = recreateBitmap
                                 ?: return@FilledTonalButton
-                            if (!Actions.shareBitmap(context, bmp)) {
+                            if (!Actions.shareBitmap(
+                                    context,
+                                    com.tuxunqr.android.util.CodeRender
+                                        .exitBitmap(
+                                            bmp,
+                                            recreateFormat ?: "QR_CODE",
+                                            com.tuxunqr.android.qr
+                                                .ImageSizeLogic.DEFAULT_SIZE,
+                                            barcodeHeight
+                                        )
+                                )
+                            ) {
                                 scope.launch {
                                     snackbar.showSnackbar("分享沒能打開，請再試一次")
                                 }
@@ -915,7 +935,18 @@ fun ResultScreen(
                 FilledTonalButton(
                     onClick = {
                         val bmp = recreateBitmap ?: return@FilledTonalButton
-                        if (!com.tuxunqr.android.util.CodePrint.print(context, bmp)) {
+                        if (!com.tuxunqr.android.util.CodePrint.print(
+                                context,
+                                com.tuxunqr.android.util.CodeRender
+                                    .exitBitmap(
+                                        bmp,
+                                        recreateFormat ?: "QR_CODE",
+                                        com.tuxunqr.android.qr
+                                            .ImageSizeLogic.DEFAULT_SIZE,
+                                        barcodeHeight
+                                    )
+                            )
+                        ) {
                             scope.launch {
                                 snackbar.showSnackbar("打印沒能打開，請再試一次")
                             }

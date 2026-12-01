@@ -1306,10 +1306,9 @@ fun CreateScreen(
                                 val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                                 when (val result = Actions.saveBitmapToDownloads(
                                     context,
-                                    com.tuxunqr.android.util.CodeRender.withCaption(
-                                        bmp.scaledForSave(
-                                            generatedFormat, saveSize, barcodeHeight
-                                        ), caption
+                                    com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                        bmp, generatedFormat, saveSize,
+                                        barcodeHeight, caption
                                     ),
                                     fileName
                                 )) {
@@ -1335,7 +1334,10 @@ fun CreateScreen(
                                 if (!Actions.shareBitmap(
                                         context,
                                         com.tuxunqr.android.util.CodeRender
-                                            .withCaption(bmp, caption)
+                                            .exitBitmap(
+                                                bmp, generatedFormat, saveSize,
+                                                barcodeHeight, caption
+                                            )
                                     )
                                 ) {
                                     scope.launch {
@@ -1352,9 +1354,10 @@ fun CreateScreen(
                         onClick = {
                             com.tuxunqr.android.util.Feedback.lightTap(context)
                             val bmp = generatedBitmap ?: return@FilledTonalButton
-                            val toPrint = bmp.scaledForSave(
-                                generatedFormat, saveSize, barcodeHeight
-                            )
+                            val toPrint = com.tuxunqr.android.util.CodeRender
+                                .exitBitmap(
+                                    bmp, generatedFormat, saveSize, barcodeHeight
+                                )
                             if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
                                 scope.launch {
                                     snackbar.showSnackbar("打印沒能打開，請再試一次")
@@ -1418,9 +1421,11 @@ fun CreateScreen(
                                     val ok = bmp != null && Actions
                                         .saveBitmapToDownloads(
                                             context,
-                                            bmp.scaledForSave(
-                                                format, saveSize, barcodeHeight
-                                            ),
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                ),
                                             FileNames.codeImageFileName(now, index)
                                         ) is Actions.SaveImageResult.Ok
                                     if (ok) saved++ else failed++
@@ -1451,8 +1456,8 @@ fun CreateScreen(
                             >()
                         sharingAll = true
                         scope.launch {
-                            // Same render channel as save-all
-                            // (render + scaledForSave); batch images
+                            // Same exit channel as save-all
+                            // (render + exitBitmap); batch images
                             // carry no caption, same as batch saves.
                             val shared = kotlinx.coroutines.withContext(
                                 kotlinx.coroutines.Dispatchers.IO
@@ -1461,9 +1466,13 @@ fun CreateScreen(
                                     renderCodeBitmap(
                                         item.payload, format,
                                         ecLevelOf(ecChoice), barcodeHeight
-                                    )?.scaledForSave(
-                                        format, saveSize, barcodeHeight
-                                    )
+                                    )?.let { rendered ->
+                                        com.tuxunqr.android.util.CodeRender
+                                            .exitBitmap(
+                                                rendered, format, saveSize,
+                                                barcodeHeight
+                                            )
+                                    }
                                 }
                                 bitmaps.size == okItems.size &&
                                     Actions.shareBitmaps(context, bitmaps)
@@ -1538,18 +1547,6 @@ private fun renderCodeBitmap(
 ): Bitmap? = com.tuxunqr.android.util.CodeRender.render(
     payload, format, ecLevel, heightTier
 )
-
-/** Scale a rendered bitmap to the chosen save size (aspect kept). */
-private fun Bitmap.scaledForSave(
-    format: String,
-    saveSize: Int,
-    heightTier: String = com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
-): Bitmap {
-    val (w, h) = com.tuxunqr.android.qr.ImageSizeLogic
-        .targetDimensions(format, saveSize, heightTier)
-    return if (width == w && height == h) this
-    else Bitmap.createScaledBitmap(this, w, h, false)
-}
 
 /** Save-size chip row shared by the single and batch result areas. */
 @Composable
@@ -1663,9 +1660,11 @@ private fun BatchResultCard(
                                 when (
                                     val result = Actions.saveBitmapToDownloads(
                                         context,
-                                        bmp.scaledForSave(
-                                            format, saveSize, barcodeHeight
-                                        ),
+                                        com.tuxunqr.android.util.CodeRender
+                                            .exitBitmap(
+                                                bmp, format, saveSize,
+                                                barcodeHeight
+                                            ),
                                         fileName
                                     )
                                 ) {
@@ -1687,7 +1686,15 @@ private fun BatchResultCard(
                             onClick = {
                                 com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = bitmap ?: return@FilledTonalButton
-                                if (!Actions.shareBitmap(context, bmp)) {
+                                if (!Actions.shareBitmap(
+                                        context,
+                                        com.tuxunqr.android.util.CodeRender
+                                            .exitBitmap(
+                                                bmp, format, saveSize,
+                                                barcodeHeight
+                                            )
+                                    )
+                                ) {
                                     scope.launch {
                                         snackbar.showSnackbar("分享沒能打開，請再試一次")
                                     }
@@ -1704,9 +1711,11 @@ private fun BatchResultCard(
                             val bmp = bitmap ?: return@FilledTonalButton
                             if (!com.tuxunqr.android.util.CodePrint.print(
                                     context,
-                                    bmp.scaledForSave(
-                                        format, saveSize, barcodeHeight
-                                    )
+                                    com.tuxunqr.android.util.CodeRender
+                                        .exitBitmap(
+                                            bmp, format, saveSize,
+                                            barcodeHeight
+                                        )
                                 )
                             ) {
                                 scope.launch {
@@ -2070,12 +2079,11 @@ fun QrViewScreen(
                         val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
                         when (val result = Actions.saveBitmapToDownloads(
                             context,
-                            com.tuxunqr.android.util.CodeRender.withCaption(
-                                bmp.scaledForSave(
-                                    format ?: "QR_CODE",
-                                    com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
-                                    barcodeHeight
-                                ),
+                            com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                bmp,
+                                format ?: "QR_CODE",
+                                com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                                barcodeHeight,
                                 caption
                             ),
                             fileName
@@ -2100,7 +2108,14 @@ fun QrViewScreen(
                         val bmp = bitmap ?: return@FilledTonalButton
                         if (!Actions.shareBitmap(
                                 context,
-                                com.tuxunqr.android.util.CodeRender.withCaption(bmp, caption)
+                                com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                    bmp,
+                                    format ?: "QR_CODE",
+                                    com.tuxunqr.android.qr.ImageSizeLogic
+                                        .DEFAULT_SIZE,
+                                    barcodeHeight,
+                                    caption
+                                )
                             )
                         ) {
                             scope.launch {
@@ -2117,11 +2132,13 @@ fun QrViewScreen(
                 onClick = {
                     com.tuxunqr.android.util.Feedback.lightTap(context)
                     val bmp = bitmap ?: return@FilledTonalButton
-                    val toPrint = bmp.scaledForSave(
-                        format ?: "QR_CODE",
-                        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
-                        barcodeHeight
-                    )
+                    val toPrint = com.tuxunqr.android.util.CodeRender
+                        .exitBitmap(
+                            bmp,
+                            format ?: "QR_CODE",
+                            com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                            barcodeHeight
+                        )
                     if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
                         scope.launch {
                             snackbar.showSnackbar("打印沒能打開，請再試一次")
