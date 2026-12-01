@@ -1,5 +1,7 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.qr.FormatNames
+
 /**
  * History list logic: headline stats, the format dimension and the
  * combined filter. Pure JVM so the numbers the page shows are
@@ -30,6 +32,44 @@ object HistoryLogic {
         favorites = entries.count { it.favorite },
         today = entries.count { it.timestamp >= todayStartMs }
     )
+
+    /** One row of the format distribution: a format and its count. */
+    data class FormatCount(
+        val format: String,
+        val displayName: String,
+        val count: Int
+    )
+
+    /**
+     * Per-format counts over the FULL history (the stats card's
+     * scope, same as [stats] and the 7-day chart — never the
+     * filtered list view). Every entry belongs to exactly one
+     * bucket: a null/blank format (only possible in old imported
+     * data) joins the QR bucket — the same reading [FormatNames]
+     * gives it everywhere else, so the card never shows two rows
+     * with the same name. Sorted by count descending; ties keep
+     * first-appearance order (entries arrive newest first).
+     * Invariant: the counts sum to entries.size.
+     */
+    fun formatDistribution(entries: List<HistoryEntry>): List<FormatCount> {
+        val counts = LinkedHashMap<String, Int>()
+        for (entry in entries) {
+            val key = entry.format?.takeIf { it.isNotBlank() } ?: "QR_CODE"
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+        // sortedByDescending is stable, so equal counts stay in
+        // first-appearance order.
+        return counts.entries
+            .map { (format, count) ->
+                FormatCount(format, FormatNames.displayName(format), count)
+            }
+            .sortedByDescending { it.count }
+    }
+
+    /** Distribution bar fraction: 0 when there is nothing to scale against. */
+    fun distributionFraction(count: Int, max: Int): Float =
+        if (max <= 0 || count <= 0) 0f
+        else (count.toFloat() / max.toFloat()).coerceIn(0f, 1f)
 
     /**
      * Formats actually present in the history, newest entry first,

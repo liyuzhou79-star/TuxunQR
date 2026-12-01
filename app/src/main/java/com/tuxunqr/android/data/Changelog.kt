@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.79",
+            section(
+                "新功能",
+                "歷史頁的統計卡下面加了「格式分布」：你掃過、做過的碼按格式分開數——QR 碼多少條、EAN-13 多少條、Data Matrix 多少條……按數量從多到少排，帶長度條，一眼看出你最常用哪種碼。和統計卡上面的總數、近七天圖一樣，這裡數的是全部歷史，不受下面篩選影響"
+            )
+        ),
+        entry(
             "1.0.78",
             section(
                 "新功能",

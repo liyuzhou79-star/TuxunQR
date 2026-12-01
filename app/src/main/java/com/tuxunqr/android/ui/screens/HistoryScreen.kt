@@ -194,6 +194,12 @@ fun HistoryScreen(
     val weekSeries = remember(entries, dayStarts) {
         com.tuxunqr.android.data.HistoryChartLogic.dailySeries(entries, dayStarts)
     }
+    // Format distribution over the full history — the stats
+    // card's scope, same as stats and the 7-day chart; the
+    // filters below never narrow it (v1.0.79).
+    val formatDist = remember(entries) {
+        com.tuxunqr.android.data.HistoryLogic.formatDistribution(entries)
+    }
     val formatOptions = com.tuxunqr.android.data.HistoryLogic.distinctFormats(entries)
     // A format filter whose format no longer exists falls back to all.
     val effectiveFormat = formatFilter?.takeIf { it in formatOptions }
@@ -441,6 +447,13 @@ fun HistoryScreen(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     WeeklyChart(weekSeries)
+                    if (formatDist.isNotEmpty()) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        FormatDistribution(formatDist)
+                    }
                 }
             }
             OutlinedTextField(
@@ -1036,6 +1049,67 @@ private fun WeeklyChart(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Per-format counts under the weekly chart, inside the same
+ *  stats card. All numbers come from HistoryLogic; this only
+ *  lays out one labelled horizontal bar per format. */
+@Composable
+private fun FormatDistribution(
+    dist: List<com.tuxunqr.android.data.HistoryLogic.FormatCount>
+) {
+    val max = dist.maxOfOrNull { it.count } ?: 0
+    val barColor = MaterialTheme.colorScheme.primary
+    val summary = dist.joinToString("、") { "${it.displayName} ${it.count} 條" }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { contentDescription = "格式分布：$summary" },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "格式分布",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        dist.forEach { row ->
+            val target =
+                com.tuxunqr.android.data.HistoryLogic.distributionFraction(row.count, max)
+            val fraction by animateFloatAsState(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 300),
+                label = "formatBar"
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    row.displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(92.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                            .height(10.dp)
+                            .background(barColor, RoundedCornerShape(5.dp))
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "${row.count}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
