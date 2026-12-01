@@ -124,7 +124,12 @@ class ScanConfirmTracker {
         )
 
         private val TWO_DIMENSIONAL = setOf(
-            "QR_CODE", "DATA_MATRIX", "AZTEC", "PDF_417"
+            "QR_CODE", "DATA_MATRIX", "AZTEC", "PDF_417",
+            // The noise code (v1.0.109) is a 2D symbology whose
+            // own validation chain (RS + magic + CRC, plus GCM
+            // when encrypted) is stricter than a bare QR read;
+            // the 2-hit tier is more than enough.
+            "NOISE"
         )
 
         const val REQUIRED_1D = 3

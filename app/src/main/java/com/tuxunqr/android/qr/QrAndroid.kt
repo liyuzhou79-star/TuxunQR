@@ -87,6 +87,57 @@ object QrAndroid {
     }
 
     /**
+     * The camera-side noise attempt (v1.0.109): centre square of
+     * a Y plane, downscaled to at most 720 px on the side, fed to
+     * the same sampler as still images. The returned code carries
+     * the centre square's corners as its points, so the freeze
+     * marker lands mid-code (the square is centred, so its centre
+     * is the frame centre at any rotation). Null on any failure —
+     * the analyzer treats it as just another empty frame.
+     */
+    fun noiseFromYPlane(
+        bytes: ByteArray,
+        width: Int,
+        height: Int
+    ): DecodedCode? {
+        return try {
+            val side = minOf(width, height)
+            if (side < 100) return null
+            val xOff = (width - side) / 2
+            val yOff = (height - side) / 2
+            var step = 1
+            while (side / step > 720) step++
+            val outSide = side / step
+            val gray = IntArray(outSide * outSide)
+            for (y in 0 until outSide) {
+                for (x in 0 until outSide) {
+                    gray[y * outSide + x] =
+                        bytes[(yOff + y * step) * width +
+                            (xOff + x * step)].toInt() and 0xFF
+                }
+            }
+            val decoded = NoiseCode.decodeFromPixels(
+                gray, outSide, outSide
+            ) ?: return null
+            val cx = width / 2f
+            val cy = height / 2f
+            val half = side / 2f
+            val points = listOf(
+                (cx - half) to (cy - half),
+                (cx + half) to (cy - half),
+                (cx - half) to (cy + half),
+                (cx + half) to (cy + half)
+            )
+            DecodedCode(
+                decoded.toText(), NoiseCode.FORMAT_NAME,
+                points = points
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
      * The noise-code fallback for still images (v1.0.108): runs
      * only after the whole ZXing chain found nothing, on the same
      * pixels, converted to luminance. A hit becomes a DecodedCode

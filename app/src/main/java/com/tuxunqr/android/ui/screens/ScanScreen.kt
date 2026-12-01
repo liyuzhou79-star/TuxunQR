@@ -1777,7 +1777,35 @@ private fun CameraPreview(
                                 frameIndex,
                                 reportLuminance
                             )
-                            val rawHit = capture?.code
+                            // Noise codes are invisible to the
+                            // ZXing chain: every 32nd frame takes
+                            // a sampler pass over the centre
+                            // square instead (v1.0.109). The
+                            // cadence is a multiple of the decode
+                            // plan's 4-frame rhythm and inside
+                            // the tracker's 64-frame gap budget,
+                            // so two sampler hits 32 frames apart
+                            // confirm exactly like two QR reads.
+                            var hitCapture = capture
+                            if (rawHit == null && capture != null &&
+                                frameIndex % 32L == 16L
+                            ) {
+                                val noise = QrAndroid.noiseFromYPlane(
+                                    capture.yPlane,
+                                    capture.width,
+                                    capture.height
+                                )
+                                if (noise != null) {
+                                    hitCapture = QrAndroid.FrameCapture(
+                                        noise,
+                                        capture.yPlane,
+                                        capture.width,
+                                        capture.height,
+                                        capture.rotationDegrees
+                                    )
+                                }
+                            }
+                            val rawHit = hitCapture?.code
                             if (rawHit != null) {
                                 // Any raw hit — even one still
                                 // being confirmed — means a code
@@ -1795,9 +1823,9 @@ private fun CameraPreview(
                             // travels with the code (v1.0.102): the
                             // freeze confirmation shows THIS frame.
                             if (confirmTracker.onFrame(rawHit) != null &&
-                                capture != null
+                                hitCapture != null
                             ) {
-                                decodedRef.value(capture)
+                                decodedRef.value(hitCapture)
                             }
                         }
                     } else {
