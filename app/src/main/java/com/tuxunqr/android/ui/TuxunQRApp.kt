@@ -163,7 +163,8 @@ fun TuxunQRApp() {
                 classifyContent(decoded.text, decoded.format),
                 decoded.format,
                 entry.id,
-                decoded.metadata
+                decoded.metadata,
+                freshDecode = true
             )
         )
     }
@@ -403,7 +404,8 @@ fun TuxunQRApp() {
                                     classifyContent(decoded.text, decoded.format),
                                     decoded.format,
                                     entryId,
-                                    decoded.metadata
+                                    decoded.metadata,
+                                    freshDecode = true
                                 )
                             )
                         },
@@ -441,6 +443,8 @@ fun TuxunQRApp() {
                             content = screen.content,
                             format = screen.format,
                             metadata = screen.metadata,
+                            autoOpenPayment = settings.autoOpenPaymentCode &&
+                                screen.freshDecode,
                             onBack = { back() },
                             onScanAgain = { navigate(Screen.Scan) },
                             onEditAsText = { text ->

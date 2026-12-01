@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +82,11 @@ fun ResultScreen(
      *  draft's saved choice); adjustable on this page without
      *  writing back to the draft. */
     barcodeHeightTier: String =
-        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
+        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER,
+    /** Payment auto-open (v1.0.105): the App passes true only when
+     *  the user's opt-in setting is on AND this result is a fresh
+     *  decode; the jump then happens once, on entry. */
+    autoOpenPayment: Boolean = false
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -126,6 +131,50 @@ fun ResultScreen(
         effectiveFormat, content.raw
     )
 
+    // Payment collection code, if this content is one (v1.0.104).
+    val paymentKind = remember(content.raw) {
+        com.tuxunqr.android.qr.PaymentCodeLogic.detect(content.raw)
+    }
+
+    // The banner button and the auto-open share this one action:
+    // Alipay jumps straight to the payment page through its
+    // published entry; WeChat / UnionPay only open the app (no
+    // public direct entry exists), and a missing app is reported
+    // honestly instead of faked.
+    fun runPaymentAction() {
+        val kind = paymentKind ?: return
+        val ok = when (kind) {
+            com.tuxunqr.android.qr.PaymentCodeLogic.Kind.ALIPAY ->
+                Actions.openAlipayPayment(context, content.raw)
+            com.tuxunqr.android.qr.PaymentCodeLogic.Kind.WECHAT ->
+                Actions.openApp(context, "com.tencent.mm")
+            com.tuxunqr.android.qr.PaymentCodeLogic.Kind.UNIONPAY ->
+                Actions.openApp(context, "com.unionpay")
+        }
+        if (!ok) {
+            scope.launch {
+                snackbar.showSnackbar(
+                    when (kind) {
+                        com.tuxunqr.android.qr.PaymentCodeLogic
+                            .Kind.ALIPAY ->
+                            "沒有裝支付寶，或這個版本不支持這樣打開"
+                        com.tuxunqr.android.qr.PaymentCodeLogic
+                            .Kind.WECHAT -> "沒有裝微信"
+                        com.tuxunqr.android.qr.PaymentCodeLogic
+                            .Kind.UNIONPAY -> "沒有裝雲閃付"
+                    }
+                )
+            }
+        }
+    }
+
+    // Auto-open fires once per fresh result, never on recomposition
+    // or when a result is reopened from history (the App only sets
+    // the flag for fresh decodes with the setting on).
+    LaunchedEffect(content.raw) {
+        if (autoOpenPayment && paymentKind != null) runPaymentAction()
+    }
+
     Scaffold(
         topBar = { BackTopBar("掃描結果", onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
@@ -152,9 +201,6 @@ fun ResultScreen(
             // Payment collection codes get a banner of their own
             // (v1.0.104): what it is, what the button will do, and
             // an honest failure message when the app is missing.
-            val paymentKind = remember(content.raw) {
-                com.tuxunqr.android.qr.PaymentCodeLogic.detect(content.raw)
-            }
             if (paymentKind != null) {
                 val isAlipay = paymentKind ==
                     com.tuxunqr.android.qr.PaymentCodeLogic.Kind.ALIPAY
@@ -210,31 +256,7 @@ fun ResultScreen(
                             onClick = {
                                 com.tuxunqr.android.util.Feedback
                                     .lightTap(context)
-                                val ok = when {
-                                    isAlipay -> Actions
-                                        .openAlipayPayment(
-                                            context, content.raw
-                                        )
-                                    isWechat -> Actions.openApp(
-                                        context, "com.tencent.mm"
-                                    )
-                                    else -> Actions.openApp(
-                                        context, "com.unionpay"
-                                    )
-                                }
-                                if (!ok) {
-                                    scope.launch {
-                                        snackbar.showSnackbar(
-                                            when {
-                                                isAlipay ->
-                                                    "沒有裝支付寶，或這個" +
-                                                        "版本不支持這樣打開"
-                                                isWechat -> "沒有裝微信"
-                                                else -> "沒有裝雲閃付"
-                                            }
-                                        )
-                                    }
-                                }
+                                runPaymentAction()
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {

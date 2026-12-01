@@ -20,7 +20,12 @@ sealed interface Screen {
         /** Decoder metadata of the just-finished decode (v1.0.85);
          *  only fresh decodes carry it — results reopened from
          *  history leave it empty and show no scan-info section. */
-        val metadata: Map<String, String> = emptyMap()
+        val metadata: Map<String, String> = emptyMap(),
+        /** True when this result came straight from a decode (scan
+         *  or import), false when reopened from history. Gates the
+         *  payment auto-open (v1.0.105): reopening an old payment
+         *  code must never jump anywhere by itself. */
+        val freshDecode: Boolean = false
     ) : Screen
     data class Create(
         val prefill: String? = null,

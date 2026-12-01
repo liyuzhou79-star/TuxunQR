@@ -29,7 +29,9 @@ data class SettingsSnapshot(
     /** Added in v1.0.67; raw stored value, see AppearanceLogic. */
     val appearanceMode: String = "SYSTEM",
     /** Added in v1.0.75; see ScanDedupGate. */
-    val continuousDedupeOnce: Boolean = false
+    val continuousDedupeOnce: Boolean = false,
+    /** Added in v1.0.105; see PaymentCodeLogic. */
+    val autoOpenPaymentCode: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("theme", theme ?: JSONObject.NULL)
@@ -47,6 +49,7 @@ data class SettingsSnapshot(
         put("startDestination", startDestination)
         put("appearanceMode", appearanceMode)
         put("continuousDedupeOnce", continuousDedupeOnce)
+        put("autoOpenPaymentCode", autoOpenPaymentCode)
     }
 
     companion object {
@@ -99,7 +102,10 @@ data class SettingsSnapshot(
                 appearanceMode = obj.optString("appearanceMode", "SYSTEM"),
                 // Backups written before v1.0.75 have no such key:
                 // fall back to the setting's own default (off).
-                continuousDedupeOnce = obj.optBoolean("continuousDedupeOnce", false)
+                continuousDedupeOnce = obj.optBoolean("continuousDedupeOnce", false),
+                // Backups written before v1.0.105 have no such key:
+                // fall back to the setting's own default (off).
+                autoOpenPaymentCode = obj.optBoolean("autoOpenPaymentCode", false)
             )
         }
     }

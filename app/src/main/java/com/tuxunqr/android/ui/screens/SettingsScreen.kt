@@ -240,7 +240,7 @@ fun SettingsScanScreen(
             }
             ListItem(
                 headlineContent = { Text("掃描習慣") },
-                supportingContent = { Text("自動複製、自動打開網址、連續掃描保存與去重") },
+                supportingContent = { Text("自動複製、自動打開網址、支付碼自動打開、連續掃描保存與去重") },
                 leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -263,6 +263,7 @@ fun SettingsScanHabitsScreen(
 ) {
     var autoCopy by remember { mutableStateOf(settings.autoCopyOnScan) }
     var autoOpen by remember { mutableStateOf(settings.autoOpenUrlOnScan) }
+    var autoOpenPayment by remember { mutableStateOf(settings.autoOpenPaymentCode) }
     var contSave by remember { mutableStateOf(settings.continuousAutoSave) }
     var dedupeOnce by remember { mutableStateOf(settings.continuousDedupeOnce) }
     Scaffold(topBar = { BackTopBar("掃描習慣", onBack) }) { padding ->
@@ -289,6 +290,15 @@ fun SettingsScanHabitsScreen(
                 onCheckedChange = {
                     autoOpen = it
                     settings.autoOpenUrlOnScan = it
+                }
+            )
+            SwitchRow(
+                title = "掃到支付碼自動打開",
+                subtitle = "識別到微信、支付寶或雲閃付收款碼後，自動打開對應的 App 去付款；默認關，免得被假碼誘導自動跳到付款頁",
+                checked = autoOpenPayment,
+                onCheckedChange = {
+                    autoOpenPayment = it
+                    settings.autoOpenPaymentCode = it
                 }
             )
             SwitchRow(
