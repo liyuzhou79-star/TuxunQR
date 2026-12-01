@@ -114,6 +114,16 @@ fun ResultScreen(
             onUnlocked = { plain ->
                 unlockedContent =
                     com.tuxunqr.android.qr.classifyContent(plain, format)
+                // One clear notice per unlock session (v1.0.122),
+                // shown before any exit can happen: from here on
+                // the page shows plaintext, and anything copied or
+                // shared leaves the password's protection. It does
+                // not block or ask again.
+                scope.launch {
+                    snackbar.showSnackbar(
+                        "已解開：下面是明文，複製或分享出去就不再受密碼保護"
+                    )
+                }
             }
         )
         return
@@ -199,7 +209,17 @@ fun ResultScreen(
     // or when a result is reopened from history (the App only sets
     // the flag for fresh decodes with the setting on).
     LaunchedEffect(content.raw) {
-        if (autoOpenPayment && paymentKind != null) runPaymentAction()
+        // Plaintext that came out of an unlock never auto-opens
+        // (v1.0.122): the effect re-runs when the content swaps
+        // from envelope to plaintext, and the user tapped to
+        // *view*, not to open — a payment link inside an envelope
+        // must not leave the page by itself. The manual payment
+        // banner stays available.
+        if (autoOpenPayment && unlockedContent == null &&
+            paymentKind != null
+        ) {
+            runPaymentAction()
+        }
     }
 
     Scaffold(
