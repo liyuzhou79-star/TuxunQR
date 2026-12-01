@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -202,14 +203,15 @@ fun ThemeCard(
  * and the snackbar. Pinned entries lead the history list.
  */
 @Composable
-fun PinSection(pinned: Boolean, onToggle: (Boolean) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
+fun PinSection(
+    pinned: Boolean,
+    onToggle: (Boolean) -> Unit,
+    bare: Boolean = false
+) {
+    // bare (v1.0.102): render the row without its own card, for
+    // hosts that group this section into a shared card (the
+    // result page's 「這條記錄」 group).
+    val row: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -238,6 +240,19 @@ fun PinSection(pinned: Boolean, onToggle: (Boolean) -> Unit) {
             )
         }
     }
+    if (bare) {
+        row()
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            row()
+        }
+    }
 }
 
 /**
@@ -249,17 +264,27 @@ fun PinSection(pinned: Boolean, onToggle: (Boolean) -> Unit) {
  * The caller owns persistence and the snackbar.
  */
 @Composable
-fun NoteSection(note: String, onSave: (String) -> Unit) {
+fun NoteSection(
+    note: String,
+    onSave: (String) -> Unit,
+    bare: Boolean = false
+) {
     var editing by remember { mutableStateOf(false) }
-    Card(
-        onClick = { editing = true },
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    // bare (v1.0.102): the same column without its own card; the
+    // tap-to-edit moves onto the column itself.
+    val body: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (bare) {
+                        Modifier.clickable { editing = true }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(16.dp)
+        ) {
             Text(
                 "備註",
                 style = MaterialTheme.typography.labelLarge,
@@ -275,6 +300,20 @@ fun NoteSection(note: String, onSave: (String) -> Unit) {
             } else {
                 Text(note, style = MaterialTheme.typography.bodyMedium)
             }
+        }
+    }
+    if (bare) {
+        body()
+    } else {
+        Card(
+            onClick = { editing = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            body()
         }
     }
     if (editing) {

@@ -88,10 +88,51 @@ object QrAndroid {
         onLuminance: ((Int) -> Unit)? = null
     ): DecodedCode? {
         return try {
+            decodeFrame(image, tryInverted, frameIndex, onLuminance)?.code
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * One analysed camera frame and what the decoder found in
+     * it (v1.0.102): the tight Y plane the decode actually read
+     * — the freeze-frame confirmation displays THIS frame's
+     * image, never a neighbour — plus the display rotation the
+     * plane needs to appear upright.
+     */
+    class FrameCapture(
+        val code: DecodedCode?,
+        val yPlane: ByteArray,
+        val width: Int,
+        val height: Int,
+        val rotationDegrees: Int
+    )
+
+    /** [decodeImageProxy] that also hands back the frame itself. */
+    fun decodeImageProxyWithFrame(
+        image: ImageProxy,
+        tryInverted: Boolean = true,
+        frameIndex: Long = 0L,
+        onLuminance: ((Int) -> Unit)? = null
+    ): FrameCapture? {
+        return try {
             decodeFrame(image, tryInverted, frameIndex, onLuminance)
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Render a tightly packed Y plane as a grayscale bitmap. */
+    fun yPlaneToBitmap(bytes: ByteArray, width: Int, height: Int): Bitmap {
+        val pixels = IntArray(width * height)
+        for (i in pixels.indices) {
+            val v = bytes[i].toInt() and 0xFF
+            pixels[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        return bitmap
     }
 
     private fun decodeFrame(
@@ -99,7 +140,7 @@ object QrAndroid {
         tryInverted: Boolean,
         frameIndex: Long,
         onLuminance: ((Int) -> Unit)?
-    ): DecodedCode? {
+    ): FrameCapture? {
         val plane = image.planes.firstOrNull() ?: return null
         val width = image.width
         val height = image.height
@@ -147,6 +188,12 @@ object QrAndroid {
         // The attempt sequence itself is QrCodec.decodeFromYPlane
         // (v1.0.87): pure JVM, so the drill tests exercise the
         // exact production code instead of a replica.
-        return QrCodec.decodeFromYPlane(bytes, width, height, tryInverted, frameIndex)
+        val code = QrCodec.decodeFromYPlane(bytes, width, height, tryInverted, frameIndex)
+        val rotation = try {
+            image.imageInfo.rotationDegrees
+        } catch (e: Exception) {
+            0
+        }
+        return FrameCapture(code, bytes, width, height, rotation)
     }
 }

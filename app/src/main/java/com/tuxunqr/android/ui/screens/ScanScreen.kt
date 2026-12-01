@@ -29,8 +29,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +52,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,6 +61,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Create
@@ -72,6 +77,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,10 +102,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -268,6 +281,73 @@ fun ScanScreen(
     var batchExpanded by remember { mutableStateOf(false) }
     var flashItem by remember { mutableStateOf<DecodedCode?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
+    // Freeze-frame confirmation (v1.0.102, single mode only):
+    // a confirmed hit freezes its own frame with a marker on the
+    // code; nothing is recorded until the user taps the confirm
+    // button. freezePending covers the off-thread build so a
+    // second hit cannot start a second freeze.
+    var frozen by remember { mutableStateOf<FrozenScan?>(null) }
+    var freezePending by remember { mutableStateOf(false) }
+
+    fun beginFreeze(capture: QrAndroid.FrameCapture) {
+        val confirmed = capture.code ?: return
+        if (freezePending || frozen != null || successCode != null) return
+        freezePending = true
+        scope.launch {
+            val built = withContext(Dispatchers.Default) {
+                buildFrozenFrame(capture, confirmed, useFrontCamera)
+            }
+            freezePending = false
+            if (built != null) {
+                frozen = built
+                // The success feedback belongs to the moment the
+                // code is recognised — the freeze appearing —
+                // not to the later confirm tap.
+                Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
+            }
+        }
+    }
+
+    fun cancelFreeze() {
+        if (frozen == null) return
+        frozen = null
+        Feedback.lightTap(context)
+    }
+
+    fun confirmFrozen() {
+        val state = frozen ?: return
+        val decoded = state.codes[state.selectedIndex]
+        frozen = null
+        Feedback.lightTap(context)
+        // The single-mode tail of handleDecoded, run only now
+        // that the user confirmed: habit switches fire here,
+        // never at decode time.
+        if (autoCopyOnScan) {
+            Actions.copyText(context, decoded.text)
+        }
+        val content = classifyContent(decoded.text, decoded.format)
+        if (autoOpenUrlOnScan && content is ScanContent.Url &&
+            Actions.openUrl(context, content.url)
+        ) {
+            onRecord(decoded)
+            successCode = decoded
+            scope.launch {
+                snackbar.showSnackbar("已自動打開網址，並存進歷史")
+                delay(600)
+                successCode = null
+            }
+            return
+        }
+        successCode = decoded
+        scope.launch {
+            delay(450)
+            onSingleResult(decoded)
+        }
+    }
+
+    BackHandler(enabled = frozen != null) {
+        cancelFreeze()
+    }
     // One gate decides what joins the batch (v1.0.75): the
     // 3-second anti-jitter window, or — with the dedupe-once
     // habit on — once per batch. The skip count is mirrored
@@ -567,7 +647,8 @@ fun ScanScreen(
                 else CameraSelector.DEFAULT_BACK_CAMERA,
                 bindKey = bindKey,
                 torchOn = torchOn,
-                enabled = continuous || successCode == null,
+                enabled = continuous ||
+                    (successCode == null && frozen == null && !freezePending),
                 invertScan = invertScan,
                 powerSaveScan = powerSaveScan,
                 onBindState = { bindState = it },
@@ -585,7 +666,19 @@ fun ScanScreen(
                         }
                     }
                 },
-                onFrameDecoded = { handleDecoded(it) }
+                onFrameDecoded = { capture ->
+                    val code = capture.code
+                    if (code != null) {
+                        if (continuous) {
+                            // Continuous mode keeps the direct
+                            // flow: the batch bar is its
+                            // confirmation point (design card).
+                            handleDecoded(code)
+                        } else {
+                            beginFreeze(capture)
+                        }
+                    }
+                }
             )
             // Gesture layer: pinch to zoom, tap to focus.
             Box(
@@ -702,11 +795,15 @@ fun ScanScreen(
             )
         }
 
-        // Top bar + continuous toggle over the preview
+        // Top bar + continuous toggle over the preview. The fixed
+        // 40dp top padding became the real status-bar inset plus
+        // a small gap (v1.0.102): 40dp overshot on short status
+        // bars and undershot on tall ones.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 40.dp, start = 8.dp, end = 8.dp)
+                .statusBarsPadding()
+                .padding(top = 4.dp, start = 8.dp, end = 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = {
@@ -872,7 +969,6 @@ fun ScanScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("1×", color = Color.White, style = MaterialTheme.typography.labelMedium)
                     Slider(
                         value = rig.zoom,
                         onValueChange = { setZoom(it) },
@@ -881,57 +977,76 @@ fun ScanScreen(
                             activeTrackColor = scanAccent,
                             thumbColor = scanAccent
                         ),
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                             .semantics { contentDescription = "掃描縮放" }
                     )
+                    // The readout is the CURRENT zoom (v1.0.102);
+                    // it used to show the maximum, which read as
+                    // if the camera were already zoomed in.
                     Text(
-                        "${(rig.maxZoom * 10).roundToInt() / 10f}×",
+                        "${(rig.zoom * 10).roundToInt() / 10f}×",
                         color = Color.White,
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
-            // FlowRow, not Row: at large font sizes the four controls
-            // wrap onto two lines instead of squeezing each other out.
-            androidx.compose.foundation.layout.FlowRow(
+            // One quiet row of round icon buttons with small
+            // labels (v1.0.102): the four wide tonal capsules
+            // were the loudest thing on the page. Same four
+            // actions, same order, nothing removed.
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.Top
             ) {
-                FilledTonalButton(onClick = openGallery) {
-                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("相冊導入")
-                }
+                ScanControlButton(
+                    icon = Icons.Filled.PhotoLibrary,
+                    label = "相冊導入",
+                    onClick = openGallery
+                )
                 if (hasPermission) {
                     if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
-                        FilledTonalButton(onClick = { manualTorch(!torchOn) }) {
-                            Icon(
-                                if (torchOn) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
-                                contentDescription = null
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (torchOn) "關手電筒" else "手電筒")
+                        ScanControlButton(
+                            icon = if (torchOn) Icons.Filled.FlashlightOn
+                            else Icons.Filled.FlashlightOff,
+                            label = if (torchOn) "關手電筒" else "手電筒",
+                            onClick = { manualTorch(!torchOn) }
+                        )
+                    }
+                    ScanControlButton(
+                        icon = Icons.Filled.Cameraswitch,
+                        label = "切換",
+                        onClick = {
+                            val nextFront = !useFrontCamera
+                            useFrontCamera = nextFront
+                            torchOn = false
+                            autoTorch.reset()
+                            onScanMemoryChange(continuous, nextFront)
                         }
-                    }
-                    FilledTonalButton(onClick = {
-                        val nextFront = !useFrontCamera
-                        useFrontCamera = nextFront
-                        torchOn = false
-                        autoTorch.reset()
-                        onScanMemoryChange(continuous, nextFront)
-                    }) {
-                        Icon(Icons.Filled.Cameraswitch, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("切換")
-                    }
+                    )
                 }
-                FilledTonalButton(onClick = onOpenHistory) {
-                    Icon(Icons.Filled.History, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("歷史")
-                }
+                ScanControlButton(
+                    icon = Icons.Filled.History,
+                    label = "歷史",
+                    onClick = onOpenHistory
+                )
             }
+        }
+
+        // The freeze layer sits above everything else on the
+        // page: while it is up, the live controls are unreachable
+        // and the only ways out are confirm, tap-elsewhere and
+        // the system back gesture/button.
+        frozen?.let { state ->
+            FrozenLayer(
+                frozen = state,
+                onSelect = { index ->
+                    frozen = state.copy(selectedIndex = index)
+                    Feedback.lightTap(context)
+                },
+                onConfirm = { confirmFrozen() },
+                onCancel = { cancelFreeze() }
+            )
         }
     }
 
@@ -1031,6 +1146,238 @@ fun ScanScreen(
                     TextButton(onClick = { confirmExit = false }) { Text("繼續掃") }
                 }
             }
+        )
+    }
+}
+
+/** A confirmed single-mode hit, frozen for the user to confirm. */
+private data class FrozenScan(
+    val bitmap: android.graphics.Bitmap,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val codes: List<DecodedCode>,
+    val selectedIndex: Int
+)
+
+/**
+ * Build the frozen frame off the UI thread (v1.0.102): run the
+ * multi-code decode on the confirming frame, then rotate (and,
+ * for the front camera, mirror) the Y plane into the upright
+ * orientation the preview shows, carrying every code's result
+ * points through the same transforms. The multi-decode only
+ * replaces the single marker when it re-finds the confirmed
+ * code among two or more — otherwise the freeze shows exactly
+ * the confirmed code, never a stranger.
+ */
+private fun buildFrozenFrame(
+    capture: QrAndroid.FrameCapture,
+    confirmed: DecodedCode,
+    frontCamera: Boolean
+): FrozenScan? {
+    return try {
+        val multi = com.tuxunqr.android.qr.QrCodec.decodeMultipleFromYPlane(
+            capture.yPlane, capture.width, capture.height, tryInverted = true
+        )
+        val codes = if (multi.size >= 2 && multi.any {
+                it.text == confirmed.text && it.format == confirmed.format
+            }
+        ) {
+            multi
+        } else {
+            listOf(confirmed)
+        }
+        var points = codes.map { it.points }
+        var bytes = capture.yPlane
+        var width = capture.width
+        var height = capture.height
+        // rotationDegrees is how far the sensor frame sits
+        // clockwise from upright; undo it with that many
+        // counter-clockwise quarter turns.
+        val cwTurns = ((capture.rotationDegrees / 90) % 4 + 4) % 4
+        val ccwTurns = (4 - cwTurns) % 4
+        repeat(ccwTurns) {
+            val rotated = com.tuxunqr.android.qr.FrameRotation
+                .rotateCounterClockwise(bytes, width, height)
+            points = points.map { list ->
+                list.map { (x, y) ->
+                    com.tuxunqr.android.qr.FreezeGeometry
+                        .rotateCcwPoint(x, y, width, height, 1)
+                }
+            }
+            bytes = rotated.bytes
+            width = rotated.width
+            height = rotated.height
+        }
+        if (frontCamera) {
+            val flipped = com.tuxunqr.android.qr.FrameFlip
+                .flipHorizontal(bytes, width, height)
+            points = points.map { list ->
+                list.map { (x, y) ->
+                    com.tuxunqr.android.qr.FreezeGeometry
+                        .flipX(x, width) to y
+                }
+            }
+            bytes = flipped.bytes
+            width = flipped.width
+            height = flipped.height
+        }
+        val bitmap = QrAndroid.yPlaneToBitmap(bytes, width, height)
+        val finalCodes = codes.mapIndexed { index, code ->
+            if (points[index] == code.points) {
+                code
+            } else {
+                code.copy(points = points[index])
+            }
+        }
+        val selected = finalCodes.indexOfFirst {
+            it.text == confirmed.text && it.format == confirmed.format
+        }.coerceAtLeast(0)
+        FrozenScan(bitmap, width, height, finalCodes, selected)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun FrozenLayer(
+    frozen: FrozenScan,
+    onSelect: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+    ) {
+        val containerW = maxWidth.value
+        val containerH = maxHeight.value
+        Image(
+            bitmap = frozen.bitmap.asImageBitmap(),
+            contentDescription = "定格畫面",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        // A tap anywhere else cancels; the markers and the
+        // confirm button are composed later, so they take
+        // their taps first.
+        Box(
+            modifier = Modifier.fillMaxSize().pointerInput(frozen) {
+                detectTapGestures { onCancel() }
+            }
+        )
+        frozen.codes.forEachIndexed { index, code ->
+            val centre = com.tuxunqr.android.qr.FreezeGeometry.centerOf(
+                code.points, frozen.imageWidth, frozen.imageHeight
+            )
+            val screen = com.tuxunqr.android.qr.FreezeGeometry.imageToContainer(
+                centre.first, centre.second,
+                frozen.imageWidth, frozen.imageHeight,
+                containerW, containerH
+            )
+            val selected = index == frozen.selectedIndex
+            val markerSize = if (selected) 40.dp else 32.dp
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (screen.first.dp.toPx() - markerSize.toPx() / 2)
+                                .roundToInt(),
+                            (screen.second.dp.toPx() - markerSize.toPx() / 2)
+                                .roundToInt()
+                        )
+                    }
+                    .size(markerSize)
+                    .background(Color(0xFF4CAF50), CircleShape)
+                    .border(
+                        if (selected) 3.dp else 2.dp,
+                        Color.White,
+                        CircleShape
+                    )
+                    .clickable { onSelect(index) }
+                    .semantics { contentDescription = "選擇這個碼" },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier.size(10.dp)
+                            .background(Color.White, CircleShape)
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val selectedCode = frozen.codes[frozen.selectedIndex]
+            Text(
+                selectedCode.text.replace("\n", " ").take(60),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .background(
+                        Color.Black.copy(alpha = 0.55f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                com.tuxunqr.android.qr.FormatNames.displayName(selectedCode.format),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.labelMedium
+            )
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .background(Color.White, CircleShape)
+                    .clickable { onConfirm() }
+                    .semantics { contentDescription = "確認" },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = Color(0xFF4CAF50),
+                    modifier = Modifier.size(44.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "點畫面其他地方取消",
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+    }
+}
+
+/** One bottom control: a round tonal icon button with a small
+ *  label under it (v1.0.102 visual simplification). */
+@Composable
+private fun ScanControlButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(52.dp),
+            shape = CircleShape
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium
         )
     }
 }
@@ -1298,11 +1645,23 @@ private fun CameraPreview(
     powerSaveScan: Boolean = false,
     onBindState: (CameraBindState) -> Unit,
     onLuminance: (Int) -> Unit,
-    onFrameDecoded: (DecodedCode) -> Unit
+    onFrameDecoded: (QrAndroid.FrameCapture) -> Unit
 ) {
     val context = LocalContext.current
     val previewView = remember {
-        PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            // COMPATIBLE (TextureView) instead of the default
+            // PERFORMANCE (SurfaceView): a SurfaceView lives on
+            // its own SurfaceFlinger layer, outside the Compose
+            // surface, so on the way back to the home page its
+            // last camera frame outlived the page transition and
+            // flashed over the home background (v1.0.102). A
+            // TextureView draws into the app's own surface and
+            // is destroyed with the page — no residue, no black
+            // flash, no delayed back.
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
     }
     rig.previewView = previewView
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -1367,12 +1726,13 @@ private fun CameraPreview(
                                 } else {
                                     null
                                 }
-                            val rawHit = QrAndroid.decodeImageProxy(
+                            val capture = QrAndroid.decodeImageProxyWithFrame(
                                 imageProxy,
                                 invertRef.value,
                                 frameIndex,
                                 reportLuminance
                             )
+                            val rawHit = capture?.code
                             if (rawHit != null) {
                                 // Any raw hit — even one still
                                 // being confirmed — means a code
@@ -1386,8 +1746,13 @@ private fun CameraPreview(
                             // The confirmation gate is the only
                             // road up: unconfirmed hits never reach
                             // the result page, history or feedback.
-                            confirmTracker.onFrame(rawHit)?.let { confirmed ->
-                                decodedRef.value(confirmed)
+                            // The capture of the confirming frame
+                            // travels with the code (v1.0.102): the
+                            // freeze confirmation shows THIS frame.
+                            if (confirmTracker.onFrame(rawHit) != null &&
+                                capture != null
+                            ) {
+                                decodedRef.value(capture)
                             }
                         }
                     } else {
@@ -1485,52 +1850,75 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
         label = "checkScale"
     )
     val dim = Color.Black.copy(alpha = 0.45f)
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth().weight(1f).background(dim))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.weight(1f).height(frameSize).background(dim))
-            Box(
-                modifier = Modifier
-                    .size(frameSize)
-                    .border(
-                        3.dp,
-                        frameColor.copy(alpha = if (success) 1f else breathFraction),
-                        RoundedCornerShape(24.dp)
-                    )
-            ) {
-                if (!success) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .offset(y = (frameSize - 6.dp) * lineFraction)
-                            .padding(horizontal = 14.dp)
-                            .background(frameColor.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
-                    )
-                } else {
-                    Icon(
-                        Icons.Filled.CheckCircle,
-                        contentDescription = "掃描成功",
-                        tint = Color(0xFF4CAF50),
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(72.dp)
-                            .scale(checkScale)
+    // One Canvas draws the dim, the frame and the scan line from
+    // ONE rounded-rect path (v1.0.102): the mask used to be four
+    // rectangles leaving a SQUARE hole behind a ROUNDED border,
+    // so the hole's corners poked out past the border's arcs —
+    // the nibbled corners in the user's screenshot. The scan
+    // line is clipped to the same path, so its ends follow the
+    // corners instead of crossing them.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val framePx = with(density) { frameSize.toPx() }
+        val left = (widthPx - framePx) / 2f
+        val top = (heightPx - framePx) / 2f
+        val cornerPx = with(density) { 24.dp.toPx() }
+        val borderColor = frameColor.copy(
+            alpha = if (success) 1f else breathFraction
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val holeRect = androidx.compose.ui.geometry.RoundRect(
+                left, top, left + framePx, top + framePx,
+                androidx.compose.ui.geometry.CornerRadius(cornerPx, cornerPx)
+            )
+            val holePath = Path().apply { addRoundRect(holeRect) }
+            val maskPath = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(0f, 0f, size.width, size.height))
+                addRoundRect(holeRect)
+            }
+            drawPath(maskPath, dim)
+            if (!success) {
+                clipPath(holePath) {
+                    val inset = 14.dp.toPx()
+                    val y = top + (framePx - 6.dp.toPx()) * lineFraction
+                    drawLine(
+                        color = frameColor.copy(alpha = 0.85f),
+                        start = Offset(left + inset, y),
+                        end = Offset(left + framePx - inset, y),
+                        strokeWidth = 3.dp.toPx()
                     )
                 }
             }
-            Box(modifier = Modifier.weight(1f).height(frameSize).background(dim))
-        }
-        Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).background(dim),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Text(
-                if (success) "掃描成功" else "將 QR 碼或條碼放入框內",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 16.dp)
+            drawRoundRect(
+                color = borderColor,
+                topLeft = Offset(left, top),
+                size = androidx.compose.ui.geometry.Size(framePx, framePx),
+                cornerRadius = androidx.compose.ui.geometry
+                    .CornerRadius(cornerPx, cornerPx),
+                style = Stroke(width = 3.dp.toPx())
             )
         }
+        if (success) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = "掃描成功",
+                tint = Color(0xFF4CAF50),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(72.dp)
+                    .scale(checkScale)
+            )
+        }
+        Text(
+            if (success) "掃描成功" else "將 QR 碼或條碼放入框內",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = with(density) { top.toDp() } + frameSize + 16.dp)
+        )
     }
 }

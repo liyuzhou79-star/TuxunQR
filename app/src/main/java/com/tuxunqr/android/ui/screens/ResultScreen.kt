@@ -10,17 +10,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,9 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.qr.ScanContent
@@ -41,6 +57,7 @@ import com.tuxunqr.android.util.Actions
 import kotlinx.coroutines.launch
 
 /** Shows a decoded payload and the actions that make sense for its type. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ResultScreen(
     content: ScanContent,
@@ -321,38 +338,71 @@ fun ResultScreen(
                 }
             }
 
-            // Pin toggle (v1.0.81): same gate as the note —
-            // only when this result is backed by a history entry.
-            if (pinned != null) {
+            // Pin (v1.0.81) and note (v1.0.51) share one group
+            // card, 「這條記錄」 (v1.0.102): they both act on the
+            // backing history entry, and as two floating cards
+            // they read as stray fragments of the action wall
+            // below. Either section alone still gets the card;
+            // neither means no card at all. Both render bare
+            // inside it, divided by a hairline.
+            if (pinned != null || note != null) {
                 Spacer(Modifier.height(20.dp))
-                com.tuxunqr.android.ui.components.PinSection(
-                    pinned = pinned,
-                    onToggle = { now ->
-                        onPinnedChange(now)
-                        scope.launch {
-                            snackbar.showSnackbar(
-                                if (now) "已置頂" else "已取消置頂"
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Column {
+                        Text(
+                            "這條記錄",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = 16.dp, top = 16.dp, end = 16.dp
+                            )
+                        )
+                        if (pinned != null) {
+                            com.tuxunqr.android.ui.components.PinSection(
+                                pinned = pinned,
+                                bare = true,
+                                onToggle = { now ->
+                                    onPinnedChange(now)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (now) "已置頂" else "已取消置頂"
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                        if (pinned != null && note != null) {
+                            androidx.compose.material3.HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                        if (note != null) {
+                            com.tuxunqr.android.ui.components.NoteSection(
+                                note = note,
+                                bare = true,
+                                onSave = { saved ->
+                                    onNoteChange(saved)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (saved.isBlank()) {
+                                                "備註已清除"
+                                            } else {
+                                                "備註已保存"
+                                            }
+                                        )
+                                    }
+                                }
                             )
                         }
                     }
-                )
-            }
-
-            // The entry's own note (v1.0.51): only when this
-            // result is backed by a history entry.
-            if (note != null) {
-                Spacer(Modifier.height(20.dp))
-                com.tuxunqr.android.ui.components.NoteSection(
-                    note = note,
-                    onSave = { saved ->
-                        onNoteChange(saved)
-                        scope.launch {
-                            snackbar.showSnackbar(
-                                if (saved.isBlank()) "備註已清除" else "備註已保存"
-                            )
-                        }
-                    }
-                )
+                }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -416,93 +466,106 @@ fun ResultScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryAction("再掃一個") { onScanAgain() }
-                // A bare phone number or email address can also be
-                // saved as a contact (a business card already has
-                // that as its primary action). ContactSaveLogic
-                // decides which types offer it.
-                val contactPrefill =
-                    com.tuxunqr.android.qr.ContactSaveLogic.prefillFor(content)
-                if (contactPrefill != null) {
-                    SecondaryAction("存為聯繫人") {
-                        if (!Actions.saveContactPrefill(context, contactPrefill)) {
-                            scope.launch {
-                                snackbar.showSnackbar("沒有找到聯繫人 App")
-                            }
+            // Secondary actions as an icon grid (v1.0.102): the
+            // wall of identical full-width capsules became small
+            // tiles — icon over label — so the primary action
+            // above is the page's one loud element. Every action
+            // from the capsule wall is here: same labels, same
+            // behaviour, same order.
+            // Recreate-the-same-code state (used by the 生成同款碼
+            // tile and its expansion below the grid).
+            var showRecreate by remember { mutableStateOf(false) }
+            var recreateBitmap by remember {
+                mutableStateOf<android.graphics.Bitmap?>(null)
+            }
+            var recreateWide by remember { mutableStateOf(false) }
+            var recreateFormat by remember {
+                mutableStateOf<String?>(null)
+            }
+            var barcodeHeight by remember {
+                mutableStateOf(
+                    com.tuxunqr.android.qr.ImageSizeLogic
+                        .normalizeHeightTier(barcodeHeightTier)
+                )
+            }
+            val tiles = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
+            tiles += Triple(Icons.Filled.QrCodeScanner, "再掃一個") {
+                onScanAgain()
+            }
+            // A bare phone number or email address can also be
+            // saved as a contact (a business card already has
+            // that as its primary action). ContactSaveLogic
+            // decides which types offer it.
+            val contactPrefill =
+                com.tuxunqr.android.qr.ContactSaveLogic.prefillFor(content)
+            if (contactPrefill != null) {
+                tiles += Triple(Icons.Filled.PersonAdd, "存為聯繫人") {
+                    if (!Actions.saveContactPrefill(context, contactPrefill)) {
+                        scope.launch {
+                            snackbar.showSnackbar("沒有找到聯繫人 App")
                         }
                     }
                 }
-                if (content is ScanContent.Wifi) {
-                    // Copy-password only exists when there is a
-                    // password: on an open network it would copy an
-                    // empty string and still claim success.
-                    content.password?.takeIf { it.isNotBlank() }?.let { password ->
-                        SecondaryAction("複製密碼") {
-                            Actions.copyText(context, password)
-                            scope.launch { snackbar.showSnackbar("密碼已複製") }
-                        }
-                    }
-                    SecondaryAction("打開系統 WiFi 設置") {
-                        Actions.openWifiSettings(context)
+            }
+            if (content is ScanContent.Wifi) {
+                // Copy-password only exists when there is a
+                // password: on an open network it would copy an
+                // empty string and still claim success.
+                content.password?.takeIf { it.isNotBlank() }?.let { password ->
+                    tiles += Triple(Icons.Filled.Key, "複製密碼") {
+                        Actions.copyText(context, password)
+                        scope.launch { snackbar.showSnackbar("密碼已複製") }
                     }
                 }
-                if (content !is ScanContent.PlainText) {
-                    // Copy-all copies the same human-readable text
-                    // the Share button below sends (ShareTextLogic,
-                    // the one assembly), not the raw machine payload
-                    // (v1.0.94). URLs pass through textFor verbatim,
-                    // so they still copy the raw address as before.
-                    SecondaryAction("複製全部") {
-                        Actions.copyText(
-                            context,
-                            com.tuxunqr.android.qr.ShareTextLogic.textFor(
-                                content, format, note ?: ""
-                            )
-                        )
-                        scope.launch { snackbar.showSnackbar("已複製") }
-                    }
+                tiles += Triple(Icons.Filled.Settings, "打開系統 WiFi 設置") {
+                    Actions.openWifiSettings(context)
                 }
-                SecondaryAction("分享") {
-                    // Structured results share human-readable lines
-                    // (ShareTextLogic, same fields as the card image);
-                    // text/URL keep sharing the raw payload verbatim.
-                    Actions.shareText(
+            }
+            if (content !is ScanContent.PlainText) {
+                // Copy-all copies the same human-readable text
+                // the Share button below sends (ShareTextLogic,
+                // the one assembly), not the raw machine payload
+                // (v1.0.94). URLs pass through textFor verbatim,
+                // so they still copy the raw address as before.
+                tiles += Triple(Icons.Filled.ContentCopy, "複製全部") {
+                    Actions.copyText(
                         context,
                         com.tuxunqr.android.qr.ShareTextLogic.textFor(
                             content, format, note ?: ""
                         )
                     )
+                    scope.launch { snackbar.showSnackbar("已複製") }
                 }
-                // Plain text / URL results can be carried into the
-                // create page's text form for a quick edit before
-                // making a new code — no copy/paste round trip.
-                // Structured types refill field-by-field through
-                // the history recreate flow instead.
-                val editableText =
-                    com.tuxunqr.android.qr.EditAsTextLogic.editableText(content)
-                if (editableText != null) {
-                    SecondaryAction("改一改再做一個") {
-                        onEditAsText(editableText)
-                    }
-                }
-                // Recreate the same code from the raw payload, so the
-                // user can show or forward the very code they scanned.
-                var showRecreate by remember { mutableStateOf(false) }
-                var recreateBitmap by remember {
-                    mutableStateOf<android.graphics.Bitmap?>(null)
-                }
-                var recreateWide by remember { mutableStateOf(false) }
-                var recreateFormat by remember {
-                    mutableStateOf<String?>(null)
-                }
-                var barcodeHeight by remember {
-                    mutableStateOf(
-                        com.tuxunqr.android.qr.ImageSizeLogic
-                            .normalizeHeightTier(barcodeHeightTier)
+            }
+            tiles += Triple(Icons.Filled.Share, "分享") {
+                // Structured results share human-readable lines
+                // (ShareTextLogic, same fields as the card image);
+                // text/URL keep sharing the raw payload verbatim.
+                Actions.shareText(
+                    context,
+                    com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                        content, format, note ?: ""
                     )
+                )
+            }
+            // Plain text / URL results can be carried into the
+            // create page's text form for a quick edit before
+            // making a new code — no copy/paste round trip.
+            // Structured types refill field-by-field through
+            // the history recreate flow instead.
+            val editableText =
+                com.tuxunqr.android.qr.EditAsTextLogic.editableText(content)
+            if (editableText != null) {
+                tiles += Triple(Icons.Filled.Edit, "改一改再做一個") {
+                    onEditAsText(editableText)
                 }
-                SecondaryAction(if (showRecreate) "收起同款碼" else "生成同款碼") {
+            }
+            // Recreate the same code from the raw payload, so the
+            // user can show or forward the very code they scanned.
+            tiles += Triple(
+                Icons.Filled.QrCode,
+                if (showRecreate) "收起同款碼" else "生成同款碼"
+            ) {
                     if (showRecreate) {
                         showRecreate = false
                     } else {
@@ -539,84 +602,7 @@ fun ResultScreen(
                         }
                     }
                 }
-                if (showRecreate && recreateBitmap != null) {
-                    ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
-                    if (com.tuxunqr.android.qr.ImageSizeLogic
-                            .isOneDimensional(recreateFormat)
-                    ) {
-                        BarcodeHeightRow(
-                            tier = barcodeHeight,
-                            onSelect = { tier ->
-                                barcodeHeight = tier
-                                val fmt = recreateFormat ?: return@BarcodeHeightRow
-                                scope.launch {
-                                    val bmp = kotlinx.coroutines.withContext(
-                                        kotlinx.coroutines.Dispatchers.IO
-                                    ) {
-                                        com.tuxunqr.android.util.CodeRender.render(
-                                            content.raw, fmt, heightTier = tier
-                                        )
-                                    }
-                                    if (bmp != null) recreateBitmap = bmp
-                                }
-                            }
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(
-                            onClick = {
-                                val bmp = recreateBitmap
-                                    ?: return@FilledTonalButton
-                                val fileName = com.tuxunqr.android.util.FileNames
-                                    .codeImageFileName(System.currentTimeMillis())
-                                when (
-                                    val result = Actions.saveBitmapToDownloads(
-                                        context, bmp, fileName
-                                    )
-                                ) {
-                                    is Actions.SaveImageResult.Ok ->
-                                        scope.launch {
-                                            snackbar.showSnackbar(
-                                                "已保存到下載目錄：${result.fileName}"
-                                            )
-                                        }
-                                    is Actions.SaveImageResult.Failed ->
-                                        scope.launch {
-                                            snackbar.showSnackbar(result.reason)
-                                        }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("保存同款碼") }
-                        FilledTonalButton(
-                            onClick = {
-                                val bmp = recreateBitmap
-                                    ?: return@FilledTonalButton
-                                if (!Actions.shareBitmap(context, bmp)) {
-                                    scope.launch {
-                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("分享同款碼") }
-                    }
-                    FilledTonalButton(
-                        onClick = {
-                            val bmp = recreateBitmap ?: return@FilledTonalButton
-                            if (!com.tuxunqr.android.util.CodePrint.print(context, bmp)) {
-                                scope.launch {
-                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) { Text("打印同款碼") }
-                }
-                SecondaryAction("存成圖片卡") {
+            tiles += Triple(Icons.Filled.Download, "存成圖片卡") {
                     scope.launch {
                         val bitmap = kotlinx.coroutines.withContext(
                             kotlinx.coroutines.Dispatchers.IO
@@ -646,7 +632,7 @@ fun ResultScreen(
                         }
                     }
                 }
-                SecondaryAction("分享圖片卡") {
+            tiles += Triple(Icons.Filled.Image, "分享圖片卡") {
                     scope.launch {
                         val bitmap = kotlinx.coroutines.withContext(
                             kotlinx.coroutines.Dispatchers.IO
@@ -665,6 +651,92 @@ fun ResultScreen(
                         }
                     }
                 }
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                tiles.forEach { (icon, label, action) ->
+                    ActionTile(icon = icon, label = label, onClick = action)
+                }
+            }
+            if (showRecreate && recreateBitmap != null) {
+                Spacer(Modifier.height(12.dp))
+                ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
+                if (com.tuxunqr.android.qr.ImageSizeLogic
+                        .isOneDimensional(recreateFormat)
+                ) {
+                    BarcodeHeightRow(
+                        tier = barcodeHeight,
+                        onSelect = { tier ->
+                            barcodeHeight = tier
+                            val fmt = recreateFormat ?: return@BarcodeHeightRow
+                            scope.launch {
+                                val bmp = kotlinx.coroutines.withContext(
+                                    kotlinx.coroutines.Dispatchers.IO
+                                ) {
+                                    com.tuxunqr.android.util.CodeRender.render(
+                                        content.raw, fmt, heightTier = tier
+                                    )
+                                }
+                                if (bmp != null) recreateBitmap = bmp
+                            }
+                        }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = recreateBitmap
+                                ?: return@FilledTonalButton
+                            val fileName = com.tuxunqr.android.util.FileNames
+                                .codeImageFileName(System.currentTimeMillis())
+                            when (
+                                val result = Actions.saveBitmapToDownloads(
+                                    context, bmp, fileName
+                                )
+                            ) {
+                                is Actions.SaveImageResult.Ok ->
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            "已保存到下載目錄：${result.fileName}"
+                                        )
+                                    }
+                                is Actions.SaveImageResult.Failed ->
+                                    scope.launch {
+                                        snackbar.showSnackbar(result.reason)
+                                    }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text("保存同款碼") }
+                    FilledTonalButton(
+                        onClick = {
+                            val bmp = recreateBitmap
+                                ?: return@FilledTonalButton
+                            if (!Actions.shareBitmap(context, bmp)) {
+                                scope.launch {
+                                    snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text("分享同款碼") }
+                }
+                FilledTonalButton(
+                    onClick = {
+                        val bmp = recreateBitmap ?: return@FilledTonalButton
+                        if (!com.tuxunqr.android.util.CodePrint.print(context, bmp)) {
+                            scope.launch {
+                                snackbar.showSnackbar("打印沒能打開，請再試一次")
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) { Text("打印同款碼") }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -772,15 +844,37 @@ private fun BigAction(label: String, onClick: () -> Unit) {
     }
 }
 
+/** One secondary-action tile in the icon grid (v1.0.102): a
+ *  tonal surface with the icon over a small centred label. The
+ *  label gets two lines — the longest (打開系統 WiFi 設置)
+ *  wraps instead of squeezing. */
 @Composable
-private fun SecondaryAction(label: String, onClick: () -> Unit) {
-    FilledTonalButton(
+private fun ActionTile(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .padding(vertical = 4.dp),
-        shape = MaterialTheme.shapes.extraLarge
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.width(80.dp).heightIn(min = 84.dp)
     ) {
-        Text(label)
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

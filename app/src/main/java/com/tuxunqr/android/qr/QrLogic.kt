@@ -36,7 +36,18 @@ data class DecodedCode(
      * design card), so results reopened from history carry an
      * empty map and the scan-info section stays hidden.
      */
-    val metadata: Map<String, String> = emptyMap()
+    val metadata: Map<String, String> = emptyMap(),
+    /**
+     * Where the decoder saw this code, as (x, y) points in the
+     * ORIGINAL frame's pixel coordinates (v1.0.102): every
+     * decode attempt maps its result points back through the
+     * transform it applied (rotation / crop / mirror), so the
+     * scan page's freeze-frame markers can sit on the code.
+     * Empty when the decoder reported no points. Like
+     * [metadata], a property of the decode event — never
+     * written into history.
+     */
+    val points: List<Pair<Float, Float>> = emptyList()
 )
 
 /** What a piece of scanned text means, with the fields actions need. */
@@ -194,6 +205,22 @@ object QrCodec {
     )
 
     /**
+     * A decode's result points carried back into the original
+     * image's coordinates (v1.0.102): [mapPoint] undoes whatever
+     * transform the winning attempt applied to its source
+     * (rotation, crop offset, mirror), so every decode path
+     * reports positions in one shared space — the space the
+     * freeze-frame markers are drawn in.
+     */
+    fun pointsOf(
+        result: Result,
+        mapPoint: (Float, Float) -> Pair<Float, Float> = { x, y -> x to y }
+    ): List<Pair<Float, Float>> {
+        val pts = result.resultPoints ?: return emptyList()
+        return pts.filterNotNull().map { mapPoint(it.x, it.y) }
+    }
+
+    /**
      * Decode a code from packed ARGB pixels. Pure JVM: safe to unit test.
      *
      * v1.0.101 (misreport-chain audit): a still image gets no
@@ -281,13 +308,17 @@ object QrCodec {
     private fun decodeChain(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val source = RGBLuminanceSource(width, height, pixels)
         val reader = MultiFormatReader().apply { setHints(decodeHints) }
-        fun attempt(makeBitmap: () -> BinaryBitmap): DecodedCode? {
+        fun attempt(
+            mapPoint: (Float, Float) -> Pair<Float, Float> = { x, y -> x to y },
+            makeBitmap: () -> BinaryBitmap
+        ): DecodedCode? {
             return try {
                 val result: Result = reader.decodeWithState(makeBitmap())
                 DecodedCode(
                     result.text,
                     result.barcodeFormat?.name ?: "QR_CODE",
-                    metadataOf(result)
+                    metadataOf(result),
+                    pointsOf(result, mapPoint)
                 )
             } catch (e: Exception) {
                 // try the next attempt
@@ -318,7 +349,7 @@ object QrCodec {
         }
         if (luminance != null && luminance.size == width * height) {
             var rotated = FrameRotation.Rotated(luminance, width, height)
-            repeat(3) {
+            repeat(3) { turn ->
                 rotated = FrameRotation.rotateCounterClockwise(
                     rotated.bytes, rotated.width, rotated.height
                 )
@@ -326,7 +357,12 @@ object QrCodec {
                     rotated.bytes, rotated.width, rotated.height,
                     0, 0, rotated.width, rotated.height, false
                 )
-                attempt { BinaryBitmap(HybridBinarizer(turned)) }?.let { return it }
+                val rw = rotated.width
+                val rh = rotated.height
+                val turns = turn + 1
+                attempt({ x, y ->
+                    FreezeGeometry.unrotateCcwPoint(x, y, rw, rh, turns)
+                }) { BinaryBitmap(HybridBinarizer(turned)) }?.let { return it }
             }
         }
         val rect = CenterCropLogic.centerRect(width, height)
@@ -339,8 +375,10 @@ object QrCodec {
                 )
             }
             val cropSource = RGBLuminanceSource(rect.width, rect.height, cropped)
-            attempt { BinaryBitmap(HybridBinarizer(cropSource)) }?.let { return it }
-            attempt { BinaryBitmap(HybridBinarizer(cropSource.invert())) }?.let { return it }
+            val cropMap: (Float, Float) -> Pair<Float, Float> =
+                { x, y -> (x + rect.left) to (y + rect.top) }
+            attempt(cropMap) { BinaryBitmap(HybridBinarizer(cropSource)) }?.let { return it }
+            attempt(cropMap) { BinaryBitmap(HybridBinarizer(cropSource.invert())) }?.let { return it }
         }
         // Mirrored pass (v1.0.88): same FrameFlip as the camera
         // path's MIRRORED attempt, on the luminance bytes already
@@ -353,8 +391,10 @@ object QrCodec {
                 flipped.bytes, flipped.width, flipped.height,
                 0, 0, flipped.width, flipped.height, false
             )
-            attempt { BinaryBitmap(HybridBinarizer(flipSource)) }?.let { return it }
-            attempt { BinaryBitmap(HybridBinarizer(flipSource.invert())) }?.let { return it }
+            val flipMap: (Float, Float) -> Pair<Float, Float> =
+                { x, y -> FreezeGeometry.flipX(x, width) to y }
+            attempt(flipMap) { BinaryBitmap(HybridBinarizer(flipSource)) }?.let { return it }
+            attempt(flipMap) { BinaryBitmap(HybridBinarizer(flipSource.invert())) }?.let { return it }
         }
         return null
     }
@@ -378,13 +418,17 @@ object QrCodec {
     ): DecodedCode? {
         if (width <= 0 || height <= 0 || bytes.size < width * height) return null
         val reader = MultiFormatReader().apply { setHints(cameraPlanHints) }
-        fun tryDecode(source: LuminanceSource): DecodedCode? {
+        fun tryDecode(
+            source: LuminanceSource,
+            mapPoint: (Float, Float) -> Pair<Float, Float> = { x, y -> x to y }
+        ): DecodedCode? {
             return try {
                 val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
                 DecodedCode(
                     result.text,
                     result.barcodeFormat?.name ?: "QR_CODE",
-                    metadataOf(result)
+                    metadataOf(result),
+                    pointsOf(result, mapPoint)
                 )
             } catch (e: Exception) {
                 null
@@ -417,7 +461,7 @@ object QrCodec {
                         // attempts with it.
                         try {
                             var rotated = FrameRotation.Rotated(bytes, width, height)
-                            repeat(3) {
+                            repeat(3) { turn ->
                                 rotated = FrameRotation.rotateCounterClockwise(
                                     rotated.bytes, rotated.width, rotated.height
                                 )
@@ -425,7 +469,15 @@ object QrCodec {
                                     rotated.bytes, rotated.width, rotated.height,
                                     0, 0, rotated.width, rotated.height, false
                                 )
-                                tryDecode(source)?.let { return it }
+                                // Points come back in the rotated
+                                // image's space; un-rotate them into
+                                // the frame's (v1.0.102).
+                                val rw = rotated.width
+                                val rh = rotated.height
+                                val turns = turn + 1
+                                tryDecode(source) { x, y ->
+                                    FreezeGeometry.unrotateCcwPoint(x, y, rw, rh, turns)
+                                }?.let { return it }
                             }
                         } catch (e: Exception) {
                             // best-effort attempt; the frame goes on
@@ -451,9 +503,16 @@ object QrCodec {
                                 null
                             }
                             if (cropped != null) {
-                                tryDecode(cropped)?.let { return it }
+                                // Crop points are relative to the
+                                // rect; shift them into the frame's
+                                // space (v1.0.102). Inversion does
+                                // not move pixels, so both passes
+                                // share the mapping.
+                                val cropMap: (Float, Float) -> Pair<Float, Float> =
+                                    { x, y -> (x + rect.left) to (y + rect.top) }
+                                tryDecode(cropped, cropMap)?.let { return it }
                                 if (tryInverted) {
-                                    tryDecode(cropped.invert())?.let { return it }
+                                    tryDecode(cropped.invert(), cropMap)?.let { return it }
                                 }
                             }
                         }
@@ -474,9 +533,14 @@ object QrCodec {
                                 flipped.bytes, flipped.width, flipped.height,
                                 0, 0, flipped.width, flipped.height, false
                             )
-                            tryDecode(source)?.let { return it }
+                            // Points come back in the flipped
+                            // image's space; mirror them back into
+                            // the frame's (v1.0.102).
+                            val flipMap: (Float, Float) -> Pair<Float, Float> =
+                                { x, y -> FreezeGeometry.flipX(x, width) to y }
+                            tryDecode(source, flipMap)?.let { return it }
                             if (tryInverted) {
-                                tryDecode(source.invert())?.let { return it }
+                                tryDecode(source.invert(), flipMap)?.let { return it }
                             }
                         } catch (e: Exception) {
                             // best-effort attempt; the frame goes on
@@ -497,6 +561,67 @@ object QrCodec {
             reader.reset()
         }
         return null
+    }
+
+    /**
+     * Every code in one camera frame (v1.0.102), for the
+     * freeze-frame multi-marker flow. The per-frame path stays
+     * single-result (decodeFromYPlane — cheaper, and the
+     * confirmation tracker only needs one stream); this runs
+     * once, on the confirming frame, when the page freezes.
+     *
+     * Measured basis: ZXing's GenericMultipleBarcodeReader
+     * under this app's hint set found all three codes (two QR
+     * + one EAN) in a synthetic 1280x720 frame, each with
+     * result points whose average lands within ~10 px of the
+     * code's true centre. Two sources are tried — plain and
+     * inverted — and merged (a white-on-black code only reads
+     * inverted); duplicates by (text + format) collapse. Points
+     * are reported in the frame's own coordinates (no transform
+     * is applied to these sources, so no mapping is needed).
+     * An empty list means "no code found", never an error.
+     */
+    fun decodeMultipleFromYPlane(
+        bytes: ByteArray,
+        width: Int,
+        height: Int,
+        tryInverted: Boolean = true
+    ): List<DecodedCode> {
+        if (width <= 0 || height <= 0 || bytes.size < width * height) return emptyList()
+        val reader = MultiFormatReader().apply { setHints(cameraPlanHints) }
+        val multi = com.google.zxing.multi.GenericMultipleBarcodeReader(reader)
+        fun run(source: LuminanceSource): List<DecodedCode> {
+            return try {
+                multi.decodeMultiple(BinaryBitmap(HybridBinarizer(source))).map { result ->
+                    DecodedCode(
+                        result.text,
+                        result.barcodeFormat?.name ?: "QR_CODE",
+                        metadataOf(result),
+                        pointsOf(result)
+                    )
+                }
+            } catch (e: Exception) {
+                emptyList()
+            } finally {
+                reader.reset()
+            }
+        }
+        val out = LinkedHashMap<Pair<String, String>, DecodedCode>()
+        try {
+            val plain = PlanarYUVLuminanceSource(
+                bytes, width, height, 0, 0, width, height, false
+            )
+            for (code in run(plain)) out[code.text to code.format] = code
+            if (tryInverted) {
+                val inverted = PlanarYUVLuminanceSource(
+                    bytes, width, height, 0, 0, width, height, false
+                ).invert()
+                for (code in run(inverted)) out[code.text to code.format] = code
+            }
+        } catch (e: Exception) {
+            // a failed multi pass just means fewer markers
+        }
+        return out.values.toList()
     }
 
     /** The camera path's hint set (moved here with [decodeFromYPlane], contents unchanged). */
