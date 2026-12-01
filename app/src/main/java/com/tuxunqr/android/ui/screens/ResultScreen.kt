@@ -448,8 +448,18 @@ fun ResultScreen(
                     }
                 }
                 if (content !is ScanContent.PlainText) {
+                    // Copy-all copies the same human-readable text
+                    // the Share button below sends (ShareTextLogic,
+                    // the one assembly), not the raw machine payload
+                    // (v1.0.94). URLs pass through textFor verbatim,
+                    // so they still copy the raw address as before.
                     SecondaryAction("複製全部") {
-                        Actions.copyText(context, content.raw)
+                        Actions.copyText(
+                            context,
+                            com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                                content, format, note ?: ""
+                            )
+                        )
                         scope.launch { snackbar.showSnackbar("已複製") }
                     }
                 }

@@ -1857,6 +1857,30 @@ fun QrViewScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.extraLarge
             ) { Text("打印") }
+            Spacer(Modifier.height(12.dp))
+            FilledTonalButton(
+                onClick = {
+                    // Copy-all (v1.0.94): the same human-readable
+                    // text the result page copies and shares — the
+                    // payload is classified back and run through
+                    // ShareTextLogic, the one assembly. Plain text
+                    // passes through verbatim; any failure falls
+                    // back to copying the raw text.
+                    val toCopy = try {
+                        com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                            com.tuxunqr.android.qr.classifyContent(text, format),
+                            format,
+                            note ?: ""
+                        )
+                    } catch (e: Exception) {
+                        text
+                    }
+                    Actions.copyText(context, toCopy)
+                    scope.launch { snackbar.showSnackbar("已複製") }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = MaterialTheme.shapes.extraLarge
+            ) { Text("複製全部") }
             Spacer(Modifier.height(24.dp))
         }
     }
