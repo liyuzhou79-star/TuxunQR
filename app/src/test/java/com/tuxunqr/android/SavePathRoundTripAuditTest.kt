@@ -10,8 +10,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
 
 /**
  * v1.0.130 audit: the save path is now a standing round-trip
@@ -56,21 +54,43 @@ class SavePathRoundTripAuditTest {
         return out
     }
 
+    /**
+     * Hand-rolled bilinear scaling, channel by channel — what a
+     * smooth rescaler does to a saved image. (java.awt would do
+     * this in one call on a desktop JVM, but Android unit tests
+     * compile without it; the arithmetic here is the same
+     * interpolation, and the drill only needs a faithful smooth
+     * rescale, not a specific library's rounding.)
+     */
     private fun scaleBilinear(
         px: IntArray, sw: Int, sh: Int, dw: Int, dh: Int
     ): IntArray {
-        val src = BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB)
-        src.setRGB(0, 0, sw, sh, px, 0, sw)
-        val dst = BufferedImage(dw, dh, BufferedImage.TYPE_INT_ARGB)
-        val g = dst.createGraphics()
-        g.setRenderingHint(
-            RenderingHints.KEY_INTERPOLATION,
-            RenderingHints.VALUE_INTERPOLATION_BILINEAR
-        )
-        g.drawImage(src, 0, 0, dw, dh, null)
-        g.dispose()
         val out = IntArray(dw * dh)
-        dst.getRGB(0, 0, dw, dh, out, 0, dw)
+        for (y in 0 until dh) {
+            val fy = ((y + 0.5) * sh / dh - 0.5)
+                .coerceIn(0.0, (sh - 1).toDouble())
+            val y0 = fy.toInt()
+            val y1 = minOf(y0 + 1, sh - 1)
+            val wy = fy - y0
+            for (x in 0 until dw) {
+                val fx = ((x + 0.5) * sw / dw - 0.5)
+                    .coerceIn(0.0, (sw - 1).toDouble())
+                val x0 = fx.toInt()
+                val x1 = minOf(x0 + 1, sw - 1)
+                val wx = fx - x0
+                var packed = 0
+                for (shift in listOf(24, 16, 8, 0)) {
+                    fun ch(cx: Int, cy: Int) =
+                        (px[cy * sw + cx] ushr shift) and 0xFF
+                    val top = ch(x0, y0) * (1 - wx) + ch(x1, y0) * wx
+                    val bottom = ch(x0, y1) * (1 - wx) + ch(x1, y1) * wx
+                    val v = (top * (1 - wy) + bottom * wy)
+                        .toInt().coerceIn(0, 255)
+                    packed = packed or (v shl shift)
+                }
+                out[y * dw + x] = packed
+            }
+        }
         return out
     }
 
