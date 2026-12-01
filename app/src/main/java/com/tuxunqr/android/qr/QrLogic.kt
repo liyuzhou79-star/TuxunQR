@@ -427,6 +427,56 @@ object QrCodec {
         attempt { BinaryBitmap(HybridBinarizer(source)) }?.let { return it }
         attempt { BinaryBitmap(GlobalHistogramBinarizer(source)) }?.let { return it }
         attempt { BinaryBitmap(HybridBinarizer(source.invert())) }?.let { return it }
+        // v1.0.134 (screen-capture drill): the half-size looks,
+        // the same measured set the camera chain gained (see
+        // decodeFromYPlane). A still image is one-shot, so they
+        // run unconditionally, ahead of the rotated passes —
+        // screen captures and compressed prints are common
+        // imports. None of the looks moves a pixel; the points
+        // are scaled back into the image's space.
+        val nativeLuminance = try {
+            source.matrix
+        } catch (e: Exception) {
+            null
+        }
+        if (nativeLuminance != null && nativeLuminance.size == width * height) {
+            try {
+                val half = resampleLuminanceCentre(
+                    nativeLuminance, width, height, 0.5
+                )
+                if (half.width in 1 until width && half.height in 1 until height) {
+                    val sx = width.toFloat() / half.width
+                    val sy = height.toFloat() / half.height
+                    val halfMap: (Float, Float) -> Pair<Float, Float> =
+                        { x, y -> (x * sx) to (y * sy) }
+                    val halfSource = PlanarYUVLuminanceSource(
+                        half.bytes, half.width, half.height,
+                        0, 0, half.width, half.height, false
+                    )
+                    attempt(halfMap) {
+                        BinaryBitmap(HybridBinarizer(halfSource))
+                    }?.let { return it }
+                    attempt(halfMap) {
+                        BinaryBitmap(GlobalHistogramBinarizer(halfSource))
+                    }?.let { return it }
+                    val blurred = FrameEnhance.boxBlur3(
+                        nativeLuminance, width, height
+                    )
+                    val blurHalf = resampleLuminanceCentre(
+                        blurred, width, height, 0.5
+                    )
+                    val blurSource = PlanarYUVLuminanceSource(
+                        blurHalf.bytes, blurHalf.width, blurHalf.height,
+                        0, 0, blurHalf.width, blurHalf.height, false
+                    )
+                    attempt(halfMap) {
+                        BinaryBitmap(HybridBinarizer(blurSource))
+                    }?.let { return it }
+                }
+            } catch (e: Exception) {
+                // best-effort looks; the rotated passes still run
+            }
+        }
         // v1.0.87 drill: the pixel path used to stop at the three
         // attempts above — a sideways barcode photo or a small
         // centred code had no rotated / centre-crop pass here,
@@ -517,10 +567,16 @@ object QrCodec {
         val reader = MultiFormatReader().apply { setHints(cameraPlanHints) }
         fun tryDecode(
             source: LuminanceSource,
-            mapPoint: (Float, Float) -> Pair<Float, Float> = { x, y -> x to y }
+            mapPoint: (Float, Float) -> Pair<Float, Float> = { x, y -> x to y },
+            global: Boolean = false
         ): DecodedCode? {
             return try {
-                val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+                val result = reader.decodeWithState(
+                    BinaryBitmap(
+                        if (global) GlobalHistogramBinarizer(source)
+                        else HybridBinarizer(source)
+                    )
+                )
                 DecodedCode(
                     result.text,
                     result.barcodeFormat?.name ?: "QR_CODE",
@@ -541,6 +597,59 @@ object QrCodec {
                             bytes, width, height, 0, 0, width, height, false
                         )
                         tryDecode(source)?.let { return it }
+                        // v1.0.134 (screen-capture drill): three
+                        // extra looks, only on full-plan frames and
+                        // only when the plain look missed, so a
+                        // clean frame costs nothing extra. Measured
+                        // basis (Java chain, synthetic 1280x720
+                        // screen shots): the GlobalHistogram look
+                        // rescues Data Matrix under moire and
+                        // crushed contrast that the Hybrid look
+                        // misses outright (0/6 -> 6/6, 2/6 -> 6/6);
+                        // the half-size look rescues crushed Data
+                        // Matrix too and tops moire QR up to 6/6;
+                        // the blurred half-size look is the only
+                        // one that touches heavy moire at all
+                        // (QR 0/6 -> 3/6). None of the looks moves
+                        // a pixel — the half-size ones only scale
+                        // result points back into frame space.
+                        // Guarded like every extra attempt.
+                        if (frameIndex % DecodePlan.FULL_PLAN_EVERY == 0L) {
+                            tryDecode(source, global = true)?.let { return it }
+                            try {
+                                val half = resampleLuminanceCentre(
+                                    bytes, width, height, 0.5
+                                )
+                                if (half.width in 1 until width &&
+                                    half.height in 1 until height
+                                ) {
+                                    val sx = width.toFloat() / half.width
+                                    val sy = height.toFloat() / half.height
+                                    val halfMap: (Float, Float) -> Pair<Float, Float> =
+                                        { x, y -> (x * sx) to (y * sy) }
+                                    val halfSource = PlanarYUVLuminanceSource(
+                                        half.bytes, half.width, half.height,
+                                        0, 0, half.width, half.height, false
+                                    )
+                                    tryDecode(halfSource, halfMap)?.let { return it }
+                                    val blurred = FrameEnhance.boxBlur3(
+                                        bytes, width, height
+                                    )
+                                    val blurHalf = resampleLuminanceCentre(
+                                        blurred, width, height, 0.5
+                                    )
+                                    val blurSource = PlanarYUVLuminanceSource(
+                                        blurHalf.bytes, blurHalf.width,
+                                        blurHalf.height, 0, 0,
+                                        blurHalf.width, blurHalf.height, false
+                                    )
+                                    tryDecode(blurSource, halfMap)?.let { return it }
+                                }
+                            } catch (e: Exception) {
+                                // best-effort looks; the frame goes
+                                // on to the remaining attempts
+                            }
+                        }
                     }
                     DecodePlan.Attempt.ROTATED -> {
                         // The plain orientation already failed; try
@@ -572,9 +681,9 @@ object QrCodec {
                                 val rw = rotated.width
                                 val rh = rotated.height
                                 val turns = turn + 1
-                                tryDecode(source) { x, y ->
+                                tryDecode(source, mapPoint = { x, y ->
                                     FreezeGeometry.unrotateCcwPoint(x, y, rw, rh, turns)
-                                }?.let { return it }
+                                })?.let { return it }
                             }
                         } catch (e: Exception) {
                             // best-effort attempt; the frame goes on
