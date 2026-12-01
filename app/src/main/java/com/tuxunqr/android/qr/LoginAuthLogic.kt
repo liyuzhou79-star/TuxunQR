@@ -24,16 +24,38 @@ import java.net.URI
  *   from Telegram's own API documentation).
  * - Bilibili: host passport.bilibili.com with /qrcode/ in the
  *   path (the passport scan-login endpoints).
+ * - miHoYo (v1.0.124): host user.mihoyo.com with path
+ *   /qr_code_in_game.html and a ticket= parameter (the in-game
+ *   scan-login link; two real decoded samples sit in the
+ *   MHY_Scanner project's tests, and SIMNet's v1 handler parses
+ *   exactly this shape), or a /login-platform/ path prefix with
+ *   a tk= parameter (SIMNet's v2 handler reads tk/token_types
+ *   and posts them to scanQRLogin / confirmQRLogin).
+ * - WhatsApp (v1.0.124): host wa.me with path
+ *   /settings/linked_devices and a fragment of at least four
+ *   comma-separated parts — the current linked-device pairing
+ *   payload, per whatsmeow's makeQRData (ref, noise key,
+ *   identity key, adv secret, client type). The older bare
+ *   comma string without the wa.me prefix is not a link and is
+ *   deliberately not matched.
  *
  * Platforms whose login-code payloads could not be verified are
- * NOT in the table (Alipay, Taobao, Douyin, Weibo, miHoYo,
- * NetEase — no confirmed payload shape; Steam and WhatsApp login
- * codes do not carry a link at all). Misses are fine — an
- * unrecognised link simply lands on the normal result page —
- * false hits are not: every row pins host + path (+ parameter),
- * never a bare domain, so ordinary links from the same platforms
- * (qq.com pages, weixin articles, discord invites, t.me links)
- * never match.
+ * NOT in the table. Round two (v1.0.124) re-checked the rest:
+ * Taobao (generate/check endpoints on qrlogin.taobao.com are
+ * documented in DecryptLogin, but no verifiable decoded sample
+ * of the code content itself), Alipay (only the openauth OAuth
+ * endpoints are public; its own scan-login payload is not),
+ * Douyin and NetEase (no confirmed payload shape), Weibo (the
+ * login.sina.com.cn/sso/qrcode image/check endpoints are
+ * documented, but the code content itself is not), Steam (a
+ * challenge_url exists per steamguard-cli / JavaSteam docs,
+ * but its host/path shape could not be verified from a decoded
+ * sample). Misses are fine — an unrecognised link simply lands
+ * on the normal result page — false hits are not: every row
+ * pins host + path (+ parameter), never a bare domain, so
+ * ordinary links from the same platforms (qq.com pages, weixin
+ * articles, discord invites, t.me links, wa.me chat links,
+ * mihoyo.com pages) never match.
  */
 object LoginAuthLogic {
 
@@ -59,8 +81,26 @@ object LoginAuthLogic {
             host == "discord.com" && path.startsWith("/ra/") -> "Discord"
             host == "passport.bilibili.com" && path.contains("/qrcode/") ->
                 "嗶哩嗶哩"
+            host == "user.mihoyo.com" && path == "/qr_code_in_game.html" &&
+                hasQueryParam(uri, "ticket") -> "米哈遊"
+            host == "user.mihoyo.com" && path.startsWith("/login-platform/") &&
+                hasQueryParam(uri, "tk") -> "米哈遊"
+            host == "wa.me" && path == "/settings/linked_devices" &&
+                hasPairingFragment(uri) -> "WhatsApp"
             else -> null
         }
+    }
+
+    /**
+     * The WhatsApp pairing payload rides in the fragment as
+     * comma-separated key material (ref, noise key, identity
+     * key, adv secret, client type in the current format). A
+     * bare /settings/linked_devices link without that fragment
+     * is just a settings deep link, not a login code.
+     */
+    private fun hasPairingFragment(uri: URI): Boolean {
+        val fragment = uri.rawFragment ?: return false
+        return fragment.split(',').size >= 4
     }
 
     private fun hasQueryParam(uri: URI, name: String): Boolean {

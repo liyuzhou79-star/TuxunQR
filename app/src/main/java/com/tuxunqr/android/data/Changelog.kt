@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.124",
+            section(
+                "新功能",
+                "登錄授權碼多認兩家：米哈遊（原神、崩壞3、絕區零等遊戲裡的掃碼登錄）和 WhatsApp 關聯設備碼，掃到會進專門的說明頁，講清為什麼要在官方 App 裡確認",
+                "認得出的平台一共七家：微信、QQ、Discord、Telegram、嗶哩嗶哩、米哈遊、WhatsApp；認不出的照常進普通結果頁"
+            )
+        ),
+        entry(
             "1.0.123",
             section(
                 "優化",
