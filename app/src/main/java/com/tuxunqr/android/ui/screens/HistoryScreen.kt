@@ -118,6 +118,7 @@ fun HistoryScreen(
     onDelete: (HistoryEntry) -> Unit,
     onDeleteMany: (Set<Long>) -> Unit,
     onSetFavoriteMany: (Set<Long>, Boolean) -> Unit,
+    onSetPinnedMany: (Set<Long>, Boolean) -> Unit,
     onToggleFavorite: (HistoryEntry) -> Unit,
     onTogglePinned: (HistoryEntry) -> Unit,
     onClear: () -> Unit,
@@ -437,6 +438,22 @@ fun HistoryScreen(
                                 },
                                 enabled = selectedIds.isNotEmpty()
                             ) { Text("取消收藏") }
+                            TextButton(
+                                onClick = {
+                                    onSetPinnedMany(selectedIds, true)
+                                    selectedIds = emptySet()
+                                    selectMode = false
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) { Text("批量置頂") }
+                            TextButton(
+                                onClick = {
+                                    onSetPinnedMany(selectedIds, false)
+                                    selectedIds = emptySet()
+                                    selectMode = false
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) { Text("取消置頂") }
                         }
                     }
                 }

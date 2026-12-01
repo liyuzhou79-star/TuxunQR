@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.97",
+            section(
+                "新功能",
+                "歷史多選加了「批量置頂／取消置頂」：勾出一批一次全釘到列表最前，不用逐條長按。勾選裡有已置頂、有沒置頂的也沒關係，兩顆鈕各管一邊、只動需要動的那部分。和批量收藏一樣，做完自動退出多選"
+            )
+        ),
+        entry(
             "1.0.96",
             section(
                 "新功能",

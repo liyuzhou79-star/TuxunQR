@@ -442,6 +442,20 @@ class HistoryStore(context: Context) {
         return updated
     }
 
+    /**
+     * Pin (or unpin) several entries at once (multi-select,
+     * v1.0.97): the batch counterpart of [setPinned], shaped
+     * exactly like [setFavoriteMany] — one load/save round-trip
+     * through the shared [HistoryLogic.withPinned] transform, so
+     * the pinned flag is only ever written inside this store.
+     */
+    fun setPinnedMany(ids: Set<Long>, pinned: Boolean): List<HistoryEntry> {
+        if (ids.isEmpty()) return load()
+        val updated = HistoryLogic.withPinned(load(), ids, pinned)
+        save(updated)
+        return updated
+    }
+
     fun clear() {
         save(emptyList())
     }

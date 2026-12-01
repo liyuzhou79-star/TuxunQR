@@ -155,6 +155,28 @@ object HistoryLogic {
     }
 
     /**
+     * Batch pin/unpin result (v1.0.97): entries whose id is in
+     * [ids] get the [pinned] flag — the copy is exactly the one
+     * HistoryStore.setPinned applies to a single entry — and
+     * every other entry comes back untouched, in the same order.
+     * Each of the two batch buttons only moves its own subset:
+     * pinning skips entries already pinned (they keep the flag),
+     * unpinning skips entries never pinned. An empty [ids] set
+     * returns the list as-is. The store's batch write is this
+     * function plus one load/save round-trip.
+     */
+    fun withPinned(
+        entries: List<HistoryEntry>,
+        ids: Set<Long>,
+        pinned: Boolean
+    ): List<HistoryEntry> {
+        if (ids.isEmpty()) return entries
+        return entries.map {
+            if (it.id in ids) it.copy(pinned = pinned) else it
+        }
+    }
+
+    /**
      * Empty-state decision: no history at all is a different page
      * from "history exists but the filters hid all of it".
      */

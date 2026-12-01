@@ -633,6 +633,9 @@ fun TuxunQRApp() {
                         onSetFavoriteMany = { ids, fav ->
                             history = historyStore.setFavoriteMany(ids, fav)
                         },
+                        onSetPinnedMany = { ids, pin ->
+                            history = historyStore.setPinnedMany(ids, pin)
+                        },
                         onToggleFavorite = { entry ->
                             history = historyStore.toggleFavorite(entry.id)
                         },
