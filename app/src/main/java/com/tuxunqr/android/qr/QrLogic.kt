@@ -4,8 +4,10 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.MultiFormatWriter
+import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.Result
 import com.google.zxing.client.result.AddressBookParsedResult
@@ -195,27 +197,205 @@ object QrCodec {
     fun decodeFromPixels(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val source = RGBLuminanceSource(width, height, pixels)
         val reader = MultiFormatReader().apply { setHints(decodeHints) }
-        val attempts = listOf(
-            { BinaryBitmap(HybridBinarizer(source)) },
-            { BinaryBitmap(GlobalHistogramBinarizer(source)) },
-            { BinaryBitmap(HybridBinarizer(source.invert())) }
-        )
-        for (makeBitmap in attempts) {
-            try {
+        fun attempt(makeBitmap: () -> BinaryBitmap): DecodedCode? {
+            return try {
                 val result: Result = reader.decodeWithState(makeBitmap())
-                return DecodedCode(
+                DecodedCode(
                     result.text,
                     result.barcodeFormat?.name ?: "QR_CODE",
                     metadataOf(result)
                 )
             } catch (e: Exception) {
-                // try the next binarizer
+                // try the next attempt
+                null
             } finally {
                 reader.reset()
             }
         }
+        attempt { BinaryBitmap(HybridBinarizer(source)) }?.let { return it }
+        attempt { BinaryBitmap(GlobalHistogramBinarizer(source)) }?.let { return it }
+        attempt { BinaryBitmap(HybridBinarizer(source.invert())) }?.let { return it }
+        // v1.0.87 drill: the pixel path used to stop at the three
+        // attempts above — a sideways barcode photo or a small
+        // centred code had no rotated / centre-crop pass here,
+        // unlike the camera path (the drill's sideways EAN-13
+        // returned null). The extra passes run only when the
+        // classic three all missed (gallery import is one-shot,
+        // so the cost is fine) and reuse the camera path's proven
+        // machinery: byte-level rotation via FrameRotation —
+        // RGBLuminanceSource.rotateCounterClockwise() throws in
+        // ZXing 3.5.3, exactly like the YUV one did (v1.0.85) —
+        // and a hand-cut centre crop from CenterCropLogic's rect
+        // (no unverified library transform anywhere).
+        val luminance = try {
+            source.matrix
+        } catch (e: Exception) {
+            null
+        }
+        if (luminance != null && luminance.size == width * height) {
+            var rotated = FrameRotation.Rotated(luminance, width, height)
+            repeat(3) {
+                rotated = FrameRotation.rotateCounterClockwise(
+                    rotated.bytes, rotated.width, rotated.height
+                )
+                val turned = PlanarYUVLuminanceSource(
+                    rotated.bytes, rotated.width, rotated.height,
+                    0, 0, rotated.width, rotated.height, false
+                )
+                attempt { BinaryBitmap(HybridBinarizer(turned)) }?.let { return it }
+            }
+        }
+        val rect = CenterCropLogic.centerRect(width, height)
+        if (rect.width in 1 until width || rect.height in 1 until height) {
+            val cropped = IntArray(rect.width * rect.height)
+            for (y in 0 until rect.height) {
+                System.arraycopy(
+                    pixels, (rect.top + y) * width + rect.left,
+                    cropped, y * rect.width, rect.width
+                )
+            }
+            val cropSource = RGBLuminanceSource(rect.width, rect.height, cropped)
+            attempt { BinaryBitmap(HybridBinarizer(cropSource)) }?.let { return it }
+            attempt { BinaryBitmap(HybridBinarizer(cropSource.invert())) }?.let { return it }
+        }
         return null
     }
+
+    /**
+     * The camera decode-attempt sequence, as a pure function of
+     * the tightly packed Y plane (v1.0.87). It used to live inside
+     * QrAndroid's ImageProxy handling, where no unit test could
+     * reach it — the structural reason the dead ROTATED attempt
+     * of v1.0.85 survived so long. QrAndroid now only copies the
+     * plane out (its crash-safety contract) and delegates here,
+     * so the drill tests exercise this exact code. Attempts follow
+     * [DecodePlan]; hints are the camera set, unchanged.
+     */
+    fun decodeFromYPlane(
+        bytes: ByteArray,
+        width: Int,
+        height: Int,
+        tryInverted: Boolean = true,
+        frameIndex: Long = 0L
+    ): DecodedCode? {
+        if (width <= 0 || height <= 0 || bytes.size < width * height) return null
+        val reader = MultiFormatReader().apply { setHints(cameraPlanHints) }
+        fun tryDecode(source: LuminanceSource): DecodedCode? {
+            return try {
+                val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+                DecodedCode(
+                    result.text,
+                    result.barcodeFormat?.name ?: "QR_CODE",
+                    metadataOf(result)
+                )
+            } catch (e: Exception) {
+                null
+            } finally {
+                reader.reset()
+            }
+        }
+        try {
+            for (attempt in DecodePlan.attemptsFor(frameIndex, tryInverted)) {
+                when (attempt) {
+                    DecodePlan.Attempt.NORMAL -> {
+                        val source = PlanarYUVLuminanceSource(
+                            bytes, width, height, 0, 0, width, height, false
+                        )
+                        tryDecode(source)?.let { return it }
+                    }
+                    DecodePlan.Attempt.ROTATED -> {
+                        // The plain orientation already failed; try
+                        // the other three for sideways 1D barcodes.
+                        // The rotation is done on the bytes
+                        // themselves (FrameRotation):
+                        // PlanarYUVLuminanceSource cannot rotate —
+                        // its inherited rotateCounterClockwise()
+                        // always throws, which used to kill the
+                        // whole frame here and silently swallow the
+                        // CENTER_CROP and INVERTED attempts behind
+                        // this one (v1.0.85). The whole attempt is
+                        // guarded like CENTER_CROP, so one bad
+                        // orientation can never take the remaining
+                        // attempts with it.
+                        try {
+                            var rotated = FrameRotation.Rotated(bytes, width, height)
+                            repeat(3) {
+                                rotated = FrameRotation.rotateCounterClockwise(
+                                    rotated.bytes, rotated.width, rotated.height
+                                )
+                                val source = PlanarYUVLuminanceSource(
+                                    rotated.bytes, rotated.width, rotated.height,
+                                    0, 0, rotated.width, rotated.height, false
+                                )
+                                tryDecode(source)?.let { return it }
+                            }
+                        } catch (e: Exception) {
+                            // best-effort attempt; the frame goes on
+                            // to the remaining attempts
+                        }
+                    }
+                    DecodePlan.Attempt.CENTER_CROP -> {
+                        // Distant small code: decode the frame
+                        // centre (where the viewfinder sits) on its
+                        // own. Rect geometry is clamped by
+                        // CenterCropLogic; construction is still
+                        // guarded so a bad rect only skips this
+                        // pass, never the whole frame.
+                        val rect = CenterCropLogic.centerRect(width, height)
+                        if (rect.width in 1 until width || rect.height in 1 until height) {
+                            val cropped = try {
+                                PlanarYUVLuminanceSource(
+                                    bytes, width, height,
+                                    rect.left, rect.top, rect.width, rect.height,
+                                    false
+                                )
+                            } catch (e: Exception) {
+                                null
+                            }
+                            if (cropped != null) {
+                                tryDecode(cropped)?.let { return it }
+                                if (tryInverted) {
+                                    tryDecode(cropped.invert())?.let { return it }
+                                }
+                            }
+                        }
+                    }
+                    DecodePlan.Attempt.INVERTED -> {
+                        val inverted = PlanarYUVLuminanceSource(
+                            bytes, width, height, 0, 0, width, height, false
+                        ).invert()
+                        tryDecode(inverted)?.let { return it }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // one frame's failure is just "nothing decoded"
+            return null
+        } finally {
+            reader.reset()
+        }
+        return null
+    }
+
+    /** The camera path's hint set (moved here with [decodeFromYPlane], contents unchanged). */
+    private val cameraPlanHints = mapOf(
+        DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.POSSIBLE_FORMATS to listOf(
+            BarcodeFormat.QR_CODE,
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8,
+            BarcodeFormat.UPC_A,
+            BarcodeFormat.UPC_E,
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.CODE_93,
+            BarcodeFormat.ITF,
+            BarcodeFormat.CODABAR,
+            BarcodeFormat.DATA_MATRIX,
+            BarcodeFormat.AZTEC,
+            BarcodeFormat.PDF_417
+        )
+    )
 
     /** Render a BitMatrix into packed ARGB pixels (black on white). */
     fun matrixToPixels(matrix: BitMatrix, black: Int = 0xFF000000.toInt(), white: Int = 0xFFFFFFFF.toInt()): IntArray {

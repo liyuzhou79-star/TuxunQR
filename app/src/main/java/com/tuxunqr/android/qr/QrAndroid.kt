@@ -4,36 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.camera.core.ImageProxy
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.LuminanceSource
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.BitMatrix
-import com.google.zxing.common.HybridBinarizer
 
 /** Android-side bridges between camera/gallery frames and [QrCodec]. */
 object QrAndroid {
-
-    private val cameraHints = mapOf(
-        DecodeHintType.TRY_HARDER to true,
-        DecodeHintType.POSSIBLE_FORMATS to listOf(
-            BarcodeFormat.QR_CODE,
-            BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E,
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.CODE_93,
-            BarcodeFormat.ITF,
-            BarcodeFormat.CODABAR,
-            BarcodeFormat.DATA_MATRIX,
-            BarcodeFormat.AZTEC,
-            BarcodeFormat.PDF_417
-        )
-    )
 
     fun matrixToBitmap(
         matrix: BitMatrix,
@@ -170,97 +144,9 @@ object QrAndroid {
             }
         }
 
-        val reader = MultiFormatReader().apply { setHints(cameraHints) }
-        fun tryDecode(source: LuminanceSource): DecodedCode? {
-            return try {
-                val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
-                DecodedCode(
-                    result.text,
-                    result.barcodeFormat?.name ?: "QR_CODE",
-                    QrCodec.metadataOf(result)
-                )
-            } catch (e: Exception) {
-                null
-            } finally {
-                reader.reset()
-            }
-        }
-        try {
-            for (attempt in DecodePlan.attemptsFor(frameIndex, tryInverted)) {
-                when (attempt) {
-                    DecodePlan.Attempt.NORMAL -> {
-                        val source = PlanarYUVLuminanceSource(
-                            bytes, width, height, 0, 0, width, height, false
-                        )
-                        tryDecode(source)?.let { return it }
-                    }
-                    DecodePlan.Attempt.ROTATED -> {
-                        // The plain orientation already failed; try the
-                        // other three for sideways 1D barcodes. The
-                        // rotation is done on the bytes themselves
-                        // (FrameRotation): PlanarYUVLuminanceSource
-                        // cannot rotate — its inherited
-                        // rotateCounterClockwise() always throws,
-                        // which used to kill the whole frame here and
-                        // silently swallow the CENTER_CROP and
-                        // INVERTED attempts behind this one (v1.0.85).
-                        // The whole attempt is guarded like
-                        // CENTER_CROP, so one bad orientation can
-                        // never take the remaining attempts with it.
-                        try {
-                            var rotated = FrameRotation.Rotated(bytes, width, height)
-                            repeat(3) {
-                                rotated = FrameRotation.rotateCounterClockwise(
-                                    rotated.bytes, rotated.width, rotated.height
-                                )
-                                val source = PlanarYUVLuminanceSource(
-                                    rotated.bytes, rotated.width, rotated.height,
-                                    0, 0, rotated.width, rotated.height, false
-                                )
-                                tryDecode(source)?.let { return it }
-                            }
-                        } catch (e: Exception) {
-                            // best-effort attempt; the frame goes on
-                            // to the remaining attempts
-                        }
-                    }
-                    DecodePlan.Attempt.CENTER_CROP -> {
-                        // Distant small code: decode the frame
-                        // centre (where the viewfinder sits) on
-                        // its own. Rect geometry is clamped by
-                        // CenterCropLogic; construction is still
-                        // guarded so a bad rect only skips this
-                        // pass, never the whole frame.
-                        val rect = CenterCropLogic.centerRect(width, height)
-                        if (rect.width in 1 until width || rect.height in 1 until height) {
-                            val cropped = try {
-                                PlanarYUVLuminanceSource(
-                                    bytes, width, height,
-                                    rect.left, rect.top, rect.width, rect.height,
-                                    false
-                                )
-                            } catch (e: Exception) {
-                                null
-                            }
-                            if (cropped != null) {
-                                tryDecode(cropped)?.let { return it }
-                                if (tryInverted) {
-                                    tryDecode(cropped.invert())?.let { return it }
-                                }
-                            }
-                        }
-                    }
-                    DecodePlan.Attempt.INVERTED -> {
-                        val inverted = PlanarYUVLuminanceSource(
-                            bytes, width, height, 0, 0, width, height, false
-                        ).invert()
-                        tryDecode(inverted)?.let { return it }
-                    }
-                }
-            }
-        } finally {
-            reader.reset()
-        }
-        return null
+        // The attempt sequence itself is QrCodec.decodeFromYPlane
+        // (v1.0.87): pure JVM, so the drill tests exercise the
+        // exact production code instead of a replica.
+        return QrCodec.decodeFromYPlane(bytes, width, height, tryInverted, frameIndex)
     }
 }
