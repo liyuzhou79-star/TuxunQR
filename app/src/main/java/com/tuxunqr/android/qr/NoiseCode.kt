@@ -174,6 +174,21 @@ object NoiseCode {
         val parity = parityBytes(n)
         val data = ByteArray(total - parity)
         frame.copyInto(data)
+        // Fill the data area past the frame with the frame-CRC
+        // seeded noise before the parity is computed (the format
+        // doc always said the whole square reads as noise; until
+        // v1.0.129 this area stayed 0x00, which rendered as a big
+        // white hole in the middle of short-payload codes). The
+        // fill is inside the RS-protected area but outside the
+        // frame: decoders read only the frame and check its CRC,
+        // so old decoders read new codes and new decoders read
+        // old (zero-filled) ones.
+        var fillLcg = crcSeed(frame)
+        for (i in frame.size until data.size) {
+            fillLcg = fillLcg * 6364136223846793005L +
+                1442695040888963407L
+            data[i] = (fillLcg ushr 56).toByte()
+        }
         val stream = rsEncode(data, parity)
         val grid = Array(n) { BooleanArray(n) }
         for (c in 0 until n) grid[0][c] = c % 2 == 0
@@ -184,10 +199,7 @@ object NoiseCode {
         val totalBits = total * 8
         var idx = 0
         // Noise fill seeded by the frame CRC (its last 4 bytes).
-        var lcg = ((frame[frame.size - 4].toLong() and 0xFF) shl 24) or
-            ((frame[frame.size - 3].toLong() and 0xFF) shl 16) or
-            ((frame[frame.size - 2].toLong() and 0xFF) shl 8) or
-            (frame[frame.size - 1].toLong() and 0xFF)
+        var lcg = crcSeed(frame)
         for (r in 1 until n) {
             for (c in 0 until n) {
                 if (r == 1 && c < MARKER_CELLS) continue
@@ -204,6 +216,14 @@ object NoiseCode {
         }
         return grid
     }
+
+    /** The LCG seed both noise fills start from: the frame's
+     *  CRC-32 (its last 4 bytes, big-endian). */
+    private fun crcSeed(frame: ByteArray): Long =
+        ((frame[frame.size - 4].toLong() and 0xFF) shl 24) or
+            ((frame[frame.size - 3].toLong() and 0xFF) shl 16) or
+            ((frame[frame.size - 2].toLong() and 0xFF) shl 8) or
+            (frame[frame.size - 1].toLong() and 0xFF)
 
     // ---- rendering for tests and image export -------------------------
 
@@ -244,6 +264,59 @@ object NoiseCode {
      * validates — random photos land here, by design.
      */
     fun decodeFromPixels(
+        pixels: IntArray,
+        width: Int,
+        height: Int
+    ): Decoded? {
+        decodeAttempts(pixels, width, height)?.let { return it }
+        // Stage C (v1.0.129): aspect rescue. Saves written before
+        // that version squeezed square codes to an 8:3 rectangle
+        // (the save-size logic used the barcode ratio for every
+        // non-QR format), which no square sampler can read. When
+        // a picture is at least twice as wide as tall (or the
+        // reverse) and the plain attempts missed, stretch the
+        // short side back out to a square and run the whole chain
+        // once more. The gate keeps ordinary wide photos (16:9 is
+        // 1.78) out of the extra pass.
+        if (!aspectRescueApplies(width, height)) return null
+        val side = maxOf(width, height)
+        val squared = stretchToSquare(pixels, width, height, side)
+        return decodeAttempts(squared, side, side)
+    }
+
+    /**
+     * Whether stage C applies: the shorter side at least 60 px
+     * (below that there is nothing to recover) and the aspect
+     * ratio at least 2:1.
+     */
+    fun aspectRescueApplies(width: Int, height: Int): Boolean {
+        val lo = minOf(width, height)
+        val hi = maxOf(width, height)
+        return lo >= 60 && hi >= lo * 2
+    }
+
+    /** Nearest-neighbour resample of a [w]×[h] image to a
+     *  [side]×[side] square (each axis scaled independently, so a
+     *  squeezed axis is stretched back out). */
+    private fun stretchToSquare(
+        px: IntArray,
+        w: Int,
+        h: Int,
+        side: Int
+    ): IntArray {
+        val out = IntArray(side * side)
+        for (y in 0 until side) {
+            val sy = ((y + 0.5) * h / side).toInt().coerceIn(0, h - 1)
+            for (x in 0 until side) {
+                val sx = ((x + 0.5) * w / side).toInt()
+                    .coerceIn(0, w - 1)
+                out[y * side + x] = px[sy * w + sx]
+            }
+        }
+        return out
+    }
+
+    private fun decodeAttempts(
         pixels: IntArray,
         width: Int,
         height: Int

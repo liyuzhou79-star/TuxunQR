@@ -57,13 +57,22 @@ object ImageSizeLogic {
     /** Unknown sizes fall back to the default instead of breaking. */
     fun normalize(size: Int): Int = if (size in CHOICES) size else DEFAULT_SIZE
 
+    /** Square 2D formats: their native render is a square, so
+     *  saves must stay square. (Before v1.0.129 these fell into
+     *  the barcode-ratio branch below and were squeezed to 8:3 —
+     *  saved noise codes came out unreadable.) */
+    private val SQUARE_FORMATS = setOf(
+        "DATA_MATRIX", "AZTEC", NoiseCode.FORMAT_NAME
+    )
+
     /**
-     * Output pixel dimensions for [format] at [size]: QR codes are
-     * square at the chosen size; barcodes take the chosen width and
-     * a height from the native aspect ratio — for 1D formats scaled
-     * by [heightTier] (the standard tier reproduces the historical
-     * ratio exactly); the other 2D formats keep the historical
-     * ratio and ignore the tier.
+     * Output pixel dimensions for [format] at [size]: QR codes
+     * and the other square formats are square at the chosen size;
+     * PDF417 keeps its native 2:1; barcodes take the chosen width
+     * and a height from the native aspect ratio — for 1D formats
+     * scaled by [heightTier] (the standard tier reproduces the
+     * historical ratio exactly); anything else keeps the
+     * historical ratio and ignores the tier.
      */
     fun targetDimensions(
         format: String,
@@ -71,8 +80,10 @@ object ImageSizeLogic {
         heightTier: String? = DEFAULT_HEIGHT_TIER
     ): Pair<Int, Int> {
         val s = normalize(size)
-        return if (format == "QR_CODE") {
+        return if (format == "QR_CODE" || format in SQUARE_FORMATS) {
             s to s
+        } else if (format == "PDF_417") {
+            s to s / 2
         } else if (isOneDimensional(format)) {
             s to (s * nativeHeight(heightTier) / BARCODE_NATIVE_WIDTH)
         } else {

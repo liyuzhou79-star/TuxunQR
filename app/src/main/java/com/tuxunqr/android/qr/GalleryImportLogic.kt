@@ -12,6 +12,22 @@ object GalleryImportLogic {
     /** Cap on one import batch, matching the picker request. */
     const val MAX_IMAGES = 20
 
+    /**
+     * Whether a picture's shape matches the pre-v1.0.129 save
+     * bug: square codes written to an 8:3 rectangle (ratio
+     * ≈2.67 at every save size). The import-failure message uses
+     * this to add one honest line for old noise-code images —
+     * they were squeezed when saved and a fresh copy from the
+     * current version is the fix. The band is kept narrow so
+     * ordinary wide photos never trigger it.
+     */
+    fun looksLikeSquashedSave(width: Int, height: Int): Boolean {
+        if (width <= 0 || height <= 0) return false
+        val ratio = maxOf(width, height).toDouble() /
+            minOf(width, height)
+        return ratio in 2.4..2.9
+    }
+
     data class Summary(
         /** Decoded codes that were kept, in pick order. */
         val kept: List<DecodedCode>,

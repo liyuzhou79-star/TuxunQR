@@ -495,6 +495,7 @@ fun ScanScreen(
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
+            var singleDims: Pair<Int, Int>? = null
             val results = withContext(Dispatchers.IO) {
                 uris.map { uri ->
                     try {
@@ -502,6 +503,9 @@ fun ScanScreen(
                         val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
                             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                             decoder.isMutableRequired = false
+                        }
+                        if (uris.size == 1) {
+                            singleDims = bitmap.width to bitmap.height
                         }
                         QrAndroid.decodeBitmap(bitmap)
                     } catch (e: Exception) {
@@ -515,7 +519,19 @@ fun ScanScreen(
                     handleDecoded(decoded, immediate = true)
                 } else {
                     Feedback.error(context)
-                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）；有時效的碼請截圖後立刻導入")
+                    // A picture shaped like the pre-v1.0.129
+                    // squeezed save gets one extra honest line:
+                    // that copy was deformed when it was saved.
+                    val dims = singleDims
+                    val squashLine = if (dims != null &&
+                        com.tuxunqr.android.qr.GalleryImportLogic
+                            .looksLikeSquashedSave(dims.first, dims.second)
+                    ) {
+                        "；如果這張是舊版存的噪點碼圖，它存的時候被壓變形了，請用新版重新生成一張"
+                    } else {
+                        ""
+                    }
+                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）；有時效的碼請截圖後立刻導入$squashLine")
                 }
                 return@launch
             }

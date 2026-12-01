@@ -90,10 +90,14 @@ class BarcodeHeightTest {
         for (tier in ImageSizeLogic.HEIGHT_TIERS) {
             assertEquals(1024 to 1024, ImageSizeLogic.targetDimensions("QR_CODE", 1024, tier))
             assertEquals(512 to 512, ImageSizeLogic.targetDimensions("QR_CODE", 512, tier))
-            // Non-1D 2D formats keep the historical ratio at any tier.
-            assertEquals(1024 to 384, ImageSizeLogic.targetDimensions("DATA_MATRIX", 1024, tier))
-            assertEquals(1024 to 384, ImageSizeLogic.targetDimensions("PDF_417", 1024, tier))
-            assertEquals(512 to 192, ImageSizeLogic.targetDimensions("AZTEC", 512, tier))
+            // Non-1D 2D formats ignore the tier too. Their sizes
+            // follow the native aspect since v1.0.129 (square
+            // formats square, PDF417 2:1); before that they were
+            // squeezed to the 1D ratio — the save bug that made
+            // saved noise/Data Matrix/Aztec images unreadable.
+            assertEquals(1024 to 1024, ImageSizeLogic.targetDimensions("DATA_MATRIX", 1024, tier))
+            assertEquals(1024 to 512, ImageSizeLogic.targetDimensions("PDF_417", 1024, tier))
+            assertEquals(512 to 512, ImageSizeLogic.targetDimensions("AZTEC", 512, tier))
         }
     }
 
