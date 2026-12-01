@@ -22,6 +22,19 @@ class ScanWidgetProvider : AppWidgetProvider() {
     }
 }
 
+/** 1×1 widget: one tap straight into the create page (v1.0.91). */
+class CreateWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        manager: AppWidgetManager,
+        ids: IntArray
+    ) {
+        ids.forEach { id ->
+            manager.updateAppWidget(id, WidgetViews.create(context, id))
+        }
+    }
+}
+
 /** 2×1 widget: scan on the left, create on the right. */
 class DualWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
@@ -51,6 +64,18 @@ internal object WidgetViews {
                     context,
                     WidgetLogic.targetFor(WidgetLogic.Zone.SCAN),
                     widgetId * 10 + 1
+                )
+            )
+        }
+
+    fun create(context: Context, widgetId: Int): RemoteViews =
+        RemoteViews(context.packageName, R.layout.widget_create).apply {
+            setOnClickPendingIntent(
+                R.id.widget_root,
+                targetIntent(
+                    context,
+                    WidgetLogic.targetFor(WidgetLogic.Zone.CREATE),
+                    widgetId * 10 + 4
                 )
             )
         }

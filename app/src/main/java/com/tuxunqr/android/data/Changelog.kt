@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.91",
+            section(
+                "新功能",
+                "桌面小部件補了一款 1×1 的「製作QR」：以前桌面上只有 1×1 掃描和 2×1 雙按鈕，現在想放一個最小的製作入口也可以了——點一下直接進製作頁，和掃描款長得是同一套黑底白字。第一次打開 App 的設置還沒走完時，點它會先走完設置，和其他入口一樣"
+            )
+        ),
+        entry(
             "1.0.90",
             section(
                 "新功能",
