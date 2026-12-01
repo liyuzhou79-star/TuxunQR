@@ -31,22 +31,41 @@ object HistoryExport {
     }
 
     /** Which slice of the history an export writes. */
-    enum class ExportScope { ALL, FILTERED }
+    enum class ExportScope { ALL, FILTERED, SELECTED }
+
+    /**
+     * The multi-select slice (v1.0.96): the checked entries of
+     * the visible list, in the list's own display order (the
+     * order HistoryLogic.filter produced — pinned group first,
+     * sort included). Ids in [selectedIds] that are no longer
+     * visible (the filter changed after checking) are ignored,
+     * never pulled back in.
+     */
+    fun selectedRows(
+        visible: List<HistoryEntry>,
+        selectedIds: Set<Long>
+    ): List<ExportRow> {
+        if (selectedIds.isEmpty()) return emptyList()
+        return rowsOf(visible.filter { it.id in selectedIds })
+    }
 
     /**
      * Rows for one export: ALL takes the full history in store
      * order; FILTERED takes the page's currently visible list —
      * the very list HistoryLogic.filter produced for the screen,
      * so what the user sees is exactly what gets exported, in the
-     * same order (sort included).
+     * same order (sort included). SELECTED takes the checked
+     * subset of that visible list, same order.
      */
     fun rowsForScope(
         entries: List<HistoryEntry>,
         visible: List<HistoryEntry>,
-        scope: ExportScope
+        scope: ExportScope,
+        selectedIds: Set<Long> = emptySet()
     ): List<ExportRow> = when (scope) {
         ExportScope.ALL -> rowsOf(entries)
         ExportScope.FILTERED -> rowsOf(visible)
+        ExportScope.SELECTED -> selectedRows(visible, selectedIds)
     }
 
     /** TXT header for a history export of [count] rows. */

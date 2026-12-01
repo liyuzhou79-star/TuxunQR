@@ -403,6 +403,26 @@ fun HistoryScreen(
                             }
                             TextButton(
                                 onClick = {
+                                    // Opens the export dialog with
+                                    // the SELECTED scope preselected;
+                                    // exporting is read-only, so the
+                                    // selection survives it (v1.0.96).
+                                    exportScope = HistoryExport.ExportScope.SELECTED
+                                    exportChoice = true
+                                },
+                                enabled = selectedIds.isNotEmpty()
+                            ) { Text("導出所選") }
+                            TextButton(onClick = {
+                                selectMode = false
+                                selectedIds = emptySet()
+                            }) { Text("退出多選") }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TextButton(
+                                onClick = {
                                     onSetFavoriteMany(selectedIds, true)
                                     selectedIds = emptySet()
                                     selectMode = false
@@ -417,10 +437,6 @@ fun HistoryScreen(
                                 },
                                 enabled = selectedIds.isNotEmpty()
                             ) { Text("取消收藏") }
-                            TextButton(onClick = {
-                                selectMode = false
-                                selectedIds = emptySet()
-                            }) { Text("退出多選") }
                         }
                     }
                 }
@@ -592,7 +608,17 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = { exportChoice = true }) {
+                    TextButton(onClick = {
+                        // A SELECTED scope left over from a finished
+                        // multi-select session must not strand this
+                        // dialog on an empty, disabled scope.
+                        if (exportScope == HistoryExport.ExportScope.SELECTED &&
+                            selectedIds.isEmpty()
+                        ) {
+                            exportScope = HistoryExport.ExportScope.ALL
+                        }
+                        exportChoice = true
+                    }) {
                         Icon(Icons.Filled.FileUpload, contentDescription = null)
                         Text("導出")
                     }
@@ -875,7 +901,13 @@ fun HistoryScreen(
     }
 
     if (exportChoice) {
-        val chosenRows = HistoryExport.rowsForScope(entries, visible, exportScope)
+        val chosenRows = HistoryExport.rowsForScope(
+            entries, visible, exportScope, selectedIds
+        )
+        // Checked-but-currently-filtered-out ids do not export;
+        // the SELECTED row's count and enabled state follow the
+        // rows that would actually be written.
+        val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
         AlertDialog(
             onDismissRequest = { exportChoice = false },
             title = { Text("導出歷史記錄") },
@@ -894,6 +926,12 @@ fun HistoryScreen(
                         selected = exportScope == HistoryExport.ExportScope.FILTERED,
                         enabled = visible.isNotEmpty(),
                         onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
+                    )
+                    ExportScopeRow(
+                        label = "所選記錄（${selectedRowCount} 條）",
+                        selected = exportScope == HistoryExport.ExportScope.SELECTED,
+                        enabled = selectedRowCount > 0,
+                        onClick = { exportScope = HistoryExport.ExportScope.SELECTED }
                     )
                 }
             },
