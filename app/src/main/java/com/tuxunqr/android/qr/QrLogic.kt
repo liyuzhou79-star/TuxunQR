@@ -123,24 +123,37 @@ sealed interface ScanContent {
 
 object QrCodec {
 
+    /**
+     * The app's format set — exactly these 13, the single
+     * source both Java hint maps below draw from (v1.0.115:
+     * the pixel chain and the camera plan used to carry two
+     * hand-copied copies of this list, identical only by
+     * discipline). The zxing-cpp engine requests the same 13
+     * in its own vocabulary; EngineEraChainDrillTest pins all
+     * three against each other so the set cannot quietly grow
+     * (GS1 DataBar is the standing example: the cpp engine
+     * CAN read it, the app does not ask, so it stays out).
+     */
+    val appFormats: List<BarcodeFormat> = listOf(
+        BarcodeFormat.QR_CODE,
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.CODE_93,
+        BarcodeFormat.ITF,
+        BarcodeFormat.CODABAR,
+        BarcodeFormat.DATA_MATRIX,
+        BarcodeFormat.AZTEC,
+        BarcodeFormat.PDF_417
+    )
+
     private val decodeHints = mapOf(
         DecodeHintType.TRY_HARDER to true,
         DecodeHintType.CHARACTER_SET to "UTF-8",
-        DecodeHintType.POSSIBLE_FORMATS to listOf(
-            BarcodeFormat.QR_CODE,
-            BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E,
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.CODE_93,
-            BarcodeFormat.ITF,
-            BarcodeFormat.CODABAR,
-            BarcodeFormat.DATA_MATRIX,
-            BarcodeFormat.AZTEC,
-            BarcodeFormat.PDF_417
-        )
+        DecodeHintType.POSSIBLE_FORMATS to appFormats
     )
 
     /** Encode any text into a QR BitMatrix. Pure JVM: safe to unit test. */
@@ -635,21 +648,7 @@ object QrCodec {
     /** The camera path's hint set (moved here with [decodeFromYPlane], contents unchanged). */
     private val cameraPlanHints = mapOf(
         DecodeHintType.TRY_HARDER to true,
-        DecodeHintType.POSSIBLE_FORMATS to listOf(
-            BarcodeFormat.QR_CODE,
-            BarcodeFormat.EAN_13,
-            BarcodeFormat.EAN_8,
-            BarcodeFormat.UPC_A,
-            BarcodeFormat.UPC_E,
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.CODE_93,
-            BarcodeFormat.ITF,
-            BarcodeFormat.CODABAR,
-            BarcodeFormat.DATA_MATRIX,
-            BarcodeFormat.AZTEC,
-            BarcodeFormat.PDF_417
-        )
+        DecodeHintType.POSSIBLE_FORMATS to appFormats
     )
 
     /** Render a BitMatrix into packed ARGB pixels (black on white). */

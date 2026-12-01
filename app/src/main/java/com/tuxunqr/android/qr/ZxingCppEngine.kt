@@ -39,6 +39,18 @@ object ZxingCppEngine {
         BarcodeReader.Format.CODABAR
     )
 
+    /**
+     * The formats this engine is configured to request, in
+     * the app's own vocabulary (v1.0.115 audit view): derived
+     * from [FORMATS] through the same mapping decode results
+     * pass through, so a format added to the request set
+     * shows up here under its app name — or, for a format
+     * with no explicit mapping, under its raw enum name,
+     * which the era drill test rejects. Exactly the app's 13.
+     */
+    val requestedFormatNames: Set<String>
+        get() = FORMATS.map { formatName(it) }.toSet()
+
     @Volatile
     private var singleReader: BarcodeReader? = null
 
