@@ -1791,7 +1791,13 @@ private fun CameraPreview(
                                 imageProxy,
                                 invertRef.value,
                                 frameIndex,
-                                reportLuminance
+                                reportLuminance,
+                                // Only the noise-cadence frames
+                                // below read a miss frame's plane
+                                // (synchronously, right here); hit
+                                // frames always keep their own
+                                // copy inside QrAndroid (v1.0.117).
+                                retainFrame = frameIndex % 32L == 16L
                             )
                             // Noise codes are invisible to the
                             // ZXing chain: every 32nd frame takes

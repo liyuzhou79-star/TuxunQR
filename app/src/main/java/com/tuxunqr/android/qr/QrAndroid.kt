@@ -192,7 +192,7 @@ object QrAndroid {
         onLuminance: ((Int) -> Unit)? = null
     ): DecodedCode? {
         return try {
-            decodeFrame(image, tryInverted, frameIndex, onLuminance)?.code
+            decodeFrame(image, tryInverted, frameIndex, onLuminance, retainFrame = false)?.code
         } catch (e: Exception) {
             null
         }
@@ -204,6 +204,13 @@ object QrAndroid {
      * — the freeze-frame confirmation displays THIS frame's
      * image, never a neighbour — plus the display rotation the
      * plane needs to appear upright.
+     *
+     * Ownership of [yPlane] (v1.0.117): when [code] is non-null,
+     * or when the caller asked to retain the frame, the array is
+     * this capture's own copy and stays valid forever. On a miss
+     * the caller did not ask to retain, the array is the shared
+     * decode scratch: valid only until the next decode call and
+     * strictly for synchronous use — retaining it is a bug.
      */
     class FrameCapture(
         val code: DecodedCode?,
@@ -213,15 +220,19 @@ object QrAndroid {
         val rotationDegrees: Int
     )
 
-    /** [decodeImageProxy] that also hands back the frame itself. */
+    /** [decodeImageProxy] that also hands back the frame itself.
+     *  [retainFrame] asks for a private copy of a miss frame's
+     *  plane (the scan page's noise-cadence frames); hit frames
+     *  always carry their own copy regardless. */
     fun decodeImageProxyWithFrame(
         image: ImageProxy,
         tryInverted: Boolean = true,
         frameIndex: Long = 0L,
-        onLuminance: ((Int) -> Unit)? = null
+        onLuminance: ((Int) -> Unit)? = null,
+        retainFrame: Boolean = true
     ): FrameCapture? {
         return try {
-            decodeFrame(image, tryInverted, frameIndex, onLuminance)
+            decodeFrame(image, tryInverted, frameIndex, onLuminance, retainFrame)
         } catch (e: Exception) {
             null
         }
@@ -239,12 +250,27 @@ object QrAndroid {
         return bitmap
     }
 
+    // Decode scratch (v1.0.117): an analysed frame used to
+    // allocate a fresh width*height array (921,600 bytes at
+    // 720p) plus a row buffer, on every frame, in a stream where
+    // almost every frame is a miss whose array is dropped at
+    // once. The copy now lands in one reusable scratch; only a
+    // hit frame (the one the freeze confirmation displays) or a
+    // frame the caller explicitly retains pays for a private
+    // copy. All of decodeFrame holds frameLock, so two callers
+    // can never interleave on the scratch — the camera analyzer
+    // is serial anyway; the lock is cheap insurance.
+    private val frameLock = Any()
+    private var scratchBytes: ByteArray? = null
+    private var scratchRow: ByteArray? = null
+
     private fun decodeFrame(
         image: ImageProxy,
         tryInverted: Boolean,
         frameIndex: Long,
-        onLuminance: ((Int) -> Unit)?
-    ): FrameCapture? {
+        onLuminance: ((Int) -> Unit)?,
+        retainFrame: Boolean
+    ): FrameCapture? = synchronized(frameLock) {
         val plane = image.planes.firstOrNull() ?: return null
         val width = image.width
         val height = image.height
@@ -259,9 +285,11 @@ object QrAndroid {
         // row's padding is trimmed), and position()/get() past the
         // limit throws — that was the v1.0.0 open-camera crash.
         val buffer = plane.buffer.duplicate()
-        val bytes = ByteArray(width * height)
+        val bytes = scratchBytes?.takeIf { it.size == width * height }
+            ?: ByteArray(width * height).also { scratchBytes = it }
         if (pixelStride == 1) {
-            val row = ByteArray(rowStride)
+            val row = scratchRow?.takeIf { it.size >= rowStride }
+                ?: ByteArray(rowStride).also { scratchRow = it }
             for (y in 0 until height) {
                 val pos = y * rowStride
                 if (pos >= buffer.limit()) break
@@ -304,6 +332,12 @@ object QrAndroid {
         } catch (e: Exception) {
             0
         }
-        return FrameCapture(code, bytes, width, height, rotation)
+        // A hit frame is displayed by the freeze confirmation and
+        // must own its pixels; a retained miss frame likewise.
+        // Any other miss hands out the scratch itself — the one
+        // consumer reads it synchronously before the next frame.
+        val captureBytes =
+            if (code != null || retainFrame) bytes.copyOf() else bytes
+        return FrameCapture(code, captureBytes, width, height, rotation)
     }
 }

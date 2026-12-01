@@ -181,7 +181,16 @@ fun HistoryScreen(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
-    val stats = com.tuxunqr.android.data.HistoryLogic.stats(entries, todayStart)
+    // The aggregates below scan the full history (up to the
+    // 500-entry cap) and used to be recomputed on EVERY
+    // recomposition — any state tick on this page (selection,
+    // dialogs, snackbar) re-ran them all (v1.0.117 audit: the
+    // filter alone measures ~2 ms per pass over 500 entries on
+    // the local bench). They are pure functions of their inputs,
+    // so each is remembered on exactly those inputs.
+    val stats = remember(entries, todayStart) {
+        com.tuxunqr.android.data.HistoryLogic.stats(entries, todayStart)
+    }
     // Seven local midnights, oldest first, today last — Calendar
     // arithmetic so month ends and DST stay true natural days.
     val dayStarts = remember {
@@ -204,24 +213,37 @@ fun HistoryScreen(
     val formatDist = remember(entries) {
         com.tuxunqr.android.data.HistoryLogic.formatDistribution(entries)
     }
-    val formatOptions = com.tuxunqr.android.data.HistoryLogic.distinctFormats(entries)
+    val formatOptions = remember(entries) {
+        com.tuxunqr.android.data.HistoryLogic.distinctFormats(entries)
+    }
     // A format filter whose format no longer exists falls back to all.
     val effectiveFormat = formatFilter?.takeIf { it in formatOptions }
-    val visible = com.tuxunqr.android.data.HistoryLogic.filter(
-        entries.filter { it.id != pendingDelete?.id },
-        when (filter) {
-            HistoryFilter.ALL -> com.tuxunqr.android.data.HistoryLogic.Mode.ALL
-            HistoryFilter.FAVORITES -> com.tuxunqr.android.data.HistoryLogic.Mode.FAVORITES
-            HistoryFilter.SCANS -> com.tuxunqr.android.data.HistoryLogic.Mode.SCANS
-            HistoryFilter.CREATES -> com.tuxunqr.android.data.HistoryLogic.Mode.CREATES
-        },
-        effectiveFormat,
-        query,
-        timeRange,
-        nowMs = System.currentTimeMillis(),
-        todayStartMs = todayStart,
-        sort = sortOrder
-    )
+    val mode = when (filter) {
+        HistoryFilter.ALL -> com.tuxunqr.android.data.HistoryLogic.Mode.ALL
+        HistoryFilter.FAVORITES -> com.tuxunqr.android.data.HistoryLogic.Mode.FAVORITES
+        HistoryFilter.SCANS -> com.tuxunqr.android.data.HistoryLogic.Mode.SCANS
+        HistoryFilter.CREATES -> com.tuxunqr.android.data.HistoryLogic.Mode.CREATES
+    }
+    // nowMs is deliberately NOT a remember key: the rolling
+    // 7-day window drifting by the milliseconds between
+    // recompositions is invisible, and todayStart (a key) keeps
+    // the day boundary exact.
+    val pendingDeleteId = pendingDelete?.id
+    val visible = remember(
+        entries, mode, effectiveFormat, query, timeRange, sortOrder,
+        pendingDeleteId, todayStart
+    ) {
+        com.tuxunqr.android.data.HistoryLogic.filter(
+            entries.filter { it.id != pendingDeleteId },
+            mode,
+            effectiveFormat,
+            query,
+            timeRange,
+            nowMs = System.currentTimeMillis(),
+            todayStartMs = todayStart,
+            sort = sortOrder
+        )
+    }
 
     // Leaving multi-select whenever the history empties out.
     LaunchedEffect(entries.isEmpty()) {
@@ -233,9 +255,14 @@ fun HistoryScreen(
     // Pinned entries form their own group at the very top
     // (v1.0.81); the today/earlier groups below only hold the
     // unpinned rest, in every sort order.
-    val pinnedEntries = visible.filter { it.pinned }
-    val todayEntries = visible.filter { !it.pinned && it.timestamp >= todayStart }
-    val earlierEntries = visible.filter { !it.pinned && it.timestamp < todayStart }
+    val (pinnedEntries, todayEntries, earlierEntries) =
+        remember(visible, todayStart) {
+            Triple(
+                visible.filter { it.pinned },
+                visible.filter { !it.pinned && it.timestamp >= todayStart },
+                visible.filter { !it.pinned && it.timestamp < todayStart }
+            )
+        }
 
     // Backup: one JSON document through CreateDocument (no permission).
     val backupLauncher = rememberLauncherForActivityResult(
