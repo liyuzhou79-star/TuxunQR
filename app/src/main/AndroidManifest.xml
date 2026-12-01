@@ -37,6 +37,15 @@
         android:name="android.hardware.camera.front"
         android:required="false" />
 
+    <!-- Package visibility for the payment openers (v1.0.104):
+         lets the app tell honestly whether WeChat / Alipay /
+         UnionPay is installed. Not a permission. -->
+    <queries>
+        <package android:name="com.eg.android.AlipayGphone" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.unionpay" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"

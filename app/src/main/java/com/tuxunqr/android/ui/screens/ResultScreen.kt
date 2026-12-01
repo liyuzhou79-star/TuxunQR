@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -147,6 +148,107 @@ fun ResultScreen(
                 label = { Text("$typeLabel · $formatLabel") }
             )
             Spacer(Modifier.height(16.dp))
+
+            // Payment collection codes get a banner of their own
+            // (v1.0.104): what it is, what the button will do, and
+            // an honest failure message when the app is missing.
+            val paymentKind = remember(content.raw) {
+                com.tuxunqr.android.qr.PaymentCodeLogic.detect(content.raw)
+            }
+            if (paymentKind != null) {
+                val isAlipay = paymentKind ==
+                    com.tuxunqr.android.qr.PaymentCodeLogic.Kind.ALIPAY
+                val isWechat = paymentKind ==
+                    com.tuxunqr.android.qr.PaymentCodeLogic.Kind.WECHAT
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.Payments,
+                                contentDescription = null
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "這是" + com.tuxunqr.android.qr
+                                    .PaymentCodeLogic
+                                    .kindLabel(paymentKind),
+                                style = MaterialTheme.typography
+                                    .titleMedium
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            when {
+                                isAlipay ->
+                                    "用支付寶付款會直接跳到這個碼的" +
+                                        "付款頁；沒有裝支付寶會如實" +
+                                        "告訴你。"
+                                isWechat ->
+                                    "微信沒有開放直達付款的入口，" +
+                                        "只能幫你打開微信，付款請在" +
+                                        "微信裡對著這個碼完成。"
+                                else ->
+                                    "點按鈕打開雲閃付付款；沒有裝" +
+                                        "雲閃付會如實告訴你。"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                val ok = when {
+                                    isAlipay -> Actions
+                                        .openAlipayPayment(
+                                            context, content.raw
+                                        )
+                                    isWechat -> Actions.openApp(
+                                        context, "com.tencent.mm"
+                                    )
+                                    else -> Actions.openApp(
+                                        context, "com.unionpay"
+                                    )
+                                }
+                                if (!ok) {
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            when {
+                                                isAlipay ->
+                                                    "沒有裝支付寶，或這個" +
+                                                        "版本不支持這樣打開"
+                                                isWechat -> "沒有裝微信"
+                                                else -> "沒有裝雲閃付"
+                                            }
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                when {
+                                    isAlipay -> "用支付寶付款"
+                                    isWechat -> "打開微信"
+                                    else -> "打開雲閃付"
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (gs1Place != null || gs1Special != null || gs1Check != null) {
                 InfoCard(

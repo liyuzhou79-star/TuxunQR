@@ -34,6 +34,42 @@ object Actions {
         false
     }
 
+    /**
+     * Alipay's published scan-pay entry (v1.0.104): opens the
+     * payment page for a qr.alipay.com code directly. False when
+     * nothing handles it — not installed, or a version without the
+     * entry — and the caller says so honestly.
+     */
+    fun openAlipayPayment(context: Context, qrCodeUrl: String): Boolean =
+        try {
+            val uri = "alipays://platformapi/startapp?saId=10000007&qrcode=" +
+                Uri.encode(qrCodeUrl)
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+
+    /**
+     * Launch another app by its package (the WeChat / UnionPay
+     * openers, v1.0.104). False when the app is not installed.
+     */
+    fun openApp(context: Context, packageName: String): Boolean {
+        val intent = context.packageManager
+            .getLaunchIntentForPackage(packageName) ?: return false
+        return try {
+            context.startActivity(
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     fun copyText(context: Context, text: String) {
         try {
             val clipboard =

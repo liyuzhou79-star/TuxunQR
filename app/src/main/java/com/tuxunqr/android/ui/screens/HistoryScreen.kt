@@ -1363,12 +1363,17 @@ private fun HistoryRow(
                         // here too (v1.0.78); https rows are unchanged.
                         val urlWarning = com.tuxunqr.android.qr.UrlParts
                             .historyWarning(entry.format, entry.content)
+                        // Payment collection codes say so on the
+                        // row too (v1.0.104); other rows unchanged.
+                        val paymentSuffix = com.tuxunqr.android.qr
+                            .PaymentCodeLogic.historySuffix(entry.content)
                         Text(
                             "$kindLabel · " +
                                 com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
                                 (gs1Suffix?.let { " · $it" } ?: "") +
                                 (checkWarning?.let { " · $it" } ?: "") +
                                 (urlWarning?.let { " · $it" } ?: "") +
+                                (paymentSuffix?.let { " · $it" } ?: "") +
                                 " · $timeText"
                         )
                         // The entry's note rides one small line
