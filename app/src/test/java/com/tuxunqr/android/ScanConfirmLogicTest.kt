@@ -13,13 +13,21 @@ import kotlin.random.Random
 
 /**
  * v1.0.99: cross-frame confirmation. A camera hit is believed
- * only after the same (text + format) decodes on several
- * consecutive decoded frames — the fix for the floor-tile
- * false-positive report (periodic textures slip one-frame 1D
- * hits past ZXing; two of the three reported UPC-E numbers
- * even pass the check digit, so the decoder alone cannot
- * keep them out). The measurements behind the tiers are in
- * the v1.0.99 design card.
+ * only after the same (text + format) decodes repeatedly —
+ * the fix for the floor-tile false-positive report (periodic
+ * textures slip one-frame 1D hits past ZXing; two of the
+ * three reported UPC-E numbers even pass the check digit, so
+ * the decoder alone cannot keep them out).
+ *
+ * v1.0.100: the repeats must land on a decode cadence (gap 1,
+ * or a multiple of the full-plan period, at most 64 frames).
+ * Strictly consecutive frames could never confirm codes only
+ * a sparse DecodePlan attempt can read (sideways barcodes hit
+ * every 4th frame, mirrored Data Matrix every 16th), while a
+ * plain gap tolerance confirms the texture's repeating ITF
+ * fakes — the measured 1,200-frame hit log replayed below is
+ * the pin. Measurements are in the v1.0.99 / v1.0.100 design
+ * cards.
  */
 class ScanConfirmLogicTest {
 
@@ -63,13 +71,11 @@ class ScanConfirmLogicTest {
     }
 
     @Test
-    fun aMissOrADifferentCodeRestartsTheCount() {
+    fun aDifferentCodeRestartsTheCount() {
         val t = ScanConfirmTracker()
         val a = hit("111", "ITF")
         val b = hit("222", "ITF")
         assertNull(t.onFrame(a))
-        assertNull(t.onFrame(a))
-        assertNull(t.onFrame(null)) // miss: candidate forgotten
         assertNull(t.onFrame(a))
         assertNull(t.onFrame(b)) // different code: its own count starts
         assertNull(t.onFrame(b))
@@ -78,6 +84,98 @@ class ScanConfirmLogicTest {
         assertNull(t.onFrame(a))
         assertNull(t.onFrame(a))
         assertEquals(a, t.onFrame(a))
+    }
+
+    @Test
+    fun missesBetweenCadenceHitsDoNotResetTheCount() {
+        // A sideways barcode only decodes on full-plan frames
+        // (every 4th): hits land at 0, 4, 8 with misses between.
+        // The misses must not reset the count — the gap itself
+        // is what has to sit on a cadence (v1.0.100).
+        val t = ScanConfirmTracker()
+        val a = hit("6901234567892", "EAN_13")
+        assertNull(t.onFrame(a)) // frame 0
+        repeat(3) { assertNull(t.onFrame(null)) }
+        assertNull(t.onFrame(a)) // frame 4: gap 4, streak 2
+        repeat(3) { assertNull(t.onFrame(null)) }
+        assertEquals(a, t.onFrame(a)) // frame 8: gap 4, streak 3
+    }
+
+    @Test
+    fun mirroredCadenceConfirmsTwoDimensionalAtTheSecondHit() {
+        // A mirrored Data Matrix only decodes on mirrored frames
+        // (every 16th): hits at 0 and 16, gap 16 is a cadence gap.
+        val t = ScanConfirmTracker()
+        val a = hit("MIRROR-DM-1234", "DATA_MATRIX")
+        assertNull(t.onFrame(a)) // frame 0
+        repeat(15) { assertNull(t.onFrame(null)) }
+        assertEquals(a, t.onFrame(a)) // frame 16
+    }
+
+    @Test
+    fun anOffCadenceGapRestartsTheCount() {
+        val t = ScanConfirmTracker()
+        val a = hit("111", "ITF")
+        assertNull(t.onFrame(a)) // 0: streak 1
+        assertNull(t.onFrame(a)) // 1: streak 2
+        assertNull(t.onFrame(null)) // 2
+        assertNull(t.onFrame(a)) // 3: gap 2 — off cadence, restart at 1
+        assertNull(t.onFrame(a)) // 4: gap 1, streak 2
+        assertEquals(a, t.onFrame(a)) // 5: streak 3
+    }
+
+    @Test
+    fun aGapBeyondTheMaxRestartsTheCount() {
+        val t = ScanConfirmTracker()
+        val a = hit("111", "ITF")
+        assertNull(t.onFrame(a)) // 0: streak 1
+        repeat(67) { assertNull(t.onFrame(null)) }
+        assertNull(t.onFrame(a)) // 68: gap 68 > 64 — expired, restart at 1
+        repeat(3) { assertNull(t.onFrame(null)) }
+        assertNull(t.onFrame(a)) // 72: gap 4, streak 2
+        repeat(3) { assertNull(t.onFrame(null)) }
+        assertEquals(a, t.onFrame(a)) // 76: gap 4, streak 3
+    }
+
+    @Test
+    fun cadenceGapTableIsPinned() {
+        assertTrue(ScanConfirmTracker.isCadenceGap(1))
+        assertTrue(ScanConfirmTracker.isCadenceGap(4))
+        assertTrue(ScanConfirmTracker.isCadenceGap(8))
+        assertTrue(ScanConfirmTracker.isCadenceGap(16))
+        assertTrue(ScanConfirmTracker.isCadenceGap(64))
+        for (bad in listOf(2L, 3L, 5L, 6L, 7L, 18L, 68L)) {
+            assertTrue("gap $bad must not count", !ScanConfirmTracker.isCadenceGap(bad))
+        }
+    }
+
+    @Test
+    fun measuredTextureHitLogNeverConfirms() {
+        // The actual raw-hit log measured in the v1.0.100
+        // investigation: a perspective-stripe texture fed
+        // through the production decoder for 1,200 frames
+        // produced these 22 hits (frame:format:text). The
+        // fakes repeat the same ITF content at irregular gaps —
+        // a plain miss tolerance would confirm them (four
+        // "33333333" sightings land inside 33 frames); the
+        // cadence rule must not.
+        val log = mapOf(
+            16 to "33333333", 44 to "33333333", 136 to "3333333333",
+            259 to "33333333", 331 to "33333333", 450 to "33333333",
+            456 to "33333333", 477 to "3333333333", 560 to "33333333",
+            563 to "3333333333", 570 to "3333333333", 603 to "3333333333",
+            634 to "3333333333", 636 to "3333333333", 697 to "3333333333",
+            711 to "33333333", 758 to "3333333333", 959 to "33333333",
+            1001 to "33333333", 1007 to "33333333", 1025 to "33333333",
+            1033 to "33333333"
+        )
+        val t = ScanConfirmTracker()
+        var emissions = 0
+        for (f in 0 until 1200) {
+            val frame = log[f]?.let { hit(it, "ITF") }
+            if (t.onFrame(frame) != null) emissions++
+        }
+        assertEquals(0, emissions)
     }
 
     @Test
@@ -104,9 +202,13 @@ class ScanConfirmLogicTest {
         // downstream was built for.
         assertEquals(a, t.onFrame(a))
         assertEquals(a, t.onFrame(a))
-        // Gone and back: confirms from scratch.
+        // A blink out and back at an off-cadence gap restarts
+        // the count like any other off-cadence hit (v1.0.100):
+        // one null, then the hit lands 2 frames after the last.
         assertNull(t.onFrame(null))
-        assertNull(t.onFrame(a))
+        assertNull(t.onFrame(a)) // gap 2: restart at 1
+        assertNull(t.onFrame(a)) // gap 1: streak 2
+        assertEquals(a, t.onFrame(a)) // streak 3 again
     }
 
     @Test
