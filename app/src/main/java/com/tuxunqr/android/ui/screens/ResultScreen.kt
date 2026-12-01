@@ -1118,7 +1118,7 @@ private fun UnlockPane(
                     PasswordVisualTransformation()
                 },
                 trailingIcon = {
-                    TextButton(
+                    androidx.compose.material3.TextButton(
                         onClick = { showPassword = !showPassword }
                     ) {
                         Text(if (showPassword) "隱藏" else "顯示")
