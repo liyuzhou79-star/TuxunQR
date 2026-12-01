@@ -176,6 +176,22 @@ internal object DegradationLab {
         return out
     }
 
+    /**
+     * Low light (v1.0.152): multiplicative dimming by [f] plus
+     * fresh per-pixel sensor noise of amplitude [noise] — the
+     * caller passes a per-frame Random so every frame's noise
+     * differs, like a real sensor's.
+     */
+    fun darken(src: IntArray, f: Double, noise: Int, rnd: Random): IntArray {
+        val out = IntArray(src.size)
+        for (i in src.indices) {
+            var v = (src[i] * f).toInt()
+            if (noise > 0) v += rnd.nextInt(-noise, noise + 1)
+            out[i] = v.coerceIn(0, 255)
+        }
+        return out
+    }
+
     /** Contrast crush: black point raised, white point lowered. */
     fun crush(src: IntArray, lo: Int, hi: Int): IntArray {
         val out = IntArray(src.size)

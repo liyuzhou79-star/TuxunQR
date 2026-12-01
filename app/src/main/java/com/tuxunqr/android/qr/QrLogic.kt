@@ -740,7 +740,30 @@ object QrCodec {
                         // a pixel — the half-size ones only scale
                         // result points back into frame space.
                         // Guarded like every extra attempt.
-                        if (frameIndex % DecodePlan.FULL_PLAN_EVERY == 0L) {
+                        //
+                        // Scheduling (v1.0.152, low-light drill):
+                        // the looks also run on every DARK frame
+                        // (mean luminance below DecodePlan
+                        // .DARK_LOOKS_MAX_MEAN_LUMINANCE), not
+                        // just full-plan frames. Measured: in the
+                        // dark the plain look misses 1D / Data
+                        // Matrix codes outright, so with the old
+                        // 1-in-4 cadence their hits landed only
+                        // on full-plan frames and a 1D code
+                        // confirmed at frame 8 instead of 2 —
+                        // while the same looks, run every frame,
+                        // hit 14/14. The look set, their order
+                        // and their place inside NORMAL are
+                        // unchanged; bright frames are byte-for-
+                        // byte the old behaviour (the luminance
+                        // is only sampled on non-full-plan
+                        // frames, where the gate used to say no).
+                        val fullPlanFrame =
+                            frameIndex % DecodePlan.FULL_PLAN_EVERY == 0L
+                        if (fullPlanFrame ||
+                            averageLuminance(bytes) <
+                            DecodePlan.DARK_LOOKS_MAX_MEAN_LUMINANCE
+                        ) {
                             tryDecode(source, global = true)?.let { return it }
                             try {
                                 // v1.0.135 (print drill): two more

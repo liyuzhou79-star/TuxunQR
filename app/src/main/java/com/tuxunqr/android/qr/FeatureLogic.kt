@@ -313,6 +313,28 @@ object DecodePlan {
      */
     const val MIRRORED_EVERY = 16L
 
+    /**
+     * Low-light scheduling threshold for the enhancement looks
+     * inside the NORMAL attempt (v1.0.152, batch-50 low-light
+     * drill): on a frame whose mean luminance is below this,
+     * the looks run on EVERY frame instead of only on
+     * full-plan frames. Measured basis (local JVM, Java chain,
+     * synthetic 1280x720 frames, multiplicative dim + fresh
+     * per-frame sensor noise): at mean 56-61 the plain look
+     * already misses EAN-13 / Code 128 / Data Matrix outright
+     * and their hits land only on full-plan frames (1D codes
+     * confirm at frame 8 instead of 2); at mean 36-39 all
+     * four test formats behave that way; at mean 80+ the
+     * plain look hits every frame again. The looks themselves
+     * read every dark frame when scheduled (14/14 in the
+     * every-frame control run) — the gap was pure scheduling.
+     * This threshold is deliberately higher than the
+     * LowLightTracker's 55: that one decides whether to hint
+     * or light the torch (a user-visible decision), this one
+     * only spends decoder time the user cannot see.
+     */
+    const val DARK_LOOKS_MAX_MEAN_LUMINANCE = 70
+
     fun attemptsFor(frameIndex: Long, tryInverted: Boolean): List<Attempt> {
         val full = frameIndex % FULL_PLAN_EVERY == 0L
         return buildList {
