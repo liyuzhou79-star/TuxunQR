@@ -614,6 +614,10 @@ fun ResultScreen(
                     }
                 }
                 is ScanContent.Encrypted -> BigAction("已加密") { }
+                // Never rendered: login-authorisation content is
+                // intercepted by the app dispatch (v1.0.121) and
+                // gets its own explain page instead of this one.
+                is ScanContent.LoginAuth -> BigAction("登錄授權碼") { }
                 is ScanContent.PlainText -> BigAction("複製") {
                     Actions.copyText(context, content.raw)
                     scope.launch { snackbar.showSnackbar("已複製") }
