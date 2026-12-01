@@ -4,6 +4,9 @@ import com.google.zxing.common.reedsolomon.GenericGF
 import com.google.zxing.common.reedsolomon.ReedSolomonDecoder
 import com.google.zxing.common.reedsolomon.ReedSolomonEncoder
 import java.util.zip.CRC32
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The noise code (v1.0.108): a square of black/white modules with
@@ -248,6 +251,8 @@ object NoiseCode {
         var src = pixels
         var w = width
         var h = height
+        val locateDeadline = System.nanoTime() +
+            LOCATE_BUDGET_MS * 1_000_000L
         for (rotation in 0..3) {
             if (rotation > 0) {
                 val rotated = rotate90(src, w, h)
@@ -263,6 +268,18 @@ object NoiseCode {
                     }
                 }
             }
+            // Stage B (v1.0.120): the centred-box search above
+            // assumes the code fills most of the frame and sits
+            // axis-aligned. When it misses, locate the sync row
+            // directly in the image and sample on an affine grid
+            // fitted to it — this is what lifts the occupancy
+            // floor and the shear tolerance. Same validation
+            // chain, so a false accept still needs RS + magic +
+            // CRC ( + GCM) to pass by chance. The stage is
+            // time-boxed across all rotations: on texture-heavy
+            // non-code photos the locator may find many plausible
+            // sync rows, and a fallback must never hang an import.
+            tryLocate(src, w, h, locateDeadline)?.let { return it }
         }
         return null
     }
@@ -354,5 +371,393 @@ object NoiseCode {
         val data = rsDecode(stream, parityBytes(n)) ?: return null
         val (payload, encrypted) = parseFrame(data) ?: return null
         return Decoded(payload, encrypted, n)
+    }
+
+    // ---- stage B: sync-row location + affine sampling (v1.0.120) ----
+
+    /** Working-side cap for the location stage: it scans every
+     *  row, and a multi-megapixel import must not stall on what
+     *  is only a fallback. Codes worth finding have modules far
+     *  above the floor even after this downscale. */
+    private const val LOCATE_MAX_SIDE = 1600
+    private const val MAX_SYNC_CANDIDATES = 16
+    /** Total time stage B may spend across all rotations of one
+     *  decode call before it gives up and returns null. */
+    private const val LOCATE_BUDGET_MS = 2500L
+
+    private class SyncCandidate(
+        val n: Int,
+        /** Module boundary x positions (n+1 of them) measured on
+         *  the sync band's centre row. */
+        val boundaries: FloatArray,
+        /** Centre row of the sync band. */
+        val centreY: Float,
+        /** Sync band height in px (≈ the vertical module pitch). */
+        val bandHeight: Float
+    )
+
+    private fun tryLocate(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        deadline: Long
+    ): Decoded? {
+        var px = pixels
+        var w = width
+        var h = height
+        var step = 1
+        while (maxOf(w, h) / step > LOCATE_MAX_SIDE) step++
+        if (step > 1) {
+            val nw = w / step
+            val nh = h / step
+            val small = IntArray(nw * nh)
+            for (y in 0 until nh) {
+                for (x in 0 until nw) {
+                    small[y * nw + x] = px[(y * step) * w + x * step]
+                }
+            }
+            px = small
+            w = nw
+            h = nh
+        }
+        val threshold = otsuThreshold(px)
+        val bin = BooleanArray(px.size) { px[it] < threshold }
+        for (cand in findSyncCandidates(bin, w, h, deadline)) {
+            if (System.nanoTime() > deadline) return null
+            val hit = tryAffine(px, w, h, cand, deadline)
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    private fun otsuThreshold(px: IntArray): Int {
+        val hist = IntArray(256)
+        for (v in px) hist[v and 0xFF]++
+        var sumAll = 0L
+        for (i in 0..255) sumAll += i.toLong() * hist[i]
+        var sumB = 0L
+        var countB = 0
+        var best = -1.0
+        var threshold = 127
+        for (i in 0..255) {
+            countB += hist[i]
+            if (countB == 0) continue
+            val countF = px.size - countB
+            if (countF == 0) break
+            sumB += i.toLong() * hist[i]
+            val meanB = sumB.toDouble() / countB
+            val meanF = (sumAll - sumB).toDouble() / countF
+            val between = countB.toDouble() * countF *
+                (meanB - meanF) * (meanB - meanF)
+            if (between > best) {
+                best = between
+                // The split point itself is a poor threshold on
+                // cleanly bimodal images (every split between the
+                // two spikes scores the same, and the first one
+                // wins at the dark spike's own value); the class
+                // means' midpoint separates the spikes properly.
+                threshold = ((meanB + meanF) / 2).toInt()
+            }
+        }
+        return threshold
+    }
+
+    private class RowRuns(
+        val starts: IntArray,
+        val lens: IntArray,
+        val blacks: BooleanArray,
+        val count: Int
+    )
+
+    private fun runsOf(bin: BooleanArray, w: Int, y: Int): RowRuns {
+        val starts = IntArray(w + 1)
+        val lens = IntArray(w + 1)
+        val blacks = BooleanArray(w + 1)
+        var runs = 0
+        var x = 0
+        val off = y * w
+        while (x < w) {
+            val b = bin[off + x]
+            var len = 1
+            while (x + len < w && bin[off + x + len] == b) len++
+            starts[runs] = x
+            lens[runs] = len
+            blacks[runs] = b
+            runs++
+            x += len
+        }
+        return RowRuns(starts, lens, blacks, runs)
+    }
+
+    private fun findSyncCandidates(
+        bin: BooleanArray,
+        w: Int,
+        h: Int,
+        deadline: Long
+    ): List<SyncCandidate> {
+        val out = ArrayList<SyncCandidate>()
+        val seen = HashSet<Triple<Int, Int, Int>>()
+        for (y in 0 until h) {
+            // The scan itself is the expensive part on
+            // texture-heavy photos; honour the stage budget.
+            if (y % 16 == 0 && System.nanoTime() > deadline) break
+            val runs = runsOf(bin, w, y)
+            if (runs.count < GRID_SIZES.first()) continue
+            for (i in 0 until runs.count) {
+                if (!runs.blacks[i]) continue
+                for (n in GRID_SIZES) {
+                    if (i + n > runs.count) continue
+                    val cand = matchSyncWindow(bin, w, h, runs, y, i, n)
+                        ?: continue
+                    val key = Triple(
+                        cand.n,
+                        cand.boundaries[0].toInt() / 4,
+                        cand.centreY.toInt() / 4
+                    )
+                    if (seen.add(key)) {
+                        out.add(cand)
+                        if (out.size >= MAX_SYNC_CANDIDATES) return out
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * Check the window of [n] runs starting at [startRun] on row
+     * [y] against the sync-row signature and, if it holds, refine
+     * it into a [SyncCandidate]: run lengths must drift smoothly
+     * (perspective compresses them gradually, never in jumps), a
+     * white quiet run at least one module wide must flank both
+     * sides (or the segment touches the image edge), and the
+     * stripe pattern must persist over a band about one module
+     * tall — that band's centre row re-anchors the geometry.
+     */
+    private fun matchSyncWindow(
+        bin: BooleanArray,
+        w: Int,
+        h: Int,
+        runs: RowRuns,
+        y: Int,
+        startRun: Int,
+        n: Int
+    ): SyncCandidate? {
+        // Cheap pre-filter before any sorting: if most runs in
+        // the window are under 3 px the median cannot reach 3
+        // either. Random-noise photos die here in one pass
+        // instead of flooding the matcher.
+        var below3 = 0
+        for (k in 0 until n) {
+            if (runs.lens[startRun + k] < 3) below3++
+        }
+        if (below3 > n / 2) return null
+        val winLens = IntArray(n) { runs.lens[startRun + it] }
+        val median = winLens.sorted()[n / 2]
+        // Modules under 3 px at the locate scale are beyond
+        // sampling anyway; the floor also keeps random-noise
+        // photos (whose runs are 1–2 px) from flooding the
+        // candidate list.
+        if (median < 3) return null
+        for (len in winLens) {
+            if (len < median * 0.45 || len > median * 2.2) return null
+        }
+        for (i in 1 until n) {
+            val ratio = winLens[i].toDouble() / winLens[i - 1]
+            if (ratio < 0.5 || ratio > 2.0) return null
+        }
+        if (startRun > 0 && runs.lens[startRun - 1] < median) {
+            return null
+        }
+        val endRun = startRun + n - 1
+        if (endRun + 1 < runs.count &&
+            runs.lens[endRun + 1] < median
+        ) {
+            return null
+        }
+        val b = FloatArray(n + 1)
+        b[0] = runs.starts[startRun].toFloat()
+        for (c in 0 until n) b[c + 1] = b[c] + winLens[c]
+        // The sync row is a solid stripe pattern: the same
+        // signature holds on every row of its band. Sample a few
+        // module centres to walk the band out from this row.
+        fun patternAt(yy: Int): Boolean {
+            if (yy < 0 || yy >= h) return false
+            for (c in intArrayOf(0, 1, 2, n - 1)) {
+                val cx = ((b[c] + b[c + 1]) / 2f)
+                    .toInt().coerceIn(0, w - 1)
+                if (bin[yy * w + cx] != (c % 2 == 0)) return false
+            }
+            return true
+        }
+        val walkCap = median * 3
+        var yTop = y
+        var walked = 0
+        while (walked < walkCap && patternAt(yTop - 1)) {
+            yTop--
+            walked++
+        }
+        var yBottom = y
+        walked = 0
+        while (walked < walkCap && patternAt(yBottom + 1)) {
+            yBottom++
+            walked++
+        }
+        val bandHeight = (yBottom - yTop + 1).toFloat()
+        if (bandHeight < median * 0.45f ||
+            bandHeight > median * 2.4f
+        ) {
+            return null
+        }
+        val centreRow = (yTop + yBottom) / 2
+        val centreY = (yTop + yBottom) / 2f
+        // Re-measure the boundaries on the centre row: shear
+        // shifts the segment sideways between rows, and the
+        // sampler anchors to the centre row's own runs.
+        var boundaries = b
+        if (centreRow != y) {
+            val cr = runsOf(bin, w, centreRow)
+            var bestStart = -1
+            var bestDist = Int.MAX_VALUE
+            for (i in 0 until cr.count) {
+                if (!cr.blacks[i] || i + n > cr.count) continue
+                val d = abs(cr.starts[i] - runs.starts[startRun])
+                if (d < bestDist) {
+                    bestDist = d
+                    bestStart = i
+                }
+            }
+            if (bestStart >= 0 && bestDist <= median) {
+                val nb = FloatArray(n + 1)
+                nb[0] = cr.starts[bestStart].toFloat()
+                for (c in 0 until n) {
+                    nb[c + 1] = nb[c] + cr.lens[bestStart + c]
+                }
+                boundaries = nb
+            }
+        }
+        return SyncCandidate(n, boundaries, centreY, bandHeight)
+    }
+
+    /**
+     * Sample the grid on an affine model anchored to a located
+     * sync row: row 0's module centres sit on the band's centre
+     * line at the measured boundary positions (so horizontal
+     * perspective is already in the anchor), and the vertical
+     * step vector is searched over tilt (±0.22 rad — the shear
+     * axis) and scale (0.80–1.25 — vertical pitch mis-estimate
+     * and keystone slack), most likely first. The orientation
+     * marker filters each guess before any full sampling.
+     */
+    private fun tryAffine(
+        px: IntArray,
+        w: Int,
+        h: Int,
+        cand: SyncCandidate,
+        deadline: Long
+    ): Decoded? {
+        val n = cand.n
+        val b = cand.boundaries
+        val avgPitch = (b[n] - b[0]) / n
+        if (avgPitch < 2f) return null
+        val step = avgPitch / 4f
+        fun lumAt(cx: Float, cy: Float): Int {
+            var sum = 0
+            var count = 0
+            for (dy in -1..1) {
+                for (dx in -1..1) {
+                    val sx = (cx + dx * step).toInt()
+                        .coerceIn(0, w - 1)
+                    val sy = (cy + dy * step).toInt()
+                        .coerceIn(0, h - 1)
+                    sum += px[sy * w + sx]
+                    count++
+                }
+            }
+            return sum / count
+        }
+        // Adaptive threshold from the sync row's own extremes,
+        // sampled under the model — same rule as stage A.
+        val row0 = IntArray(n) {
+            lumAt((b[it] + b[it + 1]) / 2f, cand.centreY)
+        }
+        val lo = row0.min()
+        val hi = row0.max()
+        if (hi - lo < 40) return null
+        val threshold = (lo + hi) / 2
+        fun bitAt(cx: Float, cy: Float): Boolean =
+            lumAt(cx, cy) < threshold
+        val midX = (b[0] + b[n]) / 2f
+        // One parameter set: vertical step (stepX, stepY) plus a
+        // horizontal squeeze rate — how much the columns draw
+        // toward the centre per row (keystone from a tilted
+        // camera). The orientation marker filters each guess
+        // before any full sampling.
+        fun attempt(stepX: Float, stepY: Float, squeeze: Float): Decoded? {
+            fun cellX(r: Int, c: Int): Float {
+                val top = (b[c] + b[c + 1]) / 2f
+                return midX + (top - midX) *
+                    (1f - squeeze * r / n) + r * stepX
+            }
+            fun cellY(r: Int): Float = cand.centreY + r * stepY
+            if (!bitAt(cellX(1, 0), cellY(1)) ||
+                !bitAt(cellX(1, 1), cellY(1)) ||
+                !bitAt(cellX(1, 2), cellY(1)) ||
+                bitAt(cellX(1, 3), cellY(1))
+            ) {
+                return null
+            }
+            val total = totalBytes(n)
+            val stream = ByteArray(total)
+            var idx = 0
+            val totalBits = total * 8
+            for (r in 1 until n) {
+                for (c in 0 until n) {
+                    if (r == 1 && c < MARKER_CELLS) continue
+                    if (idx >= totalBits) break
+                    if (bitAt(cellX(r, c), cellY(r))) {
+                        stream[idx / 8] =
+                            (stream[idx / 8].toInt() or
+                                (1 shl (7 - idx % 8))).toByte()
+                    }
+                    idx++
+                }
+            }
+            val data = rsDecode(stream, parityBytes(n)) ?: return null
+            val (payload, encrypted) = parseFrame(data) ?: return null
+            return Decoded(payload, encrypted, n)
+        }
+        // Phase 1: fine tilt × scale grid, no squeeze — the
+        // common shears and pitch mis-estimates land here.
+        val tilts = (0..22).map { (it - 11) * 0.02f }
+            .sortedBy { abs(it) }
+        val scales = (0..18).map { 0.80f + it * 0.025f }
+            .sortedBy { abs(it - 1f) }
+        for (tilt in tilts) {
+            if (System.nanoTime() > deadline) return null
+            val vx = sin(tilt.toDouble()).toFloat() * cand.bandHeight
+            val vy = cos(tilt.toDouble()).toFloat() * cand.bandHeight
+            for (scale in scales) {
+                attempt(vx * scale, vy * scale, 0f)?.let { return it }
+            }
+        }
+        // Phase 2: coarse tilt × scale × squeeze — keystone
+        // territory phase 1 cannot express.
+        val squeezes = listOf(
+            0.05f, 0.10f, 0.15f, 0.20f, 0.25f, 0.30f, 0.35f,
+            -0.05f, -0.10f
+        )
+        for (tilt in listOf(-0.16f, -0.08f, 0f, 0.08f, 0.16f)) {
+            if (System.nanoTime() > deadline) return null
+            val vx = sin(tilt.toDouble()).toFloat() * cand.bandHeight
+            val vy = cos(tilt.toDouble()).toFloat() * cand.bandHeight
+            for (scale in listOf(0.9f, 1.0f, 1.1f)) {
+                for (squeeze in squeezes) {
+                    attempt(vx * scale, vy * scale, squeeze)
+                        ?.let { return it }
+                }
+            }
+        }
+        return null
     }
 }

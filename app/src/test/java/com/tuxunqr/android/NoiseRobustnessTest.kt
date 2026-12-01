@@ -10,11 +10,16 @@ import org.junit.Test
 import kotlin.random.Random
 
 /**
- * Noise-code robustness, measured (v1.0.109). The passing rows
- * pin what the sampler survives; the failing rows pin its
- * documented limits — a future improvement that lifts one must
- * update the test and the format doc together, so the limit is
- * never silently promised away.
+ * Noise-code robustness, measured. The passing rows pin what
+ * the sampler survives; the failing rows pin its documented
+ * limits — a future improvement that lifts one must update the
+ * test and the format doc together, so the limit is never
+ * silently promised away.
+ *
+ * v1.0.120 added the location stage (sync-row location +
+ * affine sampling) behind the centred-box search. Before it,
+ * the documented limits were occupancy 70% and shear 6%; the
+ * gradients below are the same drills re-measured.
  */
 class NoiseRobustnessTest {
 
@@ -29,6 +34,49 @@ class NoiseRobustnessTest {
         val decoded = NoiseCode.decodeFromPixels(px, side, side)
         assertNotNull(decoded)
         assertTrue(payload.contentEquals(decoded!!.payload))
+    }
+
+    private fun occupancy(
+        px: IntArray, side: Int, frac: Double
+    ): Pair<IntArray, Int> {
+        val big = (side / frac).toInt()
+        val canvas = IntArray(big * big) { 255 }
+        val off = (big - side) / 2
+        for (y in 0 until side) {
+            for (x in 0 until side) {
+                canvas[(y + off) * big + x + off] = px[y * side + x]
+            }
+        }
+        return canvas to big
+    }
+
+    private fun shear(px: IntArray, side: Int, k: Double): IntArray {
+        val out = IntArray(px.size) { 255 }
+        for (y in 0 until side) {
+            val shift = (y * k).toInt()
+            for (x in 0 until side) {
+                val sx = x - shift
+                if (sx in 0 until side) out[y * side + x] = px[y * side + sx]
+            }
+        }
+        return out
+    }
+
+    /** Trapezoid: each row scaled by (1 - k*y/side) about the
+     *  horizontal centre — the far edge ends up narrower, as
+     *  when a screen is photographed at a vertical tilt. */
+    private fun keystone(px: IntArray, side: Int, k: Double): IntArray {
+        val out = IntArray(px.size) { 255 }
+        val cx = side / 2.0
+        for (y in 0 until side) {
+            val s = 1.0 - k * (y.toDouble() / side)
+            for (x in 0 until side) {
+                val sx = cx + (x - cx) / s
+                val sxi = sx.toInt()
+                if (sxi in 0 until side) out[y * side + x] = px[y * side + sxi]
+            }
+        }
+        return out
     }
 
     @Test
@@ -73,45 +121,62 @@ class NoiseRobustnessTest {
     @Test
     fun survivesFilling88PercentOfFrame() {
         val (px, side) = rendered()
-        val big = (side / 0.88).toInt()
-        val canvas = IntArray(big * big) { 255 }
-        val off = (big - side) / 2
-        for (y in 0 until side) {
-            for (x in 0 until side) {
-                canvas[(y + off) * big + x + off] = px[y * side + x]
-            }
+        val (canvas, big) = occupancy(px, side, 0.88)
+        assertDecodes(canvas, big)
+    }
+
+    @Test
+    fun locationStageLiftsTheOccupancyFloor() {
+        val (px, side) = rendered()
+        // 70% was the v1.0.109 documented limit (outside the
+        // centred-box range); the location stage finds the sync
+        // row wherever the code sits, so the floor is now set by
+        // module size, not by frame share — a quarter of the
+        // frame still decodes, and even 4 px modules at half
+        // frame share do.
+        for (frac in listOf(0.70, 0.50, 0.25)) {
+            val (canvas, big) = occupancy(px, side, frac)
+            assertDecodes(canvas, big)
         }
-        val decoded = NoiseCode.decodeFromPixels(canvas, big, big)
+        val (px4, side4) = rendered(4)
+        val (canvas4, big4) = occupancy(px4, side4, 0.5)
+        assertDecodes(canvas4, big4)
+        // The biggest grid, located at two-thirds frame share.
+        val big57 = NoiseCode.encode(
+            ByteArray(200) { it.toByte() }, false
+        )!!
+        val (px57, side57) = NoiseCode.renderToPixels(big57, 9)
+        val (canvas57, big57Side) = occupancy(px57, side57, 0.65)
+        val decoded = NoiseCode.decodeFromPixels(
+            canvas57, big57Side, big57Side
+        )
         assertNotNull(decoded)
-        assertTrue(payload.contentEquals(decoded!!.payload))
+        assertEquals(200, decoded!!.payload.size)
+    }
+
+    @Test
+    fun locationStageLiftsShearAndKeystoneTolerance() {
+        val (px, side) = rendered()
+        // 6% shear was the v1.0.109 documented limit; the affine
+        // grid follows the slant to 22% in both directions.
+        for (k in listOf(0.06, 0.15, 0.22, -0.08)) {
+            assertDecodes(shear(px, side, k), side)
+        }
+        // Keystone (trapezoid) had no support at all before the
+        // squeeze parameter; a 45% far-edge narrowing decodes.
+        for (k in listOf(0.20, 0.45)) {
+            assertDecodes(keystone(px, side, k), side)
+        }
     }
 
     @Test
     fun documentedLimits() {
         val (px, side) = rendered()
-        // Too small in frame (70%): outside the sampler's box
-        // range — imports and the camera both ask the code to
-        // fill most of the frame.
-        val big = (side / 0.70).toInt()
-        val canvas = IntArray(big * big) { 255 }
-        val off = (big - side) / 2
-        for (y in 0 until side) {
-            for (x in 0 until side) {
-                canvas[(y + off) * big + x + off] = px[y * side + x]
-            }
-        }
-        assertNull(NoiseCode.decodeFromPixels(canvas, big, big))
-        // Perspective/shear: the sampler has no perspective
-        // correction; a 6% shear is beyond it.
-        val sheared = IntArray(px.size) { 255 }
-        for (y in 0 until side) {
-            val shift = (y * 0.06).toInt()
-            for (x in 0 until side) {
-                val sx = x - shift
-                if (sx in 0 until side) sheared[y * side + x] = px[y * side + sx]
-            }
-        }
-        assertNull(NoiseCode.decodeFromPixels(sheared, side, side))
+        // Shear beyond the searched tilt range: 25% is outside
+        // what the affine search covers.
+        assertNull(
+            NoiseCode.decodeFromPixels(shear(px, side, 0.25), side, side)
+        )
         // Inverted (white on black): our codes are black on
         // white only; the sync row's signature assumes it.
         assertNull(
@@ -119,6 +184,12 @@ class NoiseRobustnessTest {
                 IntArray(px.size) { 255 - px[it] }, side, side
             )
         )
+        // A large random-noise photo is rejected (and the
+        // location stage's time budget keeps the rejection
+        // bounded — measured ~1.4 s on the JVM at 2000×2000).
+        val rnd = Random(7)
+        val big = IntArray(800 * 800) { rnd.nextInt(0, 256) }
+        assertNull(NoiseCode.decodeFromPixels(big, 800, 800))
     }
 
     @Test
