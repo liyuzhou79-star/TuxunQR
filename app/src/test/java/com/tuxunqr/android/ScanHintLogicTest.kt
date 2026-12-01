@@ -26,16 +26,30 @@ class ScanHintLogicTest {
 
     @Test
     fun rotationOrderAndWrap() {
+        // v1.0.136: the rotation leads with the measured top
+        // failure causes from the batch-44 degradation drills —
+        // moire on screens, glare, keystone angle, paper shadow
+        // and creases — right after the framing hint.
         val f = ScanHintLogic.FIRST_AFTER_MS
         val r = ScanHintLogic.ROTATE_MS
-        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f, false))
-        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f + r - 1, false))
-        assertEquals(ScanHintLogic.Hint.NOISE, ScanHintLogic.hintAt(f + r, false))
-        assertEquals(ScanHintLogic.Hint.STEADY, ScanHintLogic.hintAt(f + 2 * r, false))
-        assertEquals(ScanHintLogic.Hint.GALLERY, ScanHintLogic.hintAt(f + 3 * r, false))
+        val order = listOf(
+            ScanHintLogic.Hint.CLOSER,
+            ScanHintLogic.Hint.SCREEN,
+            ScanHintLogic.Hint.GLARE,
+            ScanHintLogic.Hint.ANGLE,
+            ScanHintLogic.Hint.PAPER,
+            ScanHintLogic.Hint.NOISE,
+            ScanHintLogic.Hint.STEADY,
+            ScanHintLogic.Hint.GALLERY
+        )
+        assertEquals(order, ScanHintLogic.ROTATION)
+        order.forEachIndexed { slot, hint ->
+            assertEquals(hint, ScanHintLogic.hintAt(f + slot * r, false))
+            assertEquals(hint, ScanHintLogic.hintAt(f + (slot + 1) * r - 1, false))
+        }
         // Wraps back to the start after one full round.
-        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f + 4 * r, false))
-        assertEquals(ScanHintLogic.Hint.NOISE, ScanHintLogic.hintAt(f + 5 * r, false))
+        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f + 8 * r, false))
+        assertEquals(ScanHintLogic.Hint.SCREEN, ScanHintLogic.hintAt(f + 9 * r, false))
     }
 
     @Test
@@ -51,7 +65,7 @@ class ScanHintLogicTest {
         // The moment the dark condition clears, the rotation
         // resumes at the slot the clock says — no state is kept.
         assertEquals(
-            ScanHintLogic.Hint.STEADY,
+            ScanHintLogic.Hint.GLARE,
             ScanHintLogic.hintAt(f + 2 * r, darkApplicable = false)
         )
     }
@@ -68,6 +82,24 @@ class ScanHintLogicTest {
         assertEquals(
             "太暗了，開手電筒看得更清",
             ScanHintLogic.text(ScanHintLogic.Hint.DARK)
+        )
+        // The batch-44-aligned hints keep their measured-cause
+        // wording (v1.0.136).
+        assertEquals(
+            "拍屏幕上的碼有波紋時，稍微傾斜手機或離遠一點",
+            ScanHintLogic.text(ScanHintLogic.Hint.SCREEN)
+        )
+        assertEquals(
+            "有反光亮斑時，傾斜一下手機避開它",
+            ScanHintLogic.text(ScanHintLogic.Hint.GLARE)
+        )
+        assertEquals(
+            "盡量正對著碼，拍得太斜會認不出",
+            ScanHintLogic.text(ScanHintLogic.Hint.ANGLE)
+        )
+        assertEquals(
+            "紙上的碼有陰影或折痕時，把紙展平、避開陰影",
+            ScanHintLogic.text(ScanHintLogic.Hint.PAPER)
         )
     }
 }

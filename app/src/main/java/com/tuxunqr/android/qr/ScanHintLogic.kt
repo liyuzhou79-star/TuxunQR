@@ -16,17 +16,31 @@ package com.tuxunqr.android.qr
  * (1000 ms between decodes) fits 8 frames — including full-plan
  * frames — into that window. Hints therefore never nag a scan
  * that is merely slow, only one that is genuinely stuck.
+ *
+ * Rotation content (aligned in v1.0.136 against the batch-44
+ * degradation drills, which measured what actually defeats the
+ * decoder): moire on photographed screens is the number-one
+ * killer, glare is the noise code's only screen failure, a
+ * strong keystone angle has a hard cliff, and shadow/creases
+ * are print's weak side — so after the framing hint, the
+ * rotation leads with exactly those four causes, each with
+ * the user-side move that undoes it (tilt, step back, square
+ * up, flatten the paper). The decode-side rescues for the same
+ * causes live in QrCodec's extra looks; the hints cover what
+ * only the user's hands can fix.
  */
 object ScanHintLogic {
 
     const val FIRST_AFTER_MS = 8_000L
     const val ROTATE_MS = 6_000L
 
-    enum class Hint { DARK, CLOSER, NOISE, STEADY, GALLERY }
+    enum class Hint { DARK, CLOSER, SCREEN, GLARE, ANGLE, PAPER, NOISE, STEADY, GALLERY }
 
     /** The general rotation, in showing order. */
-    val ROTATION: List<Hint> =
-        listOf(Hint.CLOSER, Hint.NOISE, Hint.STEADY, Hint.GALLERY)
+    val ROTATION: List<Hint> = listOf(
+        Hint.CLOSER, Hint.SCREEN, Hint.GLARE, Hint.ANGLE,
+        Hint.PAPER, Hint.NOISE, Hint.STEADY, Hint.GALLERY
+    )
 
     /**
      * Which hint to show [waitedMs] after the page was entered or
@@ -51,7 +65,11 @@ object ScanHintLogic {
     fun text(hint: Hint): String = when (hint) {
         Hint.DARK -> "太暗了，開手電筒看得更清"
         Hint.CLOSER -> "再靠近一點，讓碼佔滿取景框"
-        Hint.NOISE -> "噪點碼要填滿取景框中央，穩住兩秒"
+        Hint.SCREEN -> "拍屏幕上的碼有波紋時，稍微傾斜手機或離遠一點"
+        Hint.GLARE -> "有反光亮斑時，傾斜一下手機避開它"
+        Hint.ANGLE -> "盡量正對著碼，拍得太斜會認不出"
+        Hint.PAPER -> "紙上的碼有陰影或折痕時，把紙展平、避開陰影"
+        Hint.NOISE -> "噪點碼要填滿取景框中央，避開陰影和折痕，穩住兩秒"
         Hint.STEADY -> "把手機拿穩，等它對上焦"
         Hint.GALLERY -> "圖裡的碼？點相冊圖標可以從照片導入"
     }
