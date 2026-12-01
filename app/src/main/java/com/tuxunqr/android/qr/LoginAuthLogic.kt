@@ -103,6 +103,37 @@ object LoginAuthLogic {
         return fragment.split(',').size >= 4
     }
 
+    /** The type label history rows and search share (v1.0.128). */
+    const val TYPE_LABEL = "登錄授權碼"
+
+    /**
+     * History-row suffix for a login-authorisation entry
+     * (v1.0.128), the same shape PaymentCodeLogic.historySuffix
+     * gives collection codes: "登錄授權碼 · {平台}", or null for
+     * anything else. The two suffixes can never both fire on one
+     * row — the classifiers are structurally exclusive (pinned
+     * in the v1.0.126 chain audit).
+     */
+    fun historySuffix(raw: String): String? =
+        detect(raw)?.let { "$TYPE_LABEL · $it" }
+
+    /**
+     * History search by platform or type name (v1.0.128): the
+     * stored content is the raw link (login.weixin.qq.com…), so
+     * without this a search for 「微信」 or 「登錄授權」 found
+     * nothing. True when [raw] is a login payload and [query]
+     * names its platform or the type itself; blank queries and
+     * non-login content never match here (the caller's own
+     * content/note matching covers those).
+     */
+    fun matchesQuery(raw: String, query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        val platform = detect(raw) ?: return false
+        return platform.contains(q, ignoreCase = true) ||
+            TYPE_LABEL.contains(q, ignoreCase = true)
+    }
+
     /**
      * Package of the platform's own app, for the explain page's
      * "open the app" button (v1.0.125). The button only ever

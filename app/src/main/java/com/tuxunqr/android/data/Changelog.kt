@@ -23,6 +23,14 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.128",
+            section(
+                "新功能",
+                "歷史裡的登錄授權碼條目現在帶標記了：列表上會寫「登錄授權碼 · 微信」這樣，一眼能認出是哪家的",
+                "歷史搜索能按平台名找了：搜「微信」「QQ」「登錄授權」就能把對應的登錄授權碼條目找齊，以前只能搜網址原文"
+            )
+        ),
+        entry(
             "1.0.127",
             section(
                 "新功能",

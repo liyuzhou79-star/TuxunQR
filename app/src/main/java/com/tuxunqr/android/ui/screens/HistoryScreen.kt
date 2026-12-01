@@ -1394,6 +1394,12 @@ private fun HistoryRow(
                         // row too (v1.0.104); other rows unchanged.
                         val paymentSuffix = com.tuxunqr.android.qr
                             .PaymentCodeLogic.historySuffix(entry.content)
+                        // Login-authorisation codes say so too
+                        // (v1.0.128), same slot and shape; the two
+                        // classifiers are mutually exclusive, so a
+                        // row never grows both suffixes.
+                        val loginSuffix = com.tuxunqr.android.qr
+                            .LoginAuthLogic.historySuffix(entry.content)
                         Text(
                             "$kindLabel · " +
                                 com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
@@ -1401,6 +1407,7 @@ private fun HistoryRow(
                                 (checkWarning?.let { " · $it" } ?: "") +
                                 (urlWarning?.let { " · $it" } ?: "") +
                                 (paymentSuffix?.let { " · $it" } ?: "") +
+                                (loginSuffix?.let { " · $it" } ?: "") +
                                 " · $timeText"
                         )
                         // The entry's note rides one small line

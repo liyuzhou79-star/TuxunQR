@@ -126,9 +126,14 @@ object HistoryLogic {
             // The query matches the entry's own note as well as
             // its content (v1.0.52), same case-insensitive rule;
             // note-less entries have "" here and never match.
+            // Login-authorisation entries also match by platform
+            // or type name (v1.0.128): their content is a raw
+            // link, so 「微信」 found nothing before this.
             val queryOk = query.isBlank() ||
                 entry.content.contains(query, ignoreCase = true) ||
-                entry.note.contains(query, ignoreCase = true)
+                entry.note.contains(query, ignoreCase = true) ||
+                com.tuxunqr.android.qr.LoginAuthLogic
+                    .matchesQuery(entry.content, query)
             val timeOk = when (timeRange) {
                 TimeRange.ALL -> true
                 TimeRange.TODAY -> entry.timestamp >= todayStartMs
