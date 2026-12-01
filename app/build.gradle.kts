@@ -12,8 +12,8 @@ android {
         applicationId = "com.tuxunqr.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 111
-        versionName = "1.0.110"
+        versionCode = 112
+        versionName = "1.0.111"
         resConfigs("en", "zh", "zh-rCN", "zh-rTW", "zh-rHK")
     }
 
@@ -98,6 +98,16 @@ dependencies {
 
     // ZXing core only: decoder + encoder + result parsers, all local.
     implementation("com.google.zxing:core:3.5.3")
+
+    // zxing-cpp 3.0.2 (v1.0.111): the native reader, primary
+    // decode engine with the Java ZXing chain as fallback. Its
+    // POM asks for CameraX 1.5.2; the app stays on its pinned
+    // 1.3.4 (the wrapper only touches long-stable camera API
+    // surface, and the engine is fed bitmaps/Y planes directly),
+    // so the camera group is excluded from this dependency.
+    implementation("io.github.zxing-cpp:android:3.0.2") {
+        exclude(group = "androidx.camera")
+    }
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

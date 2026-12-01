@@ -1,0 +1,235 @@
+package com.tuxunqr.android.qr
+
+import android.graphics.Bitmap
+import zxingcpp.BarcodeReader
+
+/**
+ * The zxing-cpp native reader (v1.0.111), official Android
+ * wrapper 3.0.2 — the primary decode engine from this version
+ * on. Every entry point here is failure-proof by construction:
+ * any problem (the .so failing to load on an odd device, a JNI
+ * surprise, a native error) latches the engine off for the rest
+ * of the session and returns nothing, and the caller falls back
+ * to the Java ZXing chain, which is unchanged. A cpp hit is an
+ * ordinary [DecodedCode]: it goes through the same confirmation
+ * tracker, habits and result flow as a Java hit.
+ *
+ * Options mirror the Java chain's intent: the same 13 formats,
+ * harder search, rotation and inversion tried inside the engine
+ * (it is much faster at all three than the Java attempt plan),
+ * and PLAIN text mode so content arrives raw — the HRI mode
+ * would rewrite GS1 payloads with parentheses and break the
+ * app's own GS1 handling.
+ */
+object ZxingCppEngine {
+
+    private val FORMATS = setOf(
+        BarcodeReader.Format.QR_CODE,
+        BarcodeReader.Format.DATA_MATRIX,
+        BarcodeReader.Format.AZTEC,
+        BarcodeReader.Format.PDF_417,
+        BarcodeReader.Format.EAN_13,
+        BarcodeReader.Format.EAN_8,
+        BarcodeReader.Format.UPC_A,
+        BarcodeReader.Format.UPC_E,
+        BarcodeReader.Format.CODE_128,
+        BarcodeReader.Format.CODE_39,
+        BarcodeReader.Format.CODE_93,
+        BarcodeReader.Format.ITF,
+        BarcodeReader.Format.CODABAR
+    )
+
+    @Volatile
+    private var singleReader: BarcodeReader? = null
+
+    @Volatile
+    private var multiReader: BarcodeReader? = null
+
+    @Volatile
+    private var failed = false
+
+    /** True once the engine has been used successfully at least
+     *  nominally (reader created); false after any failure. For
+     *  diagnostics and the audit trail, not for control flow. */
+    val available: Boolean
+        get() = !failed
+
+    private fun makeReader(maxSymbols: Int): BarcodeReader? {
+        if (failed) return null
+        return try {
+            BarcodeReader(
+                BarcodeReader.Options(
+                    formats = FORMATS,
+                    tryHarder = true,
+                    tryRotate = true,
+                    tryInvert = true,
+                    tryDownscale = true,
+                    maxNumberOfSymbols = maxSymbols,
+                    textMode = BarcodeReader.TextMode.PLAIN
+                )
+            )
+        } catch (t: Throwable) {
+            failed = true
+            null
+        }
+    }
+
+    private fun reader(multi: Boolean): BarcodeReader? {
+        if (failed) return null
+        return if (multi) {
+            multiReader ?: makeReader(0xff)?.also { multiReader = it }
+        } else {
+            singleReader ?: makeReader(1)?.also { singleReader = it }
+        }
+    }
+
+    /** Wrapper format names in the app's own vocabulary. */
+    private fun formatName(format: BarcodeReader.Format): String =
+        when (format) {
+            BarcodeReader.Format.QR_CODE,
+            BarcodeReader.Format.QR_CODE_MODEL_1,
+            BarcodeReader.Format.QR_CODE_MODEL_2,
+            BarcodeReader.Format.MICRO_QR_CODE -> "QR_CODE"
+            BarcodeReader.Format.DATA_MATRIX -> "DATA_MATRIX"
+            BarcodeReader.Format.AZTEC,
+            BarcodeReader.Format.AZTEC_CODE -> "AZTEC"
+            BarcodeReader.Format.PDF_417,
+            BarcodeReader.Format.COMPACT_PDF_417,
+            BarcodeReader.Format.MICRO_PDF_417 -> "PDF_417"
+            BarcodeReader.Format.EAN_13,
+            BarcodeReader.Format.ISBN -> "EAN_13"
+            BarcodeReader.Format.EAN_8 -> "EAN_8"
+            BarcodeReader.Format.UPC_A -> "UPC_A"
+            BarcodeReader.Format.UPC_E -> "UPC_E"
+            BarcodeReader.Format.CODE_128 -> "CODE_128"
+            BarcodeReader.Format.CODE_39,
+            BarcodeReader.Format.CODE_39_STD,
+            BarcodeReader.Format.CODE_39_EXT -> "CODE_39"
+            BarcodeReader.Format.CODE_93 -> "CODE_93"
+            BarcodeReader.Format.ITF,
+            BarcodeReader.Format.ITF_14 -> "ITF"
+            BarcodeReader.Format.CODABAR -> "CODABAR"
+            else -> format.name
+        }
+
+    private fun convert(
+        result: BarcodeReader.Result
+    ): DecodedCode? {
+        val text = result.text ?: return null
+        val pos = result.position
+        val points = listOf(
+            pos.topLeft.x.toFloat() to pos.topLeft.y.toFloat(),
+            pos.topRight.x.toFloat() to pos.topRight.y.toFloat(),
+            pos.bottomRight.x.toFloat() to pos.bottomRight.y.toFloat(),
+            pos.bottomLeft.x.toFloat() to pos.bottomLeft.y.toFloat()
+        )
+        val metadata = result.ecLevel?.let {
+            mapOf("ERROR_CORRECTION_LEVEL" to it)
+        } ?: emptyMap()
+        return DecodedCode(
+            text = text,
+            format = formatName(result.format),
+            metadata = metadata,
+            points = points
+        )
+    }
+
+    private fun read(
+        bitmap: Bitmap,
+        multi: Boolean
+    ): List<DecodedCode> {
+        val active = reader(multi) ?: return emptyList()
+        return try {
+            synchronized(active) {
+                active.read(bitmap).mapNotNull { convert(it) }
+            }
+        } catch (t: Throwable) {
+            failed = true
+            emptyList()
+        }
+    }
+
+    /** First code in a still bitmap, or null. */
+    fun decodeBitmap(bitmap: Bitmap): DecodedCode? =
+        read(bitmap, multi = false).firstOrNull()
+
+    /** Every code in a still bitmap (freeze-frame multi-markers). */
+    fun decodeBitmapMulti(bitmap: Bitmap): List<DecodedCode> =
+        read(bitmap, multi = true)
+
+    // Reusable scratch for the camera path: turning a Y plane
+    // into a Bitmap every frame would churn megabytes per second
+    // without it.
+    private var scratchBitmap: Bitmap? = null
+    private var scratchPixels: IntArray? = null
+    private var scratchW = 0
+    private var scratchH = 0
+
+    /**
+     * Decode a camera Y plane (tight width*height bytes). The
+     * bitmap is the raw sensor orientation; the engine's own
+     * rotation search finds sideways codes and reports positions
+     * in this same coordinate space, matching the app's points
+     * convention.
+     */
+    fun decodeYPlane(
+        bytes: ByteArray,
+        width: Int,
+        height: Int
+    ): DecodedCode? {
+        val bitmap = scratchBitmapFor(bytes, width, height)
+            ?: return null
+        return read(bitmap, multi = false).firstOrNull()
+    }
+
+    /** Every code in a camera Y plane (freeze-frame markers). */
+    fun decodeYPlaneMulti(
+        bytes: ByteArray,
+        width: Int,
+        height: Int
+    ): List<DecodedCode> {
+        val bitmap = scratchBitmapFor(bytes, width, height)
+            ?: return emptyList()
+        return read(bitmap, multi = true)
+    }
+
+    private fun scratchBitmapFor(
+        bytes: ByteArray,
+        width: Int,
+        height: Int
+    ): Bitmap? {
+        if (failed || width <= 0 || height <= 0 ||
+            bytes.size < width * height
+        ) {
+            return null
+        }
+        return try {
+            val bitmap: Bitmap
+            val pixels: IntArray
+            synchronized(this) {
+                if (scratchBitmap == null || scratchW != width ||
+                    scratchH != height
+                ) {
+                    scratchBitmap = Bitmap.createBitmap(
+                        width, height, Bitmap.Config.ARGB_8888
+                    )
+                    scratchPixels = IntArray(width * height)
+                    scratchW = width
+                    scratchH = height
+                }
+                bitmap = scratchBitmap!!
+                pixels = scratchPixels!!
+                for (i in 0 until width * height) {
+                    val v = bytes[i].toInt() and 0xFF
+                    pixels[i] = (0xFF shl 24) or (v shl 16) or
+                        (v shl 8) or v
+                }
+                bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+            }
+            bitmap
+        } catch (t: Throwable) {
+            failed = true
+            null
+        }
+    }
+}

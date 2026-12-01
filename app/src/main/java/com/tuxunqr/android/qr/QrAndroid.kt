@@ -79,7 +79,13 @@ object QrAndroid {
             }
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            QrCodec.decodeFromPixels(pixels, bitmap.width, bitmap.height)
+            // Engine order for still images (v1.0.111): the
+            // native zxing-cpp reader first, the Java ZXing
+            // chain second, the noise sampler last.
+            ZxingCppEngine.decodeBitmap(bitmap)
+                ?: QrCodec.decodeFromPixels(
+                    pixels, bitmap.width, bitmap.height
+                )
                 ?: decodeNoise(pixels, bitmap.width, bitmap.height)
         } catch (e: Exception) {
             null
@@ -283,10 +289,16 @@ object QrAndroid {
             }
         }
 
-        // The attempt sequence itself is QrCodec.decodeFromYPlane
-        // (v1.0.87): pure JVM, so the drill tests exercise the
-        // exact production code instead of a replica.
-        val code = QrCodec.decodeFromYPlane(bytes, width, height, tryInverted, frameIndex)
+        // Engine order for camera frames (v1.0.111): zxing-cpp
+        // first (it searches rotation/inversion/downscale
+        // internally, every frame); on a miss the Java chain
+        // runs its attempt plan unchanged — QrCodec
+        // .decodeFromYPlane (v1.0.87), pure JVM, so the drill
+        // tests exercise the exact fallback production code.
+        val code = ZxingCppEngine.decodeYPlane(bytes, width, height)
+            ?: QrCodec.decodeFromYPlane(
+                bytes, width, height, tryInverted, frameIndex
+            )
         val rotation = try {
             image.imageInfo.rotationDegrees
         } catch (e: Exception) {

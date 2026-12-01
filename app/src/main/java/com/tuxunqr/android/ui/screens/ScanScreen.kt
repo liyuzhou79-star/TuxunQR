@@ -1193,9 +1193,25 @@ private fun buildFrozenFrame(
     frontCamera: Boolean
 ): FrozenScan? {
     return try {
-        val multi = com.tuxunqr.android.qr.QrCodec.decodeMultipleFromYPlane(
-            capture.yPlane, capture.width, capture.height, tryInverted = true
-        )
+        // Multi first pass is the native engine's (v1.0.111):
+        // one pass, every code, positions included. The Java
+        // multi-reader runs when the native list cannot be the
+        // one (too short, or the confirmed code not in it).
+        val cppMulti = com.tuxunqr.android.qr.ZxingCppEngine
+            .decodeYPlaneMulti(
+                capture.yPlane, capture.width, capture.height
+            )
+        val multi = if (cppMulti.size >= 2 && cppMulti.any {
+                it.text == confirmed.text && it.format == confirmed.format
+            }
+        ) {
+            cppMulti
+        } else {
+            com.tuxunqr.android.qr.QrCodec.decodeMultipleFromYPlane(
+                capture.yPlane, capture.width, capture.height,
+                tryInverted = true
+            )
+        }
         val codes = if (multi.size >= 2 && multi.any {
                 it.text == confirmed.text && it.format == confirmed.format
             }
