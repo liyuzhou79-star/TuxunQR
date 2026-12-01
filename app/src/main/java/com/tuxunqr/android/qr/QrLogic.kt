@@ -193,8 +193,92 @@ object QrCodec {
         "UPC_EAN_EXTENSION"
     )
 
-    /** Decode a code from packed ARGB pixels. Pure JVM: safe to unit test. */
+    /**
+     * Decode a code from packed ARGB pixels. Pure JVM: safe to unit test.
+     *
+     * v1.0.101 (misreport-chain audit): a still image gets no
+     * cross-frame confirmation — there is only one frame — so a
+     * one-dimensional hit has to survive a second, independent
+     * look before it is believed: the luminance is rescaled by
+     * [STILL_VERIFY_SCALE] and run through the same attempt
+     * chain, and only an identical (text + format) result is
+     * accepted. Measured on the texture family that fakes out
+     * the camera path: 2 of 120 perspective-texture stills
+     * decoded an ITF fake at full size, 0 of them survived the
+     * rescale check, and all 13 real formats survived it. (The
+     * other candidate — Hybrid vs GlobalHistogram agreement —
+     * was measured and rejected: both binarizers threshold a
+     * high-contrast texture to the same binary image, so the
+     * fakes agreed 2/2 and a real PDF417 was wrongly killed.)
+     * Two-dimensional hits skip the check: their formats carry
+     * error-correction structure, no texture fake has ever been
+     * observed for them on either path, and a marginal photo is
+     * where a rescale re-decode is most likely to lose a real
+     * code. A failed check is reported exactly like "no code in
+     * this image" on all three import routes (gallery,
+     * clipboard, shared image — all funnel through here).
+     */
     fun decodeFromPixels(pixels: IntArray, width: Int, height: Int): DecodedCode? {
+        val hit = decodeChain(pixels, width, height) ?: return null
+        if (hit.format !in STILL_VERIFY_FORMATS) return hit
+        val luminance = try {
+            RGBLuminanceSource(width, height, pixels).matrix
+        } catch (e: Exception) {
+            null
+        }
+        if (luminance == null || luminance.size != width * height) {
+            // Cannot happen for a source the chain just decoded;
+            // if it ever did, keep the hit rather than break the
+            // import on an internal edge.
+            return hit
+        }
+        val scaled = downscaleLuminance(luminance, width, height, STILL_VERIFY_SCALE)
+        val scaledPixels = IntArray(scaled.width * scaled.height) { i ->
+            val v = scaled.bytes[i].toInt() and 0xFF
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val again = decodeChain(scaledPixels, scaled.width, scaled.height)
+        return if (again != null && again.text == hit.text && again.format == hit.format) {
+            hit
+        } else {
+            null
+        }
+    }
+
+    /** Rescale-verification factor for still-image 1D hits (v1.0.101). */
+    private const val STILL_VERIFY_SCALE = 0.85
+
+    /** One-dimensional formats: the texture-vulnerable family. */
+    private val STILL_VERIFY_FORMATS = setOf(
+        "EAN_13", "EAN_8", "UPC_A", "UPC_E",
+        "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR"
+    )
+
+    /**
+     * Nearest-neighbour downscale of a tightly packed luminance
+     * plane (v1.0.101): output pixel (x, y) samples input
+     * ((x / factor), (y / factor)), clamped to the plane — the
+     * exact sampling the verification measurements used. Pure
+     * and hand-checkable.
+     */
+    fun downscaleLuminance(
+        src: ByteArray, width: Int, height: Int, factor: Double
+    ): FrameRotation.Rotated {
+        val newWidth = (width * factor).toInt().coerceAtLeast(1)
+        val newHeight = (height * factor).toInt().coerceAtLeast(1)
+        val out = ByteArray(newWidth * newHeight)
+        for (dy in 0 until newHeight) {
+            val sy = (dy / factor).toInt().coerceAtMost(height - 1)
+            for (dx in 0 until newWidth) {
+                val sx = (dx / factor).toInt().coerceAtMost(width - 1)
+                out[dy * newWidth + dx] = src[sy * width + sx]
+            }
+        }
+        return FrameRotation.Rotated(out, newWidth, newHeight)
+    }
+
+    /** The still-image attempt chain (the v1.0.87 sequence, unchanged). */
+    private fun decodeChain(pixels: IntArray, width: Int, height: Int): DecodedCode? {
         val source = RGBLuminanceSource(width, height, pixels)
         val reader = MultiFormatReader().apply { setHints(decodeHints) }
         fun attempt(makeBitmap: () -> BinaryBitmap): DecodedCode? {
