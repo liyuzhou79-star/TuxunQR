@@ -166,14 +166,22 @@ object ZxingCppEngine {
      * in this same coordinate space, matching the app's points
      * convention.
      */
+    // The scratch bitmap is shared between the analyzer thread
+    // (single reads) and the freeze builder (multi reads, from
+    // the composition thread): fill and read must hold one lock
+    // together, or one caller could read the other's frame —
+    // a wrong-but-plausible decode the tracker might even
+    // confirm (v1.0.113 audit fix).
+    private val yPlaneLock = Any()
+
     fun decodeYPlane(
         bytes: ByteArray,
         width: Int,
         height: Int
-    ): DecodedCode? {
+    ): DecodedCode? = synchronized(yPlaneLock) {
         val bitmap = scratchBitmapFor(bytes, width, height)
             ?: return null
-        return read(bitmap, multi = false).firstOrNull()
+        read(bitmap, multi = false).firstOrNull()
     }
 
     /** Every code in a camera Y plane (freeze-frame markers). */
@@ -181,10 +189,10 @@ object ZxingCppEngine {
         bytes: ByteArray,
         width: Int,
         height: Int
-    ): List<DecodedCode> {
+    ): List<DecodedCode> = synchronized(yPlaneLock) {
         val bitmap = scratchBitmapFor(bytes, width, height)
             ?: return emptyList()
-        return read(bitmap, multi = true)
+        read(bitmap, multi = true)
     }
 
     private fun scratchBitmapFor(
