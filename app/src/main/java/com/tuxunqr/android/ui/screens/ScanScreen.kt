@@ -21,7 +21,11 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -290,8 +294,24 @@ fun ScanScreen(
     var frozen by remember { mutableStateOf<FrozenScan?>(null) }
     var freezePending by remember { mutableStateOf(false) }
 
+    // No-hit rotating hints (v1.0.127): a pure display layer.
+    // lastHitAtMs is the wait clock — page entry and every
+    // confirmed hit reset it; the ticker only republishes the
+    // current time. ScanHintLogic decides what (if anything)
+    // shows; nothing here feeds back into decoding, the
+    // cross-frame confirmation or the freeze state machine.
+    var lastHitAtMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var hintNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(hasPermission) {
+        while (true) {
+            hintNowMs = System.currentTimeMillis()
+            delay(500)
+        }
+    }
+
     fun beginFreeze(capture: QrAndroid.FrameCapture) {
         val confirmed = capture.code ?: return
+        lastHitAtMs = System.currentTimeMillis()
         if (freezePending || frozen != null || successCode != null) return
         freezePending = true
         scope.launch {
@@ -312,6 +332,10 @@ fun ScanScreen(
     fun cancelFreeze() {
         if (frozen == null) return
         frozen = null
+        // Back to scanning: the no-hit wait starts over, so the
+        // rotating hints do not reappear the instant the freeze
+        // is dismissed (v1.0.127).
+        lastHitAtMs = System.currentTimeMillis()
         Feedback.lightTap(context)
     }
 
@@ -319,6 +343,7 @@ fun ScanScreen(
         val state = frozen ?: return
         val decoded = state.codes[state.selectedIndex]
         frozen = null
+        lastHitAtMs = System.currentTimeMillis()
         Feedback.lightTap(context)
         // The single-mode tail of handleDecoded, run only now
         // that the user confirmed: habit switches fire here,
@@ -388,6 +413,10 @@ fun ScanScreen(
 
     fun handleDecoded(decoded: DecodedCode, immediate: Boolean = false) {
         val now = System.currentTimeMillis()
+        // Any decoded hit — even one the dedupe gate then skips —
+        // means a code is in front of the camera: the no-hit wait
+        // starts over (v1.0.127).
+        lastHitAtMs = now
         if (continuous) {
             if (!dedupGate.shouldRecord(decoded.text, decoded.format, now)) {
                 dedupSkipped = dedupGate.skippedOnceCount
@@ -792,6 +821,56 @@ fun ScanScreen(
                             )
                         )
                 )
+            }
+            // Rotating no-hit hints (v1.0.127): one plain sentence
+            // in a pill under the viewfinder once the wait runs
+            // long. Pure display — gated off while a freeze or
+            // the success beat owns the screen and while the
+            // camera-failed card is up; the dark hint steps aside
+            // whenever the dedicated low-light card (which has
+            // its own torch button) is showing, and whenever the
+            // automatic torch would light the scene on its own.
+            val hasFlashUnit =
+                rig.camera?.cameraInfo?.hasFlashUnit() == true
+            val lowLightCardShowing = lowLight && !torchOn &&
+                !autoTorchOnLowLight && hasFlashUnit
+            val darkApplicable = lowLight && !torchOn && hasFlashUnit &&
+                !autoTorchOnLowLight && !lowLightCardShowing
+            val currentHint = if (frozen == null && !freezePending &&
+                successCode == null &&
+                bindState !is CameraBindState.Failed
+            ) {
+                com.tuxunqr.android.qr.ScanHintLogic.hintAt(
+                    hintNowMs - lastHitAtMs, darkApplicable
+                )
+            } else {
+                null
+            }
+            Box(
+                modifier = Modifier.align(Alignment.Center)
+                    .offset(y = (effectiveFrameDp / 2 + 30).dp)
+            ) {
+                AnimatedContent(
+                    targetState = currentHint,
+                    transitionSpec = {
+                        fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                    },
+                    label = "scanHint"
+                ) { hint ->
+                    if (hint != null) {
+                        Text(
+                            com.tuxunqr.android.qr.ScanHintLogic.text(hint),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .background(
+                                    Color.Black.copy(alpha = 0.55f),
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+                    }
+                }
             }
             if (bindState is CameraBindState.Failed) {
                 CameraFailedCard(
