@@ -23,6 +23,13 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.78",
+            section(
+                "新功能",
+                "掃到網址時，結果頁會把網址拆開顯示：用的是哪種協議、要去的域名是哪個，一眼能看清。如果是 http 的未加密網址，結果頁和歷史列表都會標明「未加密連接」，在結果頁點打開時還會先彈窗提醒你確認一次；https 的網址照舊直接打開，不多打擾"
+            )
+        ),
+        entry(
             "1.0.77",
             section(
                 "優化",

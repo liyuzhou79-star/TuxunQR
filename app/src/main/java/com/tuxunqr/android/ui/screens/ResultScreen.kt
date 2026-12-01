@@ -56,6 +56,9 @@ fun ResultScreen(
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // An unencrypted (http) URL asks once before opening;
+    // anything else opens straight away, as before.
+    var confirmHttpOpen by remember { mutableStateOf(false) }
 
     val typeLabel = when (content) {
         is ScanContent.Url -> "網址"
@@ -208,20 +211,20 @@ fun ResultScreen(
                         }
                     )
                 }
-                else -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    ) {
-                        Text(
-                            content.raw,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(20.dp)
-                        )
+                is ScanContent.Url -> {
+                    RawTextCard(content.raw)
+                    // Scheme + host breakdown (v1.0.78), from the
+                    // single UrlParts implementation; an
+                    // unparseable URL keeps just the raw card.
+                    val urlLines =
+                        com.tuxunqr.android.qr.UrlParts.cardLines(content.url)
+                    if (urlLines != null) {
+                        Spacer(Modifier.height(16.dp))
+                        InfoCard(lines = urlLines)
                     }
+                }
+                else -> {
+                    RawTextCard(content.raw)
                 }
             }
 
@@ -313,7 +316,11 @@ fun ResultScreen(
             // Primary action per type
             when (content) {
                 is ScanContent.Url -> BigAction("打開網址") {
-                    if (!Actions.openUrl(context, content.url)) {
+                    if (com.tuxunqr.android.qr.UrlParts
+                            .isUnencryptedHttp(content.url)
+                    ) {
+                        confirmHttpOpen = true
+                    } else if (!Actions.openUrl(context, content.url)) {
                         scope.launch { snackbar.showSnackbar("沒有能打開這個網址的 App") }
                     }
                 }
@@ -575,6 +582,37 @@ fun ResultScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+        if (confirmHttpOpen && content is ScanContent.Url) {
+            val host = com.tuxunqr.android.qr.UrlParts
+                .parse(content.url)?.host ?: content.url
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmHttpOpen = false },
+                title = { Text("打開這個網址？") },
+                text = {
+                    Text(
+                        "$host\n\n" +
+                            "這是未加密連接（http），內容在傳輸途中可能被別人看到。"
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            confirmHttpOpen = false
+                            if (!Actions.openUrl(context, content.url)) {
+                                scope.launch {
+                                    snackbar.showSnackbar("沒有能打開這個網址的 App")
+                                }
+                            }
+                        }
+                    ) { Text("照樣打開") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { confirmHttpOpen = false }
+                    ) { Text("取消") }
+                }
+            )
+        }
     }
 }
 
@@ -588,6 +626,24 @@ private fun formatDate(ms: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
         .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         .format(java.util.Date(ms))
+
+/** The raw payload card (plain text and URL results). */
+@Composable
+private fun RawTextCard(raw: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Text(
+            raw,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(20.dp)
+        )
+    }
+}
 
 @Composable
 private fun InfoCard(lines: List<Pair<String, String>>) {

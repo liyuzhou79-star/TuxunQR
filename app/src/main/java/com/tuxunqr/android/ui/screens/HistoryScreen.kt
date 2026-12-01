@@ -1113,11 +1113,16 @@ private fun HistoryRow(
                         // even here (v1.0.76); a valid one is not.
                         val checkWarning = com.tuxunqr.android.qr.Gs1CheckDigit
                             .historyWarning(entry.format, entry.content)
+                        // An unencrypted http URL earns a warning
+                        // here too (v1.0.78); https rows are unchanged.
+                        val urlWarning = com.tuxunqr.android.qr.UrlParts
+                            .historyWarning(entry.format, entry.content)
                         Text(
                             "$kindLabel · " +
                                 com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
                                 (gs1Suffix?.let { " · $it" } ?: "") +
                                 (checkWarning?.let { " · $it" } ?: "") +
+                                (urlWarning?.let { " · $it" } ?: "") +
                                 " · $timeText"
                         )
                         // The entry's note rides one small line
