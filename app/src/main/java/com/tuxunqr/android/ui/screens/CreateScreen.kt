@@ -244,6 +244,15 @@ fun CreateScreen(
             com.tuxunqr.android.qr.ImageSizeLogic.normalize(draft?.saveSize ?: 1024)
         )
     }
+    // 1D barcode image height tier (v1.0.90); rides in the draft
+    // like the save size, so templates and backups carry it too.
+    var barcodeHeight by remember {
+        mutableStateOf(
+            com.tuxunqr.android.qr.ImageSizeLogic.normalizeHeightTier(
+                draft?.barcodeHeight
+            )
+        )
+    }
     var savingAll by remember { mutableStateOf(false) }
     var sharingAll by remember { mutableStateOf(false) }
     // Optional one-line caption printed under a saved/shared single
@@ -269,7 +278,7 @@ fun CreateScreen(
         barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
         batchMode = batchMode, fgChoice = fgChoice,
         ecChoice = ecChoice, centerIcon = centerIcon,
-        saveSize = saveSize
+        saveSize = saveSize, barcodeHeight = barcodeHeight
     )
 
     /** Fill the whole form from a saved template (or a recreate). */
@@ -290,6 +299,8 @@ fun CreateScreen(
         batchMode = d.batchMode; fgChoice = d.fgChoice
         ecChoice = d.ecChoice; centerIcon = d.centerIcon
         saveSize = com.tuxunqr.android.qr.ImageSizeLogic.normalize(d.saveSize)
+        barcodeHeight = com.tuxunqr.android.qr.ImageSizeLogic
+            .normalizeHeightTier(d.barcodeHeight)
         generatedPayload = null
         batchResults = null
         formError = null
@@ -303,7 +314,7 @@ fun CreateScreen(
         telNumber, mailAddress, mailSubject, smsNumber,
         smsBody, latitude, longitude, eventTitle, eventStart, eventEnd,
         eventLocation, eventDescription, barcodeFormat, barcodeInput,
-        batchMode, fgChoice, ecChoice, centerIcon, saveSize
+        batchMode, fgChoice, ecChoice, centerIcon, saveSize, barcodeHeight
     ) {
         onDraftChange(snapshotDraft())
     }
@@ -483,7 +494,8 @@ fun CreateScreen(
         !barcodeOverLimit
 
     val generatedBitmap = remember(
-        generatedPayload, generatedFormat, fgColorInt, ecChoice, centerIcon, appIconBitmap
+        generatedPayload, generatedFormat, fgColorInt, ecChoice, centerIcon,
+        appIconBitmap, barcodeHeight
     ) {
         val payload = generatedPayload ?: return@remember null
         try {
@@ -499,7 +511,10 @@ fun CreateScreen(
             } else {
                 QrAndroid.matrixToBitmap(
                     QrCodec.encodeBarcodeMatrix(
-                        payload, BarcodeFormat.valueOf(generatedFormat)
+                        payload, BarcodeFormat.valueOf(generatedFormat),
+                        com.tuxunqr.android.qr.ImageSizeLogic.BARCODE_NATIVE_WIDTH,
+                        com.tuxunqr.android.qr.ImageSizeLogic
+                            .nativeHeight(barcodeHeight)
                     )
                 )
             }
@@ -1022,6 +1037,15 @@ fun CreateScreen(
                     ZoomableCodeCard(bitmap = generatedBitmap, wide = generatedFormat != "QR_CODE")
                     Spacer(Modifier.height(16.dp))
                     SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                    if (com.tuxunqr.android.qr.ImageSizeLogic
+                            .isOneDimensional(generatedFormat)
+                    ) {
+                        Spacer(Modifier.height(12.dp))
+                        BarcodeHeightRow(
+                            tier = barcodeHeight,
+                            onSelect = { barcodeHeight = it }
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = caption,
@@ -1041,7 +1065,9 @@ fun CreateScreen(
                                 when (val result = Actions.saveBitmapToDownloads(
                                     context,
                                     com.tuxunqr.android.util.CodeRender.withCaption(
-                                        bmp.scaledForSave(generatedFormat, saveSize), caption
+                                        bmp.scaledForSave(
+                                            generatedFormat, saveSize, barcodeHeight
+                                        ), caption
                                     ),
                                     fileName
                                 )) {
@@ -1079,7 +1105,9 @@ fun CreateScreen(
                     FilledTonalButton(
                         onClick = {
                             val bmp = generatedBitmap ?: return@FilledTonalButton
-                            val toPrint = bmp.scaledForSave(generatedFormat, saveSize)
+                            val toPrint = bmp.scaledForSave(
+                                generatedFormat, saveSize, barcodeHeight
+                            )
                             if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
                                 scope.launch {
                                     snackbar.showSnackbar("打印沒能打開，請再試一次")
@@ -1105,6 +1133,13 @@ fun CreateScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                if (type == CreateType.BARCODE) {
+                    Spacer(Modifier.height(12.dp))
+                    BarcodeHeightRow(
+                        tier = barcodeHeight,
+                        onSelect = { barcodeHeight = it }
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
@@ -1123,12 +1158,15 @@ fun CreateScreen(
                                 val now = System.currentTimeMillis()
                                 okItems.forEachIndexed { index, item ->
                                     val bmp = renderCodeBitmap(
-                                        item.payload, format, ecLevelOf(ecChoice)
+                                        item.payload, format,
+                                        ecLevelOf(ecChoice), barcodeHeight
                                     )
                                     val ok = bmp != null && Actions
                                         .saveBitmapToDownloads(
                                             context,
-                                            bmp.scaledForSave(format, saveSize),
+                                            bmp.scaledForSave(
+                                                format, saveSize, barcodeHeight
+                                            ),
                                             FileNames.codeImageFileName(now, index)
                                         ) is Actions.SaveImageResult.Ok
                                     if (ok) saved++ else failed++
@@ -1167,8 +1205,11 @@ fun CreateScreen(
                             ) {
                                 val bitmaps = okItems.mapNotNull { item ->
                                     renderCodeBitmap(
-                                        item.payload, format, ecLevelOf(ecChoice)
-                                    )?.scaledForSave(format, saveSize)
+                                        item.payload, format,
+                                        ecLevelOf(ecChoice), barcodeHeight
+                                    )?.scaledForSave(
+                                        format, saveSize, barcodeHeight
+                                    )
                                 }
                                 bitmaps.size == okItems.size &&
                                     Actions.shareBitmaps(context, bitmaps)
@@ -1193,7 +1234,8 @@ fun CreateScreen(
                             item = item,
                             format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat,
                             ecLevel = ecLevelOf(ecChoice),
-                            saveSize = saveSize
+                            saveSize = saveSize,
+                            barcodeHeight = barcodeHeight
                         )
                     }
                 }
@@ -1237,13 +1279,20 @@ fun CreateScreen(
 private fun renderCodeBitmap(
     payload: String,
     format: String,
-    ecLevel: ErrorCorrectionLevel
-): Bitmap? = com.tuxunqr.android.util.CodeRender.render(payload, format, ecLevel)
+    ecLevel: ErrorCorrectionLevel,
+    heightTier: String = com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
+): Bitmap? = com.tuxunqr.android.util.CodeRender.render(
+    payload, format, ecLevel, heightTier
+)
 
 /** Scale a rendered bitmap to the chosen save size (aspect kept). */
-private fun Bitmap.scaledForSave(format: String, saveSize: Int): Bitmap {
+private fun Bitmap.scaledForSave(
+    format: String,
+    saveSize: Int,
+    heightTier: String = com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
+): Bitmap {
     val (w, h) = com.tuxunqr.android.qr.ImageSizeLogic
-        .targetDimensions(format, saveSize)
+        .targetDimensions(format, saveSize, heightTier)
     return if (width == w && height == h) this
     else Bitmap.createScaledBitmap(this, w, h, false)
 }
@@ -1265,13 +1314,41 @@ private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/**
+ * Barcode height tier row (v1.0.90), shown wherever a 1D barcode
+ * image is produced. Internal so the QrView in this file and the
+ * result page's same-code card share the exact same row.
+ */
+@Composable
+internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
+    val labels = listOf(
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_SHORT to "矮",
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_STANDARD to "標準",
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_TALL to "高"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("條碼高度", style = MaterialTheme.typography.titleSmall)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(labels) { (value, label) ->
+                FilterChip(
+                    selected = tier == value,
+                    onClick = { onSelect(value) },
+                    label = { Text(label) }
+                )
+            }
+        }
+    }
+}
+
 /** One batch result: its code image plus save/share, or the error why not. */
 @Composable
 private fun BatchResultCard(
     item: com.tuxunqr.android.qr.BatchGenerateLogic.Planned,
     format: String,
     ecLevel: ErrorCorrectionLevel,
-    saveSize: Int = 1024
+    saveSize: Int = 1024,
+    barcodeHeight: String =
+        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1298,8 +1375,8 @@ private fun BatchResultCard(
         }
         is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok -> {
             val isBarcode = format != "QR_CODE"
-            val bitmap = remember(item.payload, format, ecLevel) {
-                renderCodeBitmap(item.payload, format, ecLevel)
+            val bitmap = remember(item.payload, format, ecLevel, barcodeHeight) {
+                renderCodeBitmap(item.payload, format, ecLevel, barcodeHeight)
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1323,7 +1400,9 @@ private fun BatchResultCard(
                                 when (
                                     val result = Actions.saveBitmapToDownloads(
                                         context,
-                                        bmp.scaledForSave(format, saveSize),
+                                        bmp.scaledForSave(
+                                            format, saveSize, barcodeHeight
+                                        ),
                                         fileName
                                     )
                                 ) {
@@ -1356,7 +1435,10 @@ private fun BatchResultCard(
                         onClick = {
                             val bmp = bitmap ?: return@FilledTonalButton
                             if (!com.tuxunqr.android.util.CodePrint.print(
-                                    context, bmp.scaledForSave(format, saveSize)
+                                    context,
+                                    bmp.scaledForSave(
+                                        format, saveSize, barcodeHeight
+                                    )
                                 )
                             ) {
                                 scope.launch {
@@ -1583,16 +1665,29 @@ fun QrViewScreen(
     /** The backing entry's pinned state; null hides the pin row
      *  entirely (same gate as [note]). */
     pinned: Boolean? = null,
-    onPinnedChange: (Boolean) -> Unit = {}
+    onPinnedChange: (Boolean) -> Unit = {},
+    /** Initial 1D height tier (the create draft's saved choice);
+     *  adjustable on this page without writing back to the draft. */
+    barcodeHeightTier: String =
+        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Same ephemeral save/share caption as the create page.
     var caption by remember { mutableStateOf("") }
+    var barcodeHeight by remember {
+        mutableStateOf(
+            com.tuxunqr.android.qr.ImageSizeLogic
+                .normalizeHeightTier(barcodeHeightTier)
+        )
+    }
     val isBarcode = format != null && format != "QR_CODE"
-    val bitmap = remember(text, format) {
-        com.tuxunqr.android.util.CodeRender.render(text, format ?: "QR_CODE")
+    val bitmap = remember(text, format, barcodeHeight) {
+        com.tuxunqr.android.util.CodeRender.render(
+            text, format ?: "QR_CODE",
+            heightTier = barcodeHeight
+        )
     }
     Scaffold(
         topBar = { BackTopBar(if (isBarcode) "查看條碼" else "查看 QR 碼", onBack) },
@@ -1606,6 +1701,15 @@ fun QrViewScreen(
                 .padding(20.dp)
         ) {
             ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
+            if (com.tuxunqr.android.qr.ImageSizeLogic
+                    .isOneDimensional(format)
+            ) {
+                Spacer(Modifier.height(16.dp))
+                BarcodeHeightRow(
+                    tier = barcodeHeight,
+                    onSelect = { barcodeHeight = it }
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1673,7 +1777,8 @@ fun QrViewScreen(
                             com.tuxunqr.android.util.CodeRender.withCaption(
                                 bmp.scaledForSave(
                                     format ?: "QR_CODE",
-                                    com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                                    com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                                    barcodeHeight
                                 ),
                                 caption
                             ),
@@ -1713,7 +1818,8 @@ fun QrViewScreen(
                     val bmp = bitmap ?: return@FilledTonalButton
                     val toPrint = bmp.scaledForSave(
                         format ?: "QR_CODE",
-                        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE
+                        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                        barcodeHeight
                     )
                     if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
                         scope.launch {

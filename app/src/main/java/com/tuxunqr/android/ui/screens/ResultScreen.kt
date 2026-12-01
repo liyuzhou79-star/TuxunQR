@@ -58,7 +58,12 @@ fun ResultScreen(
     /** The backing entry's pinned state; null hides the pin row
      *  entirely (same gate as [note]). */
     pinned: Boolean? = null,
-    onPinnedChange: (Boolean) -> Unit = {}
+    onPinnedChange: (Boolean) -> Unit = {},
+    /** Initial 1D height tier for the same-code card (the create
+     *  draft's saved choice); adjustable on this page without
+     *  writing back to the draft. */
+    barcodeHeightTier: String =
+        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -478,6 +483,15 @@ fun ResultScreen(
                     mutableStateOf<android.graphics.Bitmap?>(null)
                 }
                 var recreateWide by remember { mutableStateOf(false) }
+                var recreateFormat by remember {
+                    mutableStateOf<String?>(null)
+                }
+                var barcodeHeight by remember {
+                    mutableStateOf(
+                        com.tuxunqr.android.qr.ImageSizeLogic
+                            .normalizeHeightTier(barcodeHeightTier)
+                    )
+                }
                 SecondaryAction(if (showRecreate) "收起同款碼" else "生成同款碼") {
                     if (showRecreate) {
                         showRecreate = false
@@ -497,7 +511,8 @@ fun ResultScreen(
                                         kotlinx.coroutines.Dispatchers.IO
                                     ) {
                                         com.tuxunqr.android.util.CodeRender.render(
-                                            content.raw, plan.format
+                                            content.raw, plan.format,
+                                            heightTier = barcodeHeight
                                         )
                                     }
                                     if (bmp == null) {
@@ -507,6 +522,7 @@ fun ResultScreen(
                                     } else {
                                         recreateBitmap = bmp
                                         recreateWide = plan.wide
+                                        recreateFormat = plan.format
                                         showRecreate = true
                                     }
                                 }
@@ -515,6 +531,27 @@ fun ResultScreen(
                 }
                 if (showRecreate && recreateBitmap != null) {
                     ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
+                    if (com.tuxunqr.android.qr.ImageSizeLogic
+                            .isOneDimensional(recreateFormat)
+                    ) {
+                        BarcodeHeightRow(
+                            tier = barcodeHeight,
+                            onSelect = { tier ->
+                                barcodeHeight = tier
+                                val fmt = recreateFormat ?: return@BarcodeHeightRow
+                                scope.launch {
+                                    val bmp = kotlinx.coroutines.withContext(
+                                        kotlinx.coroutines.Dispatchers.IO
+                                    ) {
+                                        com.tuxunqr.android.util.CodeRender.render(
+                                            content.raw, fmt, heightTier = tier
+                                        )
+                                    }
+                                    if (bmp != null) recreateBitmap = bmp
+                                }
+                            }
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(
                             onClick = {

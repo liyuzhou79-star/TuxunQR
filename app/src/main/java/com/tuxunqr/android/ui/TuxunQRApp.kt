@@ -457,7 +457,13 @@ fun TuxunQRApp() {
                                 noteEntry?.let {
                                     history = historyStore.setPinned(it.id, now)
                                 }
-                            }
+                            },
+                            barcodeHeightTier =
+                                com.tuxunqr.android.data.CreateDraft
+                                    .fromJson(settings.createDraftJson)
+                                    ?.barcodeHeight
+                                    ?: com.tuxunqr.android.qr.ImageSizeLogic
+                                        .DEFAULT_HEIGHT_TIER
                         )
                     }
                     is Screen.Create -> CreateScreen(
@@ -519,7 +525,13 @@ fun TuxunQRApp() {
                                 noteEntry?.let {
                                     history = historyStore.setPinned(it.id, now)
                                 }
-                            }
+                            },
+                            barcodeHeightTier =
+                                com.tuxunqr.android.data.CreateDraft
+                                    .fromJson(settings.createDraftJson)
+                                    ?.barcodeHeight
+                                    ?: com.tuxunqr.android.qr.ImageSizeLogic
+                                        .DEFAULT_HEIGHT_TIER
                         )
                     }
                     Screen.More -> MoreScreen(

@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.qr.ImageSizeLogic
 import org.json.JSONObject
 
 /**
@@ -40,7 +41,9 @@ data class CreateDraft(
     val fgChoice: String = "THEME",
     val ecChoice: String = "M",
     val centerIcon: Boolean = false,
-    val saveSize: Int = 1024
+    val saveSize: Int = 1024,
+    /** 1D barcode image height tier (v1.0.90); see ImageSizeLogic. */
+    val barcodeHeight: String = ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
     fun toJson(): String = JSONObject().apply {
         put("type", type)
@@ -75,6 +78,12 @@ data class CreateDraft(
         put("ecChoice", ecChoice)
         put("centerIcon", centerIcon)
         put("saveSize", saveSize)
+        // Written only when non-default, so a default draft keeps
+        // the exact pre-v1.0.90 serialized shape (same convention
+        // as the history note/pinned fields).
+        if (barcodeHeight != ImageSizeLogic.DEFAULT_HEIGHT_TIER) {
+            put("barcodeHeight", barcodeHeight)
+        }
     }.toString()
 
     companion object {
@@ -114,7 +123,10 @@ data class CreateDraft(
                     fgChoice = obj.optString("fgChoice", "THEME"),
                     ecChoice = obj.optString("ecChoice", "M"),
                     centerIcon = obj.optBoolean("centerIcon", false),
-                    saveSize = obj.optInt("saveSize", 1024)
+                    saveSize = obj.optInt("saveSize", 1024),
+                    barcodeHeight = ImageSizeLogic.normalizeHeightTier(
+                        obj.optString("barcodeHeight", "")
+                    )
                 )
             } catch (e: Exception) {
                 null

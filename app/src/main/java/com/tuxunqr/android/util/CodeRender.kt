@@ -23,7 +23,8 @@ object CodeRender {
     fun render(
         payload: String,
         format: String,
-        ecLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.M
+        ecLevel: ErrorCorrectionLevel = ErrorCorrectionLevel.M,
+        heightTier: String = com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
     ): Bitmap? = try {
         when (format) {
             "QR_CODE" -> QrAndroid.matrixToBitmap(
@@ -36,7 +37,12 @@ object CodeRender {
                 QrCodec.encodeMatrix(payload, BarcodeFormat.valueOf(format), 960, 480)
             )
             else -> QrAndroid.matrixToBitmap(
-                QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
+                QrCodec.encodeBarcodeMatrix(
+                    payload,
+                    BarcodeFormat.valueOf(format),
+                    com.tuxunqr.android.qr.ImageSizeLogic.BARCODE_NATIVE_WIDTH,
+                    com.tuxunqr.android.qr.ImageSizeLogic.nativeHeight(heightTier)
+                )
             )
         }
     } catch (e: Exception) {
