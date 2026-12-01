@@ -180,6 +180,18 @@ fun CreateScreen(
     }
     var lastBatchKey by remember { mutableStateOf<String?>(null) }
     val batchSupported = type == CreateType.TEXT || type == CreateType.BARCODE
+    // The format the current batch results were planned with
+    // (v1.0.93). The plan itself does not carry a format, and the
+    // result area renders after the fact — without this snapshot,
+    // changing the format dropdown after generating would render
+    // the old plan's payloads in the new format. The snapshot is
+    // born and cleared together with batchResults; every place
+    // that clears the results goes through clearBatchResults().
+    var batchResultFormat by remember { mutableStateOf<String?>(null) }
+    fun clearBatchResults() {
+        batchResults = null
+        batchResultFormat = null
+    }
 
     // Batch import (v1.0.37): a picked text file's lines append
     // into the same batch box state manual typing uses. Reading
@@ -218,7 +230,7 @@ fun CreateScreen(
                 } else {
                     barcodeInput = outcome.text
                 }
-                batchResults = null
+                clearBatchResults()
                 snackbar.showSnackbar(
                     when {
                         outcome.addedLines == 0 && outcome.truncated ->
@@ -302,7 +314,7 @@ fun CreateScreen(
         barcodeHeight = com.tuxunqr.android.qr.ImageSizeLogic
             .normalizeHeightTier(d.barcodeHeight)
         generatedPayload = null
-        batchResults = null
+        clearBatchResults()
         formError = null
     }
 
@@ -529,11 +541,12 @@ fun CreateScreen(
         val lines = com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw)
         if (lines.size > com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES) {
             formError = "一次最多生成 ${com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES} 個，你這次有 ${lines.size} 行，分兩批來吧"
-            batchResults = null
+            clearBatchResults()
             return
         }
         val planned = com.tuxunqr.android.qr.BatchGenerateLogic.plan(lines, format)
         batchResults = planned
+        batchResultFormat = format
         if (planned.any {
                 it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
             }
@@ -665,7 +678,7 @@ fun CreateScreen(
                             type = item
                             generatedPayload = null
                             formError = null
-                            batchResults = null
+                            clearBatchResults()
                         },
                         label = { Text(item.label) }
                     )
@@ -689,7 +702,7 @@ fun CreateScreen(
                         checked = batchMode,
                         onCheckedChange = {
                             batchMode = it
-                            batchResults = null
+                            clearBatchResults()
                             formError = null
                         }
                     )
@@ -773,7 +786,7 @@ fun CreateScreen(
                         CreateType.TEXT -> {
                             Field(
                                 value = text,
-                                onValueChange = { text = it; batchResults = null },
+                                onValueChange = { text = it; clearBatchResults() },
                                 label = if (batchMode) "文字內容（一行一個）" else "文字內容",
                                 multiLine = true
                             )
@@ -853,10 +866,19 @@ fun CreateScreen(
                             }
                         }
                         CreateType.BARCODE -> {
-                            BarcodeFormatDropdown(selected = barcodeFormat, onSelect = { barcodeFormat = it })
+                            BarcodeFormatDropdown(
+                                selected = barcodeFormat,
+                                onSelect = {
+                                    barcodeFormat = it
+                                    // In batch mode the old plan belongs
+                                    // to the old format — clear it, same
+                                    // rule as editing the input (v1.0.93).
+                                    if (batchMode) clearBatchResults()
+                                }
+                            )
                             Field(
                                 value = barcodeInput,
-                                onValueChange = { barcodeInput = it; batchResults = null },
+                                onValueChange = { barcodeInput = it; clearBatchResults() },
                                 label = if (batchMode) "條碼內容（一行一個）" else "條碼內容",
                                 multiLine = batchMode
                             )
@@ -1123,6 +1145,13 @@ fun CreateScreen(
             val planned = batchResults
             if (planned != null) {
                 Spacer(Modifier.height(24.dp))
+                // Render this batch in the format it was planned
+                // with (v1.0.93 snapshot), never the dropdown's
+                // current value. The fallback only covers the
+                // theoretical null; snapshot and results are born
+                // and cleared together.
+                val resultFormat = batchResultFormat
+                    ?: if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
                 val okCount = planned.count {
                     it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
                 }
@@ -1143,8 +1172,7 @@ fun CreateScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
-                        val format =
-                            if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                        val format = resultFormat
                         val okItems = planned.filterIsInstance<
                             com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
                             >()
@@ -1190,8 +1218,7 @@ fun CreateScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
-                        val format =
-                            if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                        val format = resultFormat
                         val okItems = planned.filterIsInstance<
                             com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
                             >()
@@ -1232,7 +1259,7 @@ fun CreateScreen(
                     planned.forEach { item ->
                         BatchResultCard(
                             item = item,
-                            format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat,
+                            format = resultFormat,
                             ecLevel = ecLevelOf(ecChoice),
                             saveSize = saveSize,
                             barcodeHeight = barcodeHeight
