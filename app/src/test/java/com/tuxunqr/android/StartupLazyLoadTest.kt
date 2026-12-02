@@ -1,6 +1,6 @@
 package com.tuxunqr.android
 
-import android.content.Context
+import android.content.ContextWrapper
 import com.tuxunqr.android.qr.WeChatQrEngine
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -14,17 +14,20 @@ import org.junit.Test
  * a failure. On this JVM any native attempt would throw and
  * latch the engine off, flipping [WeChatQrEngine.available];
  * the assertion is written state-relative so it holds whatever
- * order the suite runs the classes in.
+ * order the suite runs the classes in. The Context is a
+ * ContextWrapper over null — the SDK's Context is abstract,
+ * and a wrapper is the lightest fake that compiles and runs
+ * under both the real SDK and the local stub tree.
  */
 class StartupLazyLoadTest {
 
     @Test
     fun attachStoresContextAndInitialisesNothing() {
         val before = WeChatQrEngine.available
-        WeChatQrEngine.attach(Context())
+        WeChatQrEngine.attach(ContextWrapper(null))
         assertEquals(before, WeChatQrEngine.available)
         // A second attach (a recomposed root, say) is equally free.
-        WeChatQrEngine.attach(Context())
+        WeChatQrEngine.attach(ContextWrapper(null))
         assertEquals(before, WeChatQrEngine.available)
     }
 }
