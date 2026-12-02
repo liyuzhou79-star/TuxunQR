@@ -115,6 +115,14 @@ object HistoryLogic {
         todayStartMs: Long,
         sort: SortOrder
     ): List<HistoryEntry> {
+        // The search query is prepared once for the whole list
+        // (v1.0.188): its normalised/compact forms and label
+        // gates are per-query, not per-entry — recomputing them
+        // 500 times per keystroke was pure waste, and the gates
+        // let the expensive detectors skip entries they provably
+        // cannot hit.
+        val preparedQuery =
+            if (query.isBlank()) null else HistorySearchLogic.prepare(query)
         val filtered = entries.filter { entry ->
             val modeOk = when (mode) {
                 Mode.ALL -> true
@@ -129,8 +137,8 @@ object HistoryLogic {
             // measured drill found missing — full/half-width
             // normalisation, format names, payment brand names
             // and content-type names.
-            val queryOk = query.isBlank() ||
-                HistorySearchLogic.matches(entry, query)
+            val queryOk = preparedQuery == null ||
+                HistorySearchLogic.matches(entry, preparedQuery)
             val timeOk = when (timeRange) {
                 TimeRange.ALL -> true
                 TimeRange.TODAY -> entry.timestamp >= todayStartMs

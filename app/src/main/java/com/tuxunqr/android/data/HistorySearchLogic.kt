@@ -28,6 +28,20 @@ import com.tuxunqr.android.qr.classifyContent
  *     [classifyContent] — the most expensive face, so it runs
  *     only when everything cheaper missed;
  *  3. one-dimensional formats also carry the 條碼 label.
+ *
+ * Cost shape (v1.0.188, measured on the 500-entry probe):
+ * a total-miss query used to pay every detector for every entry
+ * (~8.7 ms per filter on the local JVM). The per-query work is
+ * now prepared once in [PreparedQuery] and the expensive
+ * detectors run only when the query could possibly hit their
+ * label — a label hit is a substring relation, so a query that
+ * is a substring of none of a group's labels can never hit
+ * that group and the whole group is skipped, entry for entry.
+ * The substring faces (content, note, format name) always run;
+ * the gates only ever skip work that provably cannot hit, so
+ * results are identical — Batch62PerfTest pins old-vs-new
+ * equality over a mixed corpus and a query set covering every
+ * label face and every miss.
  */
 object HistorySearchLogic {
 
@@ -36,20 +50,29 @@ object HistorySearchLogic {
      * twin and the ideographic space (U+3000) to a plain space;
      * every other character passes through. Applied to both the
      * query and the searched text, so ６９２３ finds 6923 and
-     * ｗｉｆｉ finds WIFI.
+     * ｗｉｆｉ finds WIFI. When nothing needs folding the input
+     * is returned as-is (v1.0.188): the common case — plain
+     * ASCII or CJK text — then costs one scan and zero
+     * allocation instead of a StringBuilder plus a new string
+     * per entry per keystroke.
      */
     fun normalize(text: String): String {
-        val sb = StringBuilder(text.length)
         for (c in text) {
-            sb.append(
-                when {
-                    c == '　' -> ' '
-                    c in '！'..'～' -> (c.code - 0xFEE0).toChar()
-                    else -> c
+            if (c == '　' || c in '！'..'～') {
+                val sb = StringBuilder(text.length)
+                for (d in text) {
+                    sb.append(
+                        when {
+                            d == '　' -> ' '
+                            d in '！'..'～' -> (d.code - 0xFEE0).toChar()
+                            else -> d
+                        }
+                    )
                 }
-            )
+                return sb.toString()
+            }
         }
-        return sb.toString()
+        return text
     }
 
     /** Compact form for label matching: normalised, lowercased,
@@ -66,6 +89,71 @@ object HistorySearchLogic {
         "EAN_13", "EAN_8", "UPC_A", "UPC_E",
         "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR"
     )
+
+    /**
+     * Every content-type label [typeLabels] can ever return
+     * (v1.0.188): the union over all [ScanContent] variants plus
+     * the 條碼 face for one-dimensional formats. The type gate
+     * checks the query against this list; Batch62PerfTest pins
+     * the union against the labels each variant actually
+     * produces, so a new label added to [typeLabels] without
+     * joining this list fails the test instead of silently
+     * disappearing from search.
+     */
+    val ALL_TYPE_LABELS: List<String> = listOf(
+        "網址", "連結", "WiFi", "無線網絡", "名片", "聯繫人",
+        "電話", "郵件", "電郵", "短信", "短訊", "位置", "地點",
+        "日曆", "事件", "加密", "加密信封", "文字", "條碼"
+    )
+
+    /**
+     * A query prepared once per filter call (v1.0.188). The
+     * normalised and compact forms used to be recomputed for
+     * every entry; the four gates are substring checks against
+     * the fixed label sets, so each detector runs only when its
+     * label could match. An empty compact query opens every
+     * gate (labelHit is false for it anyway, so nothing is
+     * lost — the detectors simply run as before).
+     */
+    class PreparedQuery(query: String) {
+        /** Normalised, trimmed query — the substring faces' input. */
+        val normalized: String = normalize(query).trim()
+
+        /** Compact query — the label faces' input. */
+        val compact: String = compact(normalized)
+
+        /** True when some payment kind's label could contain the query. */
+        val mayHitPayment: Boolean =
+            compact.isEmpty() || PaymentCodeLogic.Kind.values().any {
+                compact(PaymentCodeLogic.kindLabel(it)).contains(compact)
+            }
+
+        /** True when some medical kind's label could contain the query. */
+        val mayHitMedical: Boolean =
+            compact.isEmpty() || MedicalCodeLogic.Kind.values().any {
+                compact(MedicalCodeLogic.kindLabel(it)).contains(compact)
+            }
+
+        /**
+         * True when some login platform name or the login type
+         * label could contain the query — the same contains
+         * rule [LoginAuthLogic.matchesQuery] applies, on the
+         * same normalised query.
+         */
+        val mayHitLogin: Boolean =
+            LoginAuthLogic.PLATFORM_NAMES.any {
+                it.contains(normalized, ignoreCase = true)
+            } || LoginAuthLogic.TYPE_LABEL.contains(normalized, ignoreCase = true)
+
+        /** True when some content-type label could contain the query. */
+        val mayHitType: Boolean =
+            compact.isEmpty() || ALL_TYPE_LABELS.any {
+                compact(it).contains(compact)
+            }
+    }
+
+    /** Prepare [query] once; pass the result to [matches]. */
+    fun prepare(query: String): PreparedQuery = PreparedQuery(query)
 
     /**
      * Search labels for the entry's content type, from the same
@@ -92,22 +180,33 @@ object HistorySearchLogic {
     }
 
     /** True when [query] finds [entry] under the rules above. */
-    fun matches(entry: HistoryEntry, query: String): Boolean {
-        val q = normalize(query).trim()
+    fun matches(entry: HistoryEntry, query: String): Boolean =
+        matches(entry, prepare(query))
+
+    /** True when the prepared [query] finds [entry]. */
+    fun matches(entry: HistoryEntry, query: PreparedQuery): Boolean {
+        val q = query.normalized
         if (q.isEmpty()) return false
         if (normalize(entry.content).contains(q, ignoreCase = true)) return true
         if (entry.note.isNotEmpty() &&
             normalize(entry.note).contains(q, ignoreCase = true)
         ) return true
-        val cq = compact(q)
+        val cq = query.compact
         if (labelHit(FormatNames.displayName(entry.format), cq)) return true
-        PaymentCodeLogic.detect(entry.content)?.let { kind ->
-            if (labelHit(PaymentCodeLogic.kindLabel(kind), cq)) return true
+        if (query.mayHitPayment) {
+            PaymentCodeLogic.detect(entry.content)?.let { kind ->
+                if (labelHit(PaymentCodeLogic.kindLabel(kind), cq)) return true
+            }
         }
-        MedicalCodeLogic.detectKind(entry.content, entry.format)?.let { kind ->
-            if (labelHit(MedicalCodeLogic.kindLabel(kind), cq)) return true
+        if (query.mayHitMedical) {
+            MedicalCodeLogic.detectKind(entry.content, entry.format)?.let { kind ->
+                if (labelHit(MedicalCodeLogic.kindLabel(kind), cq)) return true
+            }
         }
-        if (LoginAuthLogic.matchesQuery(entry.content, q)) return true
-        return typeLabels(entry).any { labelHit(it, cq) }
+        if (query.mayHitLogin && LoginAuthLogic.matchesQuery(entry.content, q)) return true
+        if (query.mayHitType) {
+            return typeLabels(entry).any { labelHit(it, cq) }
+        }
+        return false
     }
 }

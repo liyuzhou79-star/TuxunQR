@@ -149,6 +149,21 @@ object LoginAuthLogic {
     const val TYPE_LABEL = "登錄授權碼"
 
     /**
+     * Every platform name [detect] can return (v1.0.188): the
+     * search gate in HistorySearchLogic checks a query against
+     * this list before paying for a per-entry detect — a query
+     * that is a substring of no name here (and not of
+     * [TYPE_LABEL]) can never hit the login face, so detect is
+     * skipped outright. Add a name here whenever a platform is
+     * added to [detect]; Batch62PerfTest pins the list against
+     * the nine known platforms.
+     */
+    val PLATFORM_NAMES: List<String> = listOf(
+        "微信", "QQ", "Discord", "Telegram", "嗶哩嗶哩",
+        "米哈遊", "WhatsApp", "Steam", "網易雲音樂"
+    )
+
+    /**
      * History-row suffix for a login-authorisation entry
      * (v1.0.128), the same shape PaymentCodeLogic.historySuffix
      * gives collection codes: "登錄授權碼 · {平台}", or null for
