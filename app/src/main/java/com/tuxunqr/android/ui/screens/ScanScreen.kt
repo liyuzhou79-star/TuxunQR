@@ -1927,6 +1927,12 @@ private fun CameraPreview(
     }
     rig.previewView = previewView
     val executor = remember { Executors.newSingleThreadExecutor() }
+    // WeChat fallback executor + gate (v1.0.168): the native
+    // model call can take seconds on noise-heavy frames, so it
+    // runs on its own thread, at most one call in flight, and
+    // its hits are posted back onto the analyzer executor.
+    val wechatExecutor = remember { Executors.newSingleThreadExecutor() }
+    val wechatGate = remember { com.tuxunqr.android.qr.WeChatCadenceGate() }
     val decodedRef = remember { mutableStateOf(onFrameDecoded) }
     decodedRef.value = onFrameDecoded
     val enabledRef = remember { mutableStateOf(enabled) }
@@ -1955,6 +1961,7 @@ private fun CameraPreview(
         rig.camera = null
         powerSaveThrottle.reset()
         confirmTracker.reset()
+        wechatGate.invalidate()
         try {
             val provider = awaitCameraProvider(context)
             providerRef = provider
@@ -2030,35 +2037,89 @@ private fun CameraPreview(
                                     )
                                 }
                             }
-                            // WeChat QRCode fallback (v1.0.167):
-                            // every 16th frame — offset from the
-                            // noise cadence so the two passes
-                            // never share a frame — a frame both
-                            // ZXing engines missed gets one pass
-                            // of the QR-only native model. The
-                            // 16-frame spacing sits inside the
-                            // confirmation tracker's cadence
-                            // budget, so two model hits confirm
-                            // exactly like two ZXing hits; a
-                            // single-frame model hit never
-                            // reaches the result page.
+                            // WeChat QRCode fallback (v1.0.167;
+                            // async since v1.0.168): every 16th
+                            // frame — offset from the noise
+                            // cadence so the two passes never
+                            // share a frame — a frame both ZXing
+                            // engines missed is dispatched to the
+                            // QR-only native model on its own
+                            // executor. One call can take seconds
+                            // on noise-heavy frames (measured on
+                            // the shipped core), which must never
+                            // stall this analyzer thread, so the
+                            // cadence gate lets at most one call
+                            // fly and the hit is posted back onto
+                            // this executor, entering the
+                            // confirmation gate in analyzer order
+                            // with the dispatched frame as its
+                            // capture. The 16-frame spacing sits
+                            // inside the tracker's cadence budget,
+                            // so two model hits confirm exactly
+                            // like two ZXing hits; a single-frame
+                            // model hit never reaches the result
+                            // page, and a hit that lands after a
+                            // reset is dropped as stale.
                             if (hitCapture?.code == null &&
                                 capture != null &&
                                 frameIndex % 16L == 8L
                             ) {
-                                val wechat = QrAndroid.wechatFromYPlane(
-                                    capture.yPlane,
-                                    capture.width,
-                                    capture.height
-                                )
-                                if (wechat != null) {
-                                    hitCapture = QrAndroid.FrameCapture(
-                                        wechat,
-                                        capture.yPlane,
-                                        capture.width,
-                                        capture.height,
-                                        capture.rotationDegrees
-                                    )
+                                val token = wechatGate.tryDispatch()
+                                if (token != null) {
+                                    val plane = capture.yPlane
+                                    val w = capture.width
+                                    val h = capture.height
+                                    val rot = capture.rotationDegrees
+                                    try {
+                                        wechatExecutor.execute {
+                                            val wechatHit = try {
+                                                QrAndroid.wechatFromYPlane(
+                                                    plane, w, h
+                                                )
+                                            } catch (e: Exception) {
+                                                null
+                                            }
+                                            try {
+                                                executor.execute {
+                                                    val current =
+                                                        wechatGate.complete(token)
+                                                    if (current &&
+                                                        enabledRef.value &&
+                                                        wechatHit != null
+                                                    ) {
+                                                        powerSaveThrottle
+                                                            .onDecoded(
+                                                                System
+                                                                    .currentTimeMillis()
+                                                            )
+                                                        if (confirmTracker
+                                                                .onFrame(
+                                                                    wechatHit
+                                                                ) != null
+                                                        ) {
+                                                            decodedRef.value(
+                                                                QrAndroid
+                                                                    .FrameCapture(
+                                                                        wechatHit,
+                                                                        plane,
+                                                                        w,
+                                                                        h,
+                                                                        rot
+                                                                    )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                // Analyzer executor is
+                                                // gone (page disposed);
+                                                // the gate dies with
+                                                // the page too.
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        wechatGate.complete(token)
+                                    }
                                 }
                             }
                             val rawHit = hitCapture?.code
@@ -2089,6 +2150,7 @@ private fun CameraPreview(
                         // result is being shown): a half-counted
                         // candidate must not survive the pause.
                         confirmTracker.reset()
+                        wechatGate.invalidate()
                     }
                 } catch (e: Exception) {
                     // a bad frame is just a frame with no code in it
@@ -2123,6 +2185,7 @@ private fun CameraPreview(
                 // already gone
             }
             executor.shutdown()
+            wechatExecutor.shutdown()
         }
     }
     LaunchedEffect(torchOn, rig.camera) {
