@@ -120,7 +120,13 @@ class ScanConfirmTracker {
         /** Formats whose structure is one row of bars: weakest against textures. */
         private val ONE_DIMENSIONAL = setOf(
             "EAN_13", "EAN_8", "UPC_A", "UPC_E",
-            "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR"
+            "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR",
+            // GS1 DataBar (v1.0.173): a linear symbology family
+            // (the stacked variants are two-row renderings of a
+            // linear payload) — same texture-weak tier as every
+            // other bar format, named explicitly rather than
+            // left to the unknown-format default.
+            "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED"
         )
 
         private val TWO_DIMENSIONAL = setOf(

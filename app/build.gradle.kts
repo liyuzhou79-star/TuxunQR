@@ -12,8 +12,8 @@ android {
         applicationId = "com.tuxunqr.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 173
-        versionName = "1.0.172"
+        versionCode = 174
+        versionName = "1.0.173"
         resConfigs("en", "zh", "zh-rCN", "zh-rTW", "zh-rHK")
     }
 
@@ -100,14 +100,18 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     // zxing-cpp 3.0.2 (v1.0.111): the native reader, primary
-    // decode engine with the Java ZXing chain as fallback. Its
-    // POM asks for CameraX 1.5.2; the app stays on its pinned
-    // 1.3.4 (the wrapper only touches long-stable camera API
-    // surface, and the engine is fed bitmaps/Y planes directly),
-    // so the camera group is excluded from this dependency.
-    implementation("io.github.zxing-cpp:android:3.0.2") {
-        exclude(group = "androidx.camera")
-    }
+    // decode engine with the Java ZXing chain as fallback.
+    // Since v1.0.173 the Android wrapper is built in-house
+    // from the pinned sources instead of the published AAR
+    // (its JNI format-name table cannot carry the GS1 DataBar
+    // variant formats; docs/ZXING_BUILD.md): the wrapper's
+    // single Kotlin file is vendored under src/main/java/
+    // zxingcpp/ and the .so is compiled by
+    // tools/build-zxing-native.sh into src/main/jniLibs/
+    // before the Gradle build, so there is no dependency here
+    // anymore. The wrapper only touches long-stable CameraX
+    // API surface (ImageProxy), covered by the pinned 1.3.4
+    // above.
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

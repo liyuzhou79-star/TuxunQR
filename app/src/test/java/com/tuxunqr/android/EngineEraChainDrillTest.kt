@@ -21,17 +21,16 @@ import kotlin.random.Random
  *    that request formats — the Java hint source
  *    ([QrCodec.appFormats], single-sourced in v1.0.115 from
  *    two hand-copied lists) and the cpp engine's request set.
- *    Since v1.0.170 the app set is 16: the Java chain carries
- *    14 of them, and the cpp set adds MICRO_QR_CODE and
- *    RMQR_CODE, which the Java library has no readers for.
- *    The cpp core CAN read more (GS1 DataBar is the standing
- *    example from the v1.0.113 texture rerun); the app does
- *    not ask, so those formats stay out — and since v1.0.170
- *    there is hard evidence for why DataBar must stay out:
- *    the pinned wrapper's JNI name table cannot carry the
- *    variant formats its readers return (docs/FORMAT_
- *    COVERAGE.md). The exact relationship pinned here is
- *    what keeps them out.
+ *    Since v1.0.173 the app set is 19: the Java chain carries
+ *    14 of them, and the cpp set adds the five it has no
+ *    readers for (MICRO_QR_CODE, RMQR_CODE and the GS1
+ *    DataBar trio). DataBar spent v1.0.170–172 banned on hard
+ *    evidence: the published wrapper's JNI name table could
+ *    not carry the variant formats its readers return
+ *    (docs/FORMAT_COVERAGE.md). The ban lifted when the
+ *    wrapper moved in-house with the variant mappings
+ *    patched in (docs/ZXING_BUILD.md); the exact relationship
+ *    pinned here is what keeps the sets honest either way.
  *  - All 13 formats still decode through the still-image chain
  *    ([QrCodec.decodeFromPixels] — the function every still
  *    path funnels into after the cpp attempt), which on this
@@ -51,11 +50,15 @@ class EngineEraChainDrillTest {
         "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR"
     )
 
-    /** The cpp-only pair: no Java reader, no Java enum. */
-    private val cppOnlyPair = setOf("MICRO_QR_CODE", "RMQR_CODE")
+    /** The cpp-only five: no Java reader (the DataBar trio's
+     *  Java enum names are the legacy RSS ones, never used). */
+    private val cppOnlyFive = setOf(
+        "MICRO_QR_CODE", "RMQR_CODE",
+        "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED"
+    )
 
     @Test
-    fun formatSetsAreExactlyTheAppSixteen() {
+    fun formatSetsAreExactlyTheAppNineteen() {
         // The Java side's single source.
         assertEquals(14, QrCodec.appFormats.size)
         assertEquals(
@@ -63,34 +66,25 @@ class EngineEraChainDrillTest {
             QrCodec.appFormats.map { it.name }.toSet()
         )
         // The cpp engine's request set, in app vocabulary:
-        // the Java 14 plus exactly the cpp-only pair.
+        // the Java 14 plus exactly the cpp-only five.
         assertEquals(
-            expectedJava14 + cppOnlyPair,
+            expectedJava14 + cppOnlyFive,
             ZxingCppEngine.requestedFormatNames
         )
-        // The formats the app must never ask for (a sneaked-in
-        // enum would surface here under its raw name via the
-        // mapping fallthrough). DataBar's three wrapper names
-        // stay banned on the v1.0.170 JNI evidence: its
-        // readers return variant formats (DataBarOmni /
-        // DataBarStk / DataBarExpStk) the pinned wrapper's
-        // JNI table cannot name, so one ordinary supermarket
-        // code would fail the whole native read and latch the
-        // primary engine off. DX Film Edge misread a clean
-        // official sample and has no scene in this app.
-        for (banned in listOf(
-            "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED",
-            "DX_FILM_EDGE"
-        )) {
-            assertTrue(
-                "$banned must not be requested",
-                banned !in ZxingCppEngine.requestedFormatNames
-            )
-            assertTrue(
-                "$banned must not be in the Java set",
-                banned !in QrCodec.appFormats.map { it.name }.toSet()
-            )
-        }
+        // The format the app must still never ask for (a
+        // sneaked-in enum would surface here under its raw
+        // name via the mapping fallthrough). DX Film Edge
+        // misread a clean official sample and has no scene in
+        // this app (v1.0.170 evidence, docs/FORMAT_COVERAGE.md).
+        assertTrue(
+            "DX_FILM_EDGE must not be requested",
+            "DX_FILM_EDGE" !in ZxingCppEngine.requestedFormatNames
+        )
+        assertTrue(
+            "DX_FILM_EDGE must not be in the Java set",
+            "DX_FILM_EDGE" !in
+                QrCodec.appFormats.map { it.name }.toSet()
+        )
     }
 
     @Test

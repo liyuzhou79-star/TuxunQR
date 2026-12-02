@@ -15,22 +15,25 @@ import zxingcpp.BarcodeReader
  * tracker, habits and result flow as a Java hit.
  *
  * Options mirror the Java chain's intent: the app's formats
- * (16 since v1.0.170 — the Java chain's 14 plus the two the
- * Java library has no reader for, MICRO_QR_CODE and
- * RMQR_CODE), harder search, rotation and inversion tried
- * inside the engine (it is much faster at all three than the
- * Java attempt plan), and PLAIN text mode so content arrives
- * raw — the HRI mode would rewrite GS1 payloads with
- * parentheses and break the app's own GS1 handling.
+ * (19 since v1.0.173 — the Java chain's 14 plus the five the
+ * Java library has no reader for: MICRO_QR_CODE, RMQR_CODE
+ * and the GS1 DataBar trio), harder search, rotation and
+ * inversion tried inside the engine (it is much faster at
+ * all three than the Java attempt plan), and PLAIN text mode
+ * so content arrives raw — the HRI mode would rewrite GS1
+ * payloads with parentheses and break the app's own GS1
+ * handling.
  *
- * The GS1 DataBar family stays OUT on purpose (v1.0.170,
- * docs/FORMAT_COVERAGE.md): the pinned 3.0.2 wrapper's JNI
- * format-name table cannot carry the variant formats the
- * DataBar readers return (DataBarOmni / DataBarStk /
- * DataBarExpStk) — a hit would throw inside the native read
- * and this class would latch the whole engine off for the
- * session. DX Film Edge stays out too (a misread on the
- * official samples, and no place in this app's scenes).
+ * The wrapper itself is built in-house from the pinned
+ * 3.0.2 sources since v1.0.173 (docs/ZXING_BUILD.md): the
+ * published AAR's JNI format-name table cannot carry the
+ * variant formats the DataBar readers return (DataBarOmni /
+ * DataBarStk / DataBarStkOmni / DataBarExpStk) — a hit would
+ * throw inside the native read — so the in-repo patch maps
+ * those four variants onto their family names and the GS1
+ * DataBar family is requested like everything else. DX Film
+ * Edge stays out (a misread on the official samples, and no
+ * place in this app's scenes).
  */
 object ZxingCppEngine {
 
@@ -50,7 +53,10 @@ object ZxingCppEngine {
         BarcodeReader.Format.CODE_39,
         BarcodeReader.Format.CODE_93,
         BarcodeReader.Format.ITF,
-        BarcodeReader.Format.CODABAR
+        BarcodeReader.Format.CODABAR,
+        BarcodeReader.Format.DATA_BAR,
+        BarcodeReader.Format.DATA_BAR_EXPANDED,
+        BarcodeReader.Format.DATA_BAR_LIMITED
     )
 
     /**
@@ -115,7 +121,10 @@ object ZxingCppEngine {
      *  as PDF_417), so the mapping is short. Micro QR and rMQR
      *  keep their own names since v1.0.170 — they are distinct
      *  symbologies with their own display names, not QR codes
-     *  that happen to be small. */
+     *  that happen to be small. The DataBar variants arrive
+     *  already folded onto these three family names by the
+     *  in-house JNI patch (v1.0.173), so no variant name can
+     *  ever surface here. */
     private fun formatName(format: BarcodeReader.Format): String =
         when (format) {
             BarcodeReader.Format.QR_CODE -> "QR_CODE"
@@ -134,6 +143,11 @@ object ZxingCppEngine {
             BarcodeReader.Format.CODE_93 -> "CODE_93"
             BarcodeReader.Format.ITF -> "ITF"
             BarcodeReader.Format.CODABAR -> "CODABAR"
+            BarcodeReader.Format.DATA_BAR -> "DATA_BAR"
+            BarcodeReader.Format.DATA_BAR_EXPANDED ->
+                "DATA_BAR_EXPANDED"
+            BarcodeReader.Format.DATA_BAR_LIMITED ->
+                "DATA_BAR_LIMITED"
             else -> format.name
         }
 

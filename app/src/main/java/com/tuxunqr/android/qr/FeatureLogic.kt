@@ -263,6 +263,9 @@ object FormatNames {
         "CODE_93" -> "Code 93"
         "ITF" -> "ITF"
         "CODABAR" -> "Codabar"
+        "DATA_BAR" -> "GS1 DataBar"
+        "DATA_BAR_EXPANDED" -> "GS1 DataBar 擴展"
+        "DATA_BAR_LIMITED" -> "GS1 DataBar 有限"
         // The in-house noise code (v1.0.108) is a scannable
         // format too; without this row its entries showed the
         // raw string "NOISE" on the result badge, history rows

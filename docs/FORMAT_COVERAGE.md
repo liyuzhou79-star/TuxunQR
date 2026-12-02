@@ -1,20 +1,22 @@
-# 格式覆盖审计（v1.0.170）
+# 格式覆盖审计（v1.0.170，v1.0.173 更新 DataBar 结论）
 
 本文件记录 TuxunQR 识别格式集的来历与边界：哪些格式开、哪些不开，
 每个结论的证据是什么。识别侧的结论以钉版 zxing-cpp 3.0.2 源码实读
 ＋其官方 v3.0.2 测试样本实测为准（量测台：
 `hidden/local_tests/bench/formats56/`，桌面阅读器与出货核心同源同版）。
 
-## 现行格式集（16 种）
+## 现行格式集（19 种）
 
-主力 zxing-cpp 请求 16 种；Java 回退链请求其中 14 种（Micro QR 与
-rMQR 在 Java ZXing 3.5.3 里没有 reader、也没有枚举常量，只能由
-cpp 主力认——主力在场时无感，主力缺席时这两格退化，与噪点码的
-「自家格式只有自家链认」同理）。
+主力 zxing-cpp 请求 19 种；Java 回退链请求其中 14 种（Micro QR 与
+rMQR 在 Java ZXing 3.5.3 里没有 reader、也没有枚举常量；GS1
+DataBar 三名在 Java 枚举里只有旧名 RSS_14／RSS_EXPANDED、本 App
+从未请求——五者都只能由 cpp 主力认，主力在场时无感，主力缺席时
+这五格退化，与噪点码的「自家格式只有自家链认」同理）。
 
 QR、Micro QR、rMQR、Data Matrix、PDF417、Aztec、MaxiCode、
 EAN-13、EAN-8、UPC-A、UPC-E、Code 128、Code 39、Code 93、ITF、
-Codabar。另有自家噪点码（见 NOISE_CODE_FORMAT.md）。
+Codabar、GS1 DataBar、GS1 DataBar Expanded、GS1 DataBar Limited。
+另有自家噪点码（见 NOISE_CODE_FORMAT.md）。
 
 ## 逐个结论：封装暴露而曾未开的 7 个
 
@@ -43,11 +45,11 @@ Codabar。另有自家噪点码（见 NOISE_CODE_FORMAT.md）。
   「MaxiCode＋空文本」单格丢弃，其余格式行为不变。
 - 回報 MaxiCode → MAXICODE 在 JNI 名表内。
 
-### 不开：GS1 DataBar 全家（DATA_BAR / DATA_BAR_EXPANDED / DATA_BAR_LIMITED）
+### 开（v1.0.173）：GS1 DataBar 全家（DATA_BAR / DATA_BAR_EXPANDED / DATA_BAR_LIMITED）
 - 核心读得很好：官方样本 plain 模式内容逐字对（rss14-1 照片
   8/10、rss14-2 stacked 6/7、databarltd-1 2/2、expanded 与
-  expanded-stacked 集均可读）。问题不在读，在「回报怎么送回
-  Kotlin」：
+  expanded-stacked 集均可读）。v1.0.170 时问题不在读，在「回报
+  怎么送回 Kotlin」：
 - DataBar 的三个 reader 回報的是**变体格式**：普通全向码回报
   DataBarOmni、堆叠回报 DataBarStk、扩展堆叠回报 DataBarExpStk
   （ODDataBarReader.cpp / ODDataBarExpandedReader.cpp 实读）。
@@ -60,8 +62,14 @@ Codabar。另有自家噪点码（见 NOISE_CODE_FORMAT.md）。
   门槛都含 symbology 根 DataBar，hasFormat 按 symbology 等价判定，
   请求任何一个 DataBar 名字都会把三个 reader 全点着，Omni 回报
   照样可能出现。
-- 结论：钉版封装补上变体映射之前不开。普通超市生鲜码是最可能
-  撞上 Omni 的场景，为一个新格式赔上主力引擎不值。
+- v1.0.170 的结论是「钉版封装补上变体映射之前不开」。
+  v1.0.173 起封装改为自家编译（钉版源码＋随仓补丁，管线与
+  证据见 docs/ZXING_BUILD.md）：补丁给名表补上四个变体
+  （DataBarOmni／DataBarStk／DataBarStkOmni → DATA_BAR、
+  DataBarExpStk → DATA_BAR_EXPANDED），变体命中不再抛掷，
+  三名正式开启识别（只开识别、制作侧不加——用户口径）。
+  桌面核心 reader 复跑四个 DataBar 样本集，数字与 .170 基线
+  一致，实际回报的格式名逐个核对都在补丁后名表内。
 
 ### 不开：DX Film Edge（DX_FILM_EDGE）
 - 官方样本 dxfilmedge-1 三张中一张内容误读（读出 36-2/20A，

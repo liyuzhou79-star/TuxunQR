@@ -36,18 +36,22 @@ class Batch55AuditTest {
 
     @Test
     fun faqKeepsTheFormatFacts() {
-        // 16 since v1.0.170 (Micro QR / rMQR / MaxiCode joined);
+        // 19 since v1.0.173 (the GS1 DataBar trio joined; it
+        // was 16 in v1.0.170 with Micro QR / rMQR / MaxiCode);
         // the count itself stays pinned so the list and the
         // number can never drift apart unnoticed.
-        assertTrue(formatAnswer.contains("16 種"))
+        assertTrue(formatAnswer.contains("19 種"))
         assertTrue(formatAnswer.contains("Micro QR"))
         assertTrue(formatAnswer.contains("rMQR"))
         assertTrue(formatAnswer.contains("MaxiCode"))
-        // The three unsupported symbologies stay named as
-        // unsupported (batch 56 re-audits them separately).
+        // GS1 DataBar is named in the supported enumeration
+        // now, and must NOT appear in the unsupported sentence.
+        assertTrue(formatAnswer.contains("GS1 DataBar"))
+        assertFalse(formatAnswer.contains("GS1 DataBar 不在"))
+        // The two remaining unsupported symbologies stay named
+        // as unsupported.
         assertTrue(formatAnswer.contains("漢信碼"))
         assertTrue(formatAnswer.contains("微信小程序碼"))
-        assertTrue(formatAnswer.contains("GS1 DataBar"))
         assertTrue(formatAnswer.contains("掃不出來"))
     }
 

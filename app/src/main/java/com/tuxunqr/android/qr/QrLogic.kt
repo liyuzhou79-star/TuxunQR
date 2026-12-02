@@ -137,13 +137,16 @@ object QrCodec {
      * from (v1.0.115: the pixel chain and the camera plan used
      * to carry two hand-copied copies of this list, identical
      * only by discipline). The zxing-cpp engine requests
-     * these plus MICRO_QR_CODE and RMQR_CODE, which the Java
-     * library has no readers (and no enum constants) for;
-     * EngineEraChainDrillTest pins the exact relationship so
-     * the set cannot quietly grow (GS1 DataBar is the standing
-     * example: the cpp core CAN read it, but the pinned
-     * wrapper cannot carry its results — v1.0.170 evidence in
-     * docs/FORMAT_COVERAGE.md — so it stays out).
+     * these plus five more the Java library has no readers
+     * for: MICRO_QR_CODE and RMQR_CODE (no enum constants at
+     * all) and the GS1 DataBar trio (the Java enum carries
+     * only the legacy RSS_14 / RSS_EXPANDED names, which this
+     * app has never requested); EngineEraChainDrillTest pins
+     * the exact relationship so the set cannot quietly grow.
+     * DataBar became requestable in v1.0.173, when the cpp
+     * wrapper moved in-house and its JNI name table gained
+     * the DataBar variant mappings (docs/FORMAT_COVERAGE.md,
+     * docs/ZXING_BUILD.md).
      */
     val appFormats: List<BarcodeFormat> = listOf(
         BarcodeFormat.QR_CODE,
