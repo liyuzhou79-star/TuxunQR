@@ -9,7 +9,7 @@ class FaqTest {
 
     @Test
     fun hasThirteenEntries() {
-        assertEquals(14, Faq.ENTRIES.size)
+        assertEquals(15, Faq.ENTRIES.size)
     }
 
     @Test
