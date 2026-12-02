@@ -331,7 +331,7 @@ class LoadStressDrill2Test {
         // count rows by their leading kind cell, which content
         // lines cannot imitate in this fixture.
         assertEquals(
-            "類型,格式,內容,時間,收藏,備註",
+            "\uFEFF類型,格式,內容,時間,收藏,備註",
             csv.lineSequence().first()
         )
         assertEquals(

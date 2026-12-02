@@ -84,7 +84,7 @@ class HistoryExportSelectedTest {
             entries(), entries(), HistoryExport.ExportScope.SELECTED, emptySet()
         )
         assertTrue(rows.isEmpty())
-        assertEquals("類型,格式,內容,時間,收藏\n", HistoryExport.textFor("csv", rows))
+        assertEquals("\uFEFF類型,格式,內容,時間,收藏\n", HistoryExport.textFor("csv", rows))
         assertEquals(
             "TuxunQR 歷史記錄（共 0 條）\n",
             HistoryExport.textFor("txt", rows)

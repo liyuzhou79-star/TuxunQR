@@ -65,7 +65,14 @@ data class SettingsSnapshot(
          */
         fun fromJson(obj: JSONObject): SettingsSnapshot? {
             for (key in BOOLEAN_KEYS) {
-                if (!obj.has(key)) return null
+                // Presence is not enough: a corrupted backup can
+                // hold the right key with the wrong TYPE (a string
+                // where a boolean belongs), and getBoolean below
+                // would THROW on it — escaping parseBackup and
+                // crashing the whole restore instead of skipping
+                // the settings block as documented (found by the
+                // v1.0.162 one-byte corruption sweep).
+                if (obj.opt(key) !is Boolean) return null
             }
             if (!obj.has("viewfinderSize") || !obj.has("defaultEcLevel")) {
                 return null

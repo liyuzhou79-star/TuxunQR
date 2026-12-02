@@ -187,7 +187,7 @@ class FeatureLogicTest {
     @Test
     fun csvExportEscapesAndHasHeader() {
         val csv = HistoryExport.formatCsv(sampleEntries())
-        assertTrue(csv.startsWith("類型,格式,內容,時間,收藏"))
+        assertTrue(csv.startsWith("\uFEFF類型,格式,內容,時間,收藏"))
         // quotes doubled, whole cell quoted, so the raw newline stays inside quotes
         assertTrue(csv.contains("\"含,逗號\"\"引號\"\"\n換行\""))
         assertTrue(csv.contains("\"是\""))

@@ -64,7 +64,7 @@ class NoteSearchExportTest {
     fun notelessExportKeepsTheOldShape() {
         val entries = listOf(entry(2L, "https://a.com"), entry(1L, "plain"))
         val csv = HistoryExport.formatCsv(entries)
-        assertTrue(csv.startsWith("類型,格式,內容,時間,收藏\n"))
+        assertTrue(csv.startsWith("\uFEFF類型,格式,內容,時間,收藏\n"))
         assertFalse(csv.contains("備註"))
         val txt = HistoryExport.formatTxt(entries)
         assertFalse(txt.contains("備註"))
@@ -80,7 +80,7 @@ class NoteSearchExportTest {
         )
         val csv = HistoryExport.formatCsv(entries)
         val lines = csv.trimEnd('\n').split('\n')
-        assertEquals("類型,格式,內容,時間,收藏,備註", lines[0])
+        assertEquals("\uFEFF類型,格式,內容,時間,收藏,備註", lines[0])
         assertTrue(lines[1].endsWith(",\"公司門口\""))
         assertTrue(lines[2].endsWith(",\"\""))
     }

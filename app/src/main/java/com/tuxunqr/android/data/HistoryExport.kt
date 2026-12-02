@@ -88,8 +88,28 @@ object HistoryExport {
     private fun kindLabel(kind: String): String =
         if (kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
 
-    private fun csvCell(value: String): String =
-        "\"" + value.replace("\"", "\"\"") + "\""
+    /**
+     * One CSV cell: always quoted, inner quotes doubled (RFC 4180).
+     * A value whose first non-blank character is one of = + - @
+     * gains a leading apostrophe (v1.0.162): spreadsheet apps would
+     * otherwise run such a cell as a formula, and scanned content
+     * is untrusted by definition — a planted code could otherwise
+     * fire when the user opens their own export. Excel / Sheets
+     * render the apostrophe-prefixed cell as plain text without
+     * showing the mark; plain-text parsers do show it. That visible
+     * mark on those rare cells is the accepted cost — the export is
+     * a leaf document (the app never reads CSV back), and silently
+     * executing beats silently altering.
+     */
+    private fun csvCell(value: String): String {
+        val guarded = if (needsFormulaGuard(value)) "'$value" else value
+        return "\"" + guarded.replace("\"", "\"\"") + "\""
+    }
+
+    private fun needsFormulaGuard(value: String): Boolean {
+        val t = value.trimStart(' ', '\t', '\r')
+        return t.isNotEmpty() && t[0] in "=+-@"
+    }
 
     /** CSV with a header row; every cell quoted, so any content is safe. */
     fun formatCsv(entries: List<HistoryEntry>): String = formatCsvRows(rowsOf(entries))
@@ -100,6 +120,12 @@ object HistoryExport {
         // note-less entries stays byte-identical to the old shape.
         val withNotes = rows.any { it.note.isNotBlank() }
         val sb = StringBuilder()
+        // UTF-8 BOM (v1.0.162): without it Excel opens the file in
+        // the local ANSI code page and every Chinese character is
+        // mojibake. The BOM is part of the CSV document only — the
+        // TXT export deliberately has none (its readers detect
+        // UTF-8, and a stray BOM can surface as a glyph there).
+        sb.append('\uFEFF')
         sb.append("類型,格式,內容,時間,收藏")
         if (withNotes) sb.append(",備註")
         sb.append('\n')

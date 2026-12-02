@@ -58,7 +58,7 @@ class BatchExportTest {
             HistoryExport.formatCsvRows(batchRows())
         )
         val csv = HistoryExport.formatCsvRows(batchRows())
-        assertTrue(csv.startsWith("類型,格式,內容,時間,收藏"))
+        assertTrue(csv.startsWith("\uFEFF類型,格式,內容,時間,收藏"))
         assertTrue(csv.contains("\"掃描\""))
         assertTrue(csv.contains("\"EAN-13\""))
     }
