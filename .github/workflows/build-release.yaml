@@ -64,9 +64,25 @@ jobs:
           path: app/src/main/jniLibs
           key: wechat-native-${{ runner.os }}-${{ hashFiles('native/**', 'tools/build-wechat-native.sh') }}
 
-      - name: Build WeChat native library (pinned OpenCV)
+      - name: WeChat native prep (sources + NDK)
         if: steps.wechat-native-cache.outputs.cache-hit != 'true'
-        run: bash tools/build-wechat-native.sh
+        run: bash tools/build-wechat-native.sh prep
+
+      - name: Build OpenCV for arm64-v8a (pinned)
+        if: steps.wechat-native-cache.outputs.cache-hit != 'true'
+        run: bash tools/build-wechat-native.sh opencv-arm64-v8a
+
+      - name: Build WeChat wrapper for arm64-v8a
+        if: steps.wechat-native-cache.outputs.cache-hit != 'true'
+        run: bash tools/build-wechat-native.sh wrap-arm64-v8a
+
+      - name: Build OpenCV for armeabi-v7a (pinned)
+        if: steps.wechat-native-cache.outputs.cache-hit != 'true'
+        run: bash tools/build-wechat-native.sh opencv-armeabi-v7a
+
+      - name: Build WeChat wrapper for armeabi-v7a
+        if: steps.wechat-native-cache.outputs.cache-hit != 'true'
+        run: bash tools/build-wechat-native.sh wrap-armeabi-v7a
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace

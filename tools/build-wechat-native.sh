@@ -52,8 +52,17 @@ TOOLCHAIN="$NDK/build/cmake/android.toolchain.cmake"
 STRIP="$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip | head -1)"
 JOBS="$(nproc)"
 
-for ABI in arm64-v8a armeabi-v7a; do
-    BUILD="$WORK/opencv-build-$ABI"
+# Stage selection: the CI workflow calls this script once per
+# stage so a failure is localised by the step list alone.
+#   prep            downloads + NDK (everything above the loop)
+#   opencv-<abi>    configure + build OpenCV for one ABI
+#   wrap-<abi>      configure + build + strip the JNI wrapper
+#   all             everything (default, local use)
+STAGE="${1:-all}"
+
+build_opencv() {
+    local ABI="$1"
+    local BUILD="$WORK/opencv-build-$ABI"
     # The wrapper consumes the OpenCV BUILD tree: an install
     # tree of a trimmed static build can reference 3rdparty
     # archives it did not install (measured on the desktop
@@ -74,9 +83,14 @@ for ABI in arm64-v8a armeabi-v7a; do
             -DWITH_IPP=OFF -DWITH_OPENCL=OFF -DWITH_FFMPEG=OFF \
             -DWITH_GSTREAMER=OFF -DWITH_GTK=OFF -DWITH_QT=OFF \
             -DCMAKE_BUILD_TYPE=Release
-        cmake --build "$BUILD" -j"$JOBS"
     fi
-    WRAP="$WORK/wrapper-$ABI"
+    cmake --build "$BUILD" -j"$JOBS"
+}
+
+build_wrapper() {
+    local ABI="$1"
+    local BUILD="$WORK/opencv-build-$ABI"
+    local WRAP="$WORK/wrapper-$ABI"
     cmake -S "$ROOT/native/wechat" -B "$WRAP" \
         -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
         -DANDROID_ABI="$ABI" \
@@ -89,5 +103,25 @@ for ABI in arm64-v8a armeabi-v7a; do
     cp "$WRAP/libtuxunqr_wechat.so" "$ROOT/app/src/main/jniLibs/$ABI/"
     "$STRIP" "$ROOT/app/src/main/jniLibs/$ABI/libtuxunqr_wechat.so"
     ls -la "$ROOT/app/src/main/jniLibs/$ABI/libtuxunqr_wechat.so"
-done
-echo "WeChat native libraries ready."
+}
+
+case "$STAGE" in
+    prep)
+        echo "prep done"
+        ;;
+    opencv-arm64-v8a) build_opencv arm64-v8a ;;
+    opencv-armeabi-v7a) build_opencv armeabi-v7a ;;
+    wrap-arm64-v8a) build_wrapper arm64-v8a ;;
+    wrap-armeabi-v7a) build_wrapper armeabi-v7a ;;
+    all)
+        build_opencv arm64-v8a
+        build_wrapper arm64-v8a
+        build_opencv armeabi-v7a
+        build_wrapper armeabi-v7a
+        ;;
+    *)
+        echo "unknown stage: $STAGE" >&2
+        exit 2
+        ;;
+esac
+echo "stage $STAGE done."
