@@ -68,6 +68,11 @@ object FeatureGuide {
                     TARGET_SCAN
                 ),
                 GuideEntry(
+                    "TuxunChat 好友碼",
+                    "掃到 TuxunChat 的加好友碼會直接跳進 TuxunChat；沒裝 TuxunChat 就照常顯示原文。從歷史裡重開不會自動跳",
+                    TARGET_SCAN
+                ),
+                GuideEntry(
                     "連續掃描",
                     "一次掃很多個，自動去重收集成一批，還能導出這一批",
                     TARGET_SCAN
