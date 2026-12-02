@@ -135,8 +135,9 @@ run_stage 2>&1 | tee "$LOG"
 RC=${PIPESTATUS[0]}
 set -e
 if [ "$RC" -ne 0 ]; then
-    echo "stage $STAGE failed (rc=$RC); log tail as annotations:"
-    tail -n 45 "$LOG" | while IFS= read -r line; do
+    echo "stage $STAGE failed (rc=$RC); error context as annotations:"
+    { grep -B2 -A8 -i "error" "$LOG" | head -n 40; echo "--- log tail ---"; tail -n 6 "$LOG"; } |
+    while IFS= read -r line; do
         esc="$(printf '%s' "$line" | sed 's/%/%25/g; s/\r/%0D/g')"
         echo "::error::${esc}"
     done
