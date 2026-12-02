@@ -32,6 +32,42 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      # WeChat QRCode fallback engine (v1.0.167): the model
+      # files are pinned by commit + sha256 (docs/WECHAT_QRCODE
+      # .md) and fetched into assets on every build; they are
+      # build products, never committed.
+      - name: Fetch WeChat model files (pinned)
+        run: |
+          set -euo pipefail
+          COMMIT=3487ef7cde71d93c6a01bb0b84aa0f22c6128f6b
+          mkdir -p app/src/main/assets/wechat
+          cd app/src/main/assets/wechat
+          for f in detect.prototxt detect.caffemodel sr.prototxt sr.caffemodel; do
+            curl -fsSL -o "$f" "https://raw.githubusercontent.com/WeChatCV/opencv_3rdparty/${COMMIT}/${f}"
+          done
+          sha256sum -c - <<'EOF'
+          cc49b8c9babaf45f3037610fe499df38c8819ebda29e90ca9f2e33270f6ef809  detect.caffemodel
+          e8acfc395caf443a47f15686a9b9207b36cb8f7e6ceb8fbaf6466665e68a9466  detect.prototxt
+          e5d36889d8e6ef2f1c1f515f807cec03979320ac81792cd8fb927c31fd658ae3  sr.caffemodel
+          8ae41acba97e8b4a8e741ee350481e49b8e01d787193f470a4c95ee1c02d5b61  sr.prototxt
+          EOF
+
+      # The native library is compiled from pinned OpenCV
+      # sources by tools/build-wechat-native.sh; the compiled
+      # output is cached under a key that covers the wrapper
+      # sources and the build script, so ordinary pushes skip
+      # the (long) OpenCV build entirely.
+      - name: WeChat native library cache
+        id: wechat-native-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs
+          key: wechat-native-${{ runner.os }}-${{ hashFiles('native/**', 'tools/build-wechat-native.sh') }}
+
+      - name: Build WeChat native library (pinned OpenCV)
+        if: steps.wechat-native-cache.outputs.cache-hit != 'true'
+        run: bash tools/build-wechat-native.sh
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
@@ -77,6 +113,26 @@ jobs:
           print("certs:", certs)
           assert certs == ["5164d4f3b27bbd2cd963a88c4baebdf8b7f500771a3cf64471daa5348376efa5"], certs
           print("pinned test signing certificate OK")
+          EOF
+
+      # The WeChat fallback must actually be inside the APK:
+      # a silent cache or asset failure must fail the build,
+      # not ship an engine-less package (v1.0.167).
+      - name: Verify WeChat engine is packaged
+        run: |
+          python3 - <<'EOF'
+          import glob, zipfile
+          for abi in ("arm64-v8a", "armeabi-v7a"):
+              path = sorted(glob.glob(
+                  f"app/build/outputs/apk/release/*{abi}*.apk"))[0]
+              names = zipfile.ZipFile(path).namelist()
+              for want in (f"lib/{abi}/libtuxunqr_wechat.so",
+                           "assets/wechat/detect.caffemodel",
+                           "assets/wechat/detect.prototxt",
+                           "assets/wechat/sr.caffemodel",
+                           "assets/wechat/sr.prototxt"):
+                  assert want in names, f"{path}: missing {want}"
+                  print("packaged:", path.split("/")[-1], want)
           EOF
 
       - name: Upload release APKs

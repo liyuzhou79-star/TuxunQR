@@ -8,3 +8,9 @@
 .externalNativeBuild
 .cxx
 /app/build
+# WeChat fallback engine build products (v1.0.167): the CI
+# workflow compiles libtuxunqr_wechat.so from pinned sources
+# and downloads the pinned model files into assets on every
+# build; neither is committed. See docs/WECHAT_QRCODE.md.
+/app/src/main/jniLibs/
+/app/src/main/assets/wechat/

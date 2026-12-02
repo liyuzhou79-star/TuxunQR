@@ -1993,12 +1993,14 @@ private fun CameraPreview(
                                 invertRef.value,
                                 frameIndex,
                                 reportLuminance,
-                                // Only the noise-cadence frames
-                                // below read a miss frame's plane
+                                // Only the noise-cadence and
+                                // wechat-cadence frames below read
+                                // a miss frame's plane
                                 // (synchronously, right here); hit
                                 // frames always keep their own
                                 // copy inside QrAndroid (v1.0.117).
-                                retainFrame = frameIndex % 32L == 16L
+                                retainFrame = frameIndex % 32L == 16L ||
+                                    frameIndex % 16L == 8L
                             )
                             // Noise codes are invisible to the
                             // ZXing chain: every 32nd frame takes
@@ -2021,6 +2023,37 @@ private fun CameraPreview(
                                 if (noise != null) {
                                     hitCapture = QrAndroid.FrameCapture(
                                         noise,
+                                        capture.yPlane,
+                                        capture.width,
+                                        capture.height,
+                                        capture.rotationDegrees
+                                    )
+                                }
+                            }
+                            // WeChat QRCode fallback (v1.0.167):
+                            // every 16th frame — offset from the
+                            // noise cadence so the two passes
+                            // never share a frame — a frame both
+                            // ZXing engines missed gets one pass
+                            // of the QR-only native model. The
+                            // 16-frame spacing sits inside the
+                            // confirmation tracker's cadence
+                            // budget, so two model hits confirm
+                            // exactly like two ZXing hits; a
+                            // single-frame model hit never
+                            // reaches the result page.
+                            if (hitCapture?.code == null &&
+                                capture != null &&
+                                frameIndex % 16L == 8L
+                            ) {
+                                val wechat = QrAndroid.wechatFromYPlane(
+                                    capture.yPlane,
+                                    capture.width,
+                                    capture.height
+                                )
+                                if (wechat != null) {
+                                    hitCapture = QrAndroid.FrameCapture(
+                                        wechat,
                                         capture.yPlane,
                                         capture.width,
                                         capture.height,

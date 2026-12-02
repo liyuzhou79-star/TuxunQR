@@ -84,12 +84,16 @@ object QrAndroid {
             // it is taken only when the native reader missed
             // (v1.0.147: one full-frame copy saved on every
             // native hit — the common case for still imports).
+            // v1.0.167 adds the WeChat QRCode fallback between
+            // the Java chain and the noise sampler: it reads QR
+            // codes only, and only on a double miss.
             ZxingCppEngine.decodeBitmap(bitmap)?.let { return it }
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             QrCodec.decodeFromPixels(
                 pixels, bitmap.width, bitmap.height
-            ) ?: decodeNoise(pixels, bitmap.width, bitmap.height)
+            ) ?: decodeWechat(pixels, bitmap.width, bitmap.height)
+            ?: decodeNoise(pixels, bitmap.width, bitmap.height)
             ?: decodeTilesSingle(original)
         } catch (e: Exception) {
             null
@@ -322,6 +326,52 @@ object QrAndroid {
                 decoded.toText(), NoiseCode.FORMAT_NAME,
                 points = points
             )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The WeChat QRCode fallback for still images (v1.0.167):
+     * runs only after zxing-cpp and the Java chain both missed,
+     * on the same pixels converted to luminance (the same
+     * formula [decodeNoise] uses). QR codes only — a miss here
+     * costs one pass and the chain moves on to the noise
+     * sampler exactly as before.
+     */
+    private fun decodeWechat(
+        argb: IntArray,
+        width: Int,
+        height: Int
+    ): DecodedCode? {
+        val gray = ByteArray(argb.size)
+        for (i in argb.indices) {
+            val c = argb[i]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            gray[i] = ((r * 299 + g * 587 + b * 114) / 1000).toByte()
+        }
+        return WeChatQrEngine.decodeGray(gray, width, height)
+    }
+
+    /**
+     * The camera-side WeChat pass (v1.0.167): the Y plane is
+     * already grayscale, so it goes to the engine as-is. Runs
+     * on the scan page's cadence frames only, after zxing-cpp
+     * and the Java chain both missed the frame; a hit carries
+     * the engine's corner points in frame coordinates and
+     * enters the same confirmation tracker as any other hit.
+     * Null on any failure — the analyzer treats it as just
+     * another empty frame.
+     */
+    fun wechatFromYPlane(
+        bytes: ByteArray,
+        width: Int,
+        height: Int
+    ): DecodedCode? {
+        return try {
+            WeChatQrEngine.decodeGray(bytes, width, height)
         } catch (e: Exception) {
             null
         }

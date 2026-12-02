@@ -53,6 +53,11 @@ fun TuxunQRApp() {
     val context = LocalContext.current
     val settings = remember { SettingsStore(context.applicationContext) }
     val historyStore = remember { HistoryStore(context.applicationContext) }
+    // The WeChat fallback engine needs an application context
+    // once (assets + filesDir for its model files); attaching
+    // here is all it takes — without it the engine stays off
+    // and the chain is the two-engine chain (v1.0.167).
+    remember { com.tuxunqr.android.qr.WeChatQrEngine.attach(context.applicationContext) }
 
     var theme by remember { mutableStateOf(settings.theme ?: ThemeChoice.PURPLE) }
     // Appearance mode (v1.0.67): SYSTEM keeps the pre-v1.0.67
