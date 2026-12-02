@@ -1166,8 +1166,14 @@ private fun BigAction(label: String, onClick: () -> Unit) {
 
 /** One secondary-action tile in the icon grid (v1.0.102): a
  *  tonal surface with the icon over a small centred label. The
- *  label gets two lines — the longest (打開系統 WiFi 設置)
- *  wraps instead of squeezing. */
+ *  label wraps instead of squeezing — and since v1.0.182 it is
+ *  not line-capped: the label is the tile's only name (the icon
+ *  carries no description), so truncating it at a large system
+ *  font scale would leave the action unnamed. The label set is
+ *  closed and its longest member (打開系統 WiFi 設置) takes two
+ *  lines at fontScale 1.0–1.5 in this width and about four at
+ *  2.0; the tile's height is elastic (heightIn min), so the
+ *  tile simply grows with the label. */
 @Composable
 private fun ActionTile(
     icon: ImageVector,
@@ -1195,9 +1201,7 @@ private fun ActionTile(
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.Center
             )
         }
     }

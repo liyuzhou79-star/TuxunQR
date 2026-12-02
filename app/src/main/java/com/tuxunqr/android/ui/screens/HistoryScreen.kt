@@ -1323,8 +1323,14 @@ private fun FormatDistribution(
                 Text(
                     row.displayName,
                     style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    // No line cap (v1.0.182): this label is the
+                    // row's only name for the format — there is
+                    // no detail page behind a stats row — and the
+                    // longest names (GS1 DataBar 擴展/有限) only
+                    // just fit the 92dp column at fontScale 1.0,
+                    // so a cap would silently truncate them from
+                    // 1.3 up. The name set is closed; the label
+                    // wraps inside its column and the row grows.
                     modifier = Modifier.width(92.dp)
                 )
                 Box(
