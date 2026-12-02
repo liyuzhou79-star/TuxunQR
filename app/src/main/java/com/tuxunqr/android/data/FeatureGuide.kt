@@ -122,7 +122,7 @@ object FeatureGuide {
             listOf(
                 GuideEntry(
                     "搜索與篩選",
-                    "按關鍵詞、類型、格式和時間找記錄，還能切換排序",
+                    "按關鍵詞、備註、類型、格式和時間找記錄，還能切換排序",
                     TARGET_HISTORY
                 ),
                 GuideEntry(
