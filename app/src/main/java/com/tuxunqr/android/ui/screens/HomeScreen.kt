@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +69,13 @@ private fun ClipboardEntry(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.38f)
+            // Accessibility (v1.0.183): the strip was about
+            // 36dp tall (6dp padding around a text line) —
+            // under the 48dp touch-target line. The minimum
+            // height now guarantees the full target; the
+            // content stays centred, so the strip only grows
+            // by the missing few dp.
+            .heightIn(min = 48.dp)
             .clickable(enabled = enabled) {
                 com.tuxunqr.android.util.Feedback.lightTap(context)
                 onClick()

@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -52,6 +54,16 @@ fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
                 Modifier.clickable {
                     com.tuxunqr.android.util.Feedback.lightTap(context)
                     fullscreen = true
+                }.semantics(mergeDescendants = true) {
+                    // Accessibility (v1.0.183): the tappable box
+                    // itself carried no label — a screen reader
+                    // met an unnamed clickable next to the image.
+                    // The merged stop names the image and the
+                    // action, mirroring the visible hint line
+                    // under the card.
+                    contentDescription =
+                        if (wide) "生成的條碼，點按放大查看"
+                        else "生成的 QR 碼，點按放大查看"
                 }
             } else {
                 Modifier

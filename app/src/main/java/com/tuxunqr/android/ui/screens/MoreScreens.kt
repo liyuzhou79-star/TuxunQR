@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.BuildConfig
@@ -315,9 +318,21 @@ private fun ChangelogVersionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Accessibility (v1.0.183): same fix as the
+                    // FAQ card header — at least 48dp tall, and
+                    // one merged stop announcing the heading
+                    // with its expanded state instead of an
+                    // unnamed clickable plus a detached chevron
+                    // image. The chevron is decorative now.
+                    .heightIn(min = 48.dp)
                     .clickable {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         expanded = !expanded
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription =
+                            heading +
+                                if (expanded) "，已展開" else "，已收起"
                     },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
@@ -328,7 +343,7 @@ private fun ChangelogVersionCard(
                 )
                 Icon(
                     Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "收起" else "展開",
+                    contentDescription = null,
                     modifier = Modifier.rotate(chevronRotation)
                 )
             }

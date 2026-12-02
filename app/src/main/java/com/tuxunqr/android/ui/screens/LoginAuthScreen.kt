@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.qr.ScanContent
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -320,7 +322,17 @@ private fun RawContentCard(raw: String) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { expanded = !expanded }
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    // Accessibility (v1.0.183): the header is one
+                    // merged stop announcing its title with the
+                    // expanded state (its 56dp height already met
+                    // the touch-target line); the chevron is
+                    // decorative now.
+                    .semantics(mergeDescendants = true) {
+                        contentDescription =
+                            "原始內容" +
+                                if (expanded) "，已展開" else "，已收起"
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -330,7 +342,7 @@ private fun RawContentCard(raw: String) {
                 )
                 Icon(
                     Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "收起" else "展開",
+                    contentDescription = null,
                     modifier = Modifier.rotate(chevronRotation)
                 )
             }

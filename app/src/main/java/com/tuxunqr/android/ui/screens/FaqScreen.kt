@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.Faq
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -86,9 +89,23 @@ private fun FaqCard(question: String, answer: String) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Accessibility (v1.0.183): the bare text
+                    // line was a ~24dp tap strip and the expand
+                    // state lived only on the chevron image, so a
+                    // screen reader met an unnamed clickable and
+                    // a detached "展開" image. The header is now
+                    // at least 48dp tall and one merged stop that
+                    // announces the question with its state; the
+                    // chevron is decorative.
+                    .heightIn(min = 48.dp)
                     .clickable {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         expanded = !expanded
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription =
+                            question +
+                                if (expanded) "，已展開" else "，已收起"
                     },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
@@ -99,7 +116,7 @@ private fun FaqCard(question: String, answer: String) {
                 )
                 Icon(
                     Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "收起" else "展開",
+                    contentDescription = null,
                     modifier = Modifier.rotate(chevronRotation)
                 )
             }
