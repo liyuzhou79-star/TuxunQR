@@ -23,6 +23,16 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.192",
+            section(
+                "數據",
+                "備份恢復再審：16 個設置項逐項取非默認值往返全對；新格式（Micro QR、rMQR、MaxiCode、GS1 DataBar 三種）、藥品追溯碼與醫療 UDI、登錄碼、加密信封、備註置頂收藏齊全的備份矩陣往返零丟失",
+                "舊備份遷移重跑：缺新設置鍵的舊備份恢復時按默認值補齊、歷史與模板一條不少；CSV／TXT 導出帶新格式名與醫療內容逐字對過，UTF-8 BOM 與公式開頭保護仍在",
+                "更新記錄 1.0.0 至本版共 193 條連續無缺號；全量測試 928 例零回退",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.191",
             section(
                 "隱私",
