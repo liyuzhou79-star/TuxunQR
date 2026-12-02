@@ -104,6 +104,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -805,11 +806,39 @@ fun ScanScreen(
                 landscape = landscape
             )
             focusMarker?.let { (offset, key) ->
-                val ringScale by animateFloatAsState(
-                    targetValue = 1f,
-                    animationSpec = spring(),
-                    label = "focusRing"
-                )
+                // The v1.0.1 spec: the ring springs in and fades
+                // out over its one second. The old wiring animated
+                // a float whose target was a constant 1f — initial
+                // value equals target, so the spring never ran and
+                // the ring popped in and out statically (the
+                // v1.0.44 audit moved the scale to this outer box
+                // believing the animation was live; it was not —
+                // corrected in the v1.0.186 motion audit). Two
+                // Animatables keyed on the tap restart per tap.
+                val ringScale = remember(key) {
+                    androidx.compose.animation.core.Animatable(1.3f)
+                }
+                val ringAlpha = remember(key) {
+                    androidx.compose.animation.core.Animatable(1f)
+                }
+                LaunchedEffect(key) {
+                    ringScale.animateTo(
+                        1f,
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core
+                                .Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core
+                                .Spring.StiffnessMedium
+                        )
+                    )
+                }
+                LaunchedEffect(key) {
+                    delay(700)
+                    ringAlpha.animateTo(
+                        0f,
+                        androidx.compose.animation.core.tween(300)
+                    )
+                }
                 // White ring plus a thin dark outline, so the ring
                 // reads against bright scenes too (v1.0.44 audit).
                 Box(
@@ -821,7 +850,8 @@ fun ScanScreen(
                             )
                         }
                         .size(76.dp)
-                        .scale(if (key > 0) ringScale else 1f)
+                        .scale(ringScale.value)
+                        .alpha(ringAlpha.value)
                         .border(1.dp, Color.Black.copy(alpha = 0.45f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1715,7 +1745,13 @@ private fun BatchBar(
                 ) {
                     items(batch, key = { it.id }) { item ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            // New items animate in like history
+                            // rows do (the v1.0.1 spec asked for
+                            // animateItem on this list too; it was
+                            // only ever wired on the history list —
+                            // v1.0.186 motion audit).
+                            modifier = Modifier.animateItem()
+                                .fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
