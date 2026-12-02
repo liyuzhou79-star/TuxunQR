@@ -17,14 +17,21 @@ import kotlin.random.Random
  * fallback; this drill pins the era's load-bearing facts end to
  * end through the production functions:
  *
- *  - The format set is exactly the app's 13 in all three places
+ *  - The format sets are exactly the app's, in both places
  *    that request formats — the Java hint source
- *    ([QrCodec.appFormats], single-sourced in this version from
+ *    ([QrCodec.appFormats], single-sourced in v1.0.115 from
  *    two hand-copied lists) and the cpp engine's request set.
- *    The cpp engine CAN read more (GS1 DataBar is the standing
- *    example from the v1.0.113 texture rerun); the app does not
- *    ask, so those formats stay out — set equality here is what
- *    keeps them out.
+ *    Since v1.0.170 the app set is 16: the Java chain carries
+ *    14 of them, and the cpp set adds MICRO_QR_CODE and
+ *    RMQR_CODE, which the Java library has no readers for.
+ *    The cpp core CAN read more (GS1 DataBar is the standing
+ *    example from the v1.0.113 texture rerun); the app does
+ *    not ask, so those formats stay out — and since v1.0.170
+ *    there is hard evidence for why DataBar must stay out:
+ *    the pinned wrapper's JNI name table cannot carry the
+ *    variant formats its readers return (docs/FORMAT_
+ *    COVERAGE.md). The exact relationship pinned here is
+ *    what keeps them out.
  *  - All 13 formats still decode through the still-image chain
  *    ([QrCodec.decodeFromPixels] — the function every still
  *    path funnels into after the cpp attempt), which on this
@@ -37,38 +44,57 @@ import kotlin.random.Random
  */
 class EngineEraChainDrillTest {
 
-    private val expected13 = setOf(
-        "QR_CODE", "DATA_MATRIX", "AZTEC", "PDF_417",
+    /** The Java chain's 14 (v1.0.170: MaxiCode joined). */
+    private val expectedJava14 = setOf(
+        "QR_CODE", "DATA_MATRIX", "AZTEC", "PDF_417", "MAXICODE",
         "EAN_13", "EAN_8", "UPC_A", "UPC_E",
         "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR"
     )
 
+    /** The cpp-only pair: no Java reader, no Java enum. */
+    private val cppOnlyPair = setOf("MICRO_QR_CODE", "RMQR_CODE")
+
     @Test
-    fun formatSetIsExactlyTheThirteenInEveryEngine() {
+    fun formatSetsAreExactlyTheAppSixteen() {
         // The Java side's single source.
-        assertEquals(13, QrCodec.appFormats.size)
+        assertEquals(14, QrCodec.appFormats.size)
         assertEquals(
-            expected13,
+            expectedJava14,
             QrCodec.appFormats.map { it.name }.toSet()
         )
-        // The cpp engine's request set, in app vocabulary.
-        assertEquals(expected13, ZxingCppEngine.requestedFormatNames)
-        // The formats the cpp engine could read but the app
-        // must never ask for (a sneaked-in enum would surface
-        // here under its raw name via the mapping fallthrough).
+        // The cpp engine's request set, in app vocabulary:
+        // the Java 14 plus exactly the cpp-only pair.
+        assertEquals(
+            expectedJava14 + cppOnlyPair,
+            ZxingCppEngine.requestedFormatNames
+        )
+        // The formats the app must never ask for (a sneaked-in
+        // enum would surface here under its raw name via the
+        // mapping fallthrough). DataBar's three wrapper names
+        // stay banned on the v1.0.170 JNI evidence: its
+        // readers return variant formats (DataBarOmni /
+        // DataBarStk / DataBarExpStk) the pinned wrapper's
+        // JNI table cannot name, so one ordinary supermarket
+        // code would fail the whole native read and latch the
+        // primary engine off. DX Film Edge misread a clean
+        // official sample and has no scene in this app.
         for (banned in listOf(
             "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED",
-            "MAXICODE", "RMQR_CODE", "DX_FILM_EDGE"
+            "DX_FILM_EDGE"
         )) {
             assertTrue(
                 "$banned must not be requested",
                 banned !in ZxingCppEngine.requestedFormatNames
             )
+            assertTrue(
+                "$banned must not be in the Java set",
+                banned !in QrCodec.appFormats.map { it.name }.toSet()
+            )
         }
     }
 
     @Test
-    fun allThirteenFormatsDecodeThroughThePixelChain() {
+    fun allJavaFormatsDecodeThroughThePixelChain() {
         // format -> (payload to encode, expected decoded text)
         val cases = mutableListOf<Triple<BarcodeFormat, String, String>>()
         cases += Triple(BarcodeFormat.QR_CODE, "https://example.com/era-drill", "https://example.com/era-drill")

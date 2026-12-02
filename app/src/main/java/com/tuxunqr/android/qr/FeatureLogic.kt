@@ -248,6 +248,9 @@ object FormatNames {
     fun displayName(format: String?): String = when (format) {
         null, "" -> "QR 碼"
         "QR_CODE" -> "QR 碼"
+        "MICRO_QR_CODE" -> "Micro QR 碼"
+        "RMQR_CODE" -> "rMQR 碼"
+        "MAXICODE" -> "MaxiCode"
         "DATA_MATRIX" -> "Data Matrix"
         "PDF_417" -> "PDF417"
         "AZTEC" -> "Aztec"

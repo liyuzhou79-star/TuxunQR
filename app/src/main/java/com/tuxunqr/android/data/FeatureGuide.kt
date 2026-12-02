@@ -58,6 +58,11 @@ object FeatureGuide {
                     TARGET_SCAN
                 ),
                 GuideEntry(
+                    "藥品與醫療標識識別",
+                    "掃到藥品包裝上的 20 位追溯碼、或醫療器械的 GS1 唯一標識（UDI），會標明類型，UDI 還會拆出產品編號、批號、有效期；只能辨識格式，查不了真偽",
+                    TARGET_SCAN
+                ),
+                GuideEntry(
                     "登錄授權碼說明",
                     "掃到微信、QQ、Discord、Telegram、嗶哩嗶哩、米哈遊、WhatsApp、Steam、網易雲音樂的登錄授權碼，會打開專門的說明頁，講清為什麼要在官方 App 裡確認；裝了對應 App 的，頁上還能直接打開它",
                     TARGET_SCAN

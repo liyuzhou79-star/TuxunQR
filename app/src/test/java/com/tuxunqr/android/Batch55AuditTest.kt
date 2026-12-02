@@ -36,7 +36,13 @@ class Batch55AuditTest {
 
     @Test
     fun faqKeepsTheFormatFacts() {
-        assertTrue(formatAnswer.contains("13 種"))
+        // 16 since v1.0.170 (Micro QR / rMQR / MaxiCode joined);
+        // the count itself stays pinned so the list and the
+        // number can never drift apart unnoticed.
+        assertTrue(formatAnswer.contains("16 種"))
+        assertTrue(formatAnswer.contains("Micro QR"))
+        assertTrue(formatAnswer.contains("rMQR"))
+        assertTrue(formatAnswer.contains("MaxiCode"))
         // The three unsupported symbologies stay named as
         // unsupported (batch 56 re-audits them separately).
         assertTrue(formatAnswer.contains("漢信碼"))

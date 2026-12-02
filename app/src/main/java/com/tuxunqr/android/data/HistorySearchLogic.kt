@@ -2,6 +2,7 @@ package com.tuxunqr.android.data
 
 import com.tuxunqr.android.qr.FormatNames
 import com.tuxunqr.android.qr.LoginAuthLogic
+import com.tuxunqr.android.qr.MedicalCodeLogic
 import com.tuxunqr.android.qr.PaymentCodeLogic
 import com.tuxunqr.android.qr.ScanContent
 import com.tuxunqr.android.qr.classifyContent
@@ -102,6 +103,9 @@ object HistorySearchLogic {
         if (labelHit(FormatNames.displayName(entry.format), cq)) return true
         PaymentCodeLogic.detect(entry.content)?.let { kind ->
             if (labelHit(PaymentCodeLogic.kindLabel(kind), cq)) return true
+        }
+        MedicalCodeLogic.detectKind(entry.content, entry.format)?.let { kind ->
+            if (labelHit(MedicalCodeLogic.kindLabel(kind), cq)) return true
         }
         if (LoginAuthLogic.matchesQuery(entry.content, q)) return true
         return typeLabels(entry).any { labelHit(it, cq) }

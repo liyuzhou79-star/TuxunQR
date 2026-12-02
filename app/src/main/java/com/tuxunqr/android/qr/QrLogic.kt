@@ -132,15 +132,18 @@ sealed interface ScanContent {
 object QrCodec {
 
     /**
-     * The app's format set — exactly these 13, the single
-     * source both Java hint maps below draw from (v1.0.115:
-     * the pixel chain and the camera plan used to carry two
-     * hand-copied copies of this list, identical only by
-     * discipline). The zxing-cpp engine requests the same 13
-     * in its own vocabulary; EngineEraChainDrillTest pins all
-     * three against each other so the set cannot quietly grow
-     * (GS1 DataBar is the standing example: the cpp engine
-     * CAN read it, the app does not ask, so it stays out).
+     * The app's format set for the Java chain — exactly these
+     * 14, the single source both Java hint maps below draw
+     * from (v1.0.115: the pixel chain and the camera plan used
+     * to carry two hand-copied copies of this list, identical
+     * only by discipline). The zxing-cpp engine requests
+     * these plus MICRO_QR_CODE and RMQR_CODE, which the Java
+     * library has no readers (and no enum constants) for;
+     * EngineEraChainDrillTest pins the exact relationship so
+     * the set cannot quietly grow (GS1 DataBar is the standing
+     * example: the cpp core CAN read it, but the pinned
+     * wrapper cannot carry its results — v1.0.170 evidence in
+     * docs/FORMAT_COVERAGE.md — so it stays out).
      */
     val appFormats: List<BarcodeFormat> = listOf(
         BarcodeFormat.QR_CODE,
@@ -155,7 +158,8 @@ object QrCodec {
         BarcodeFormat.CODABAR,
         BarcodeFormat.DATA_MATRIX,
         BarcodeFormat.AZTEC,
-        BarcodeFormat.PDF_417
+        BarcodeFormat.PDF_417,
+        BarcodeFormat.MAXICODE
     )
 
     private val decodeHints = mapOf(

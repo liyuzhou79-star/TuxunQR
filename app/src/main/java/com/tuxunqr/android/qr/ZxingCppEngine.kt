@@ -14,20 +14,34 @@ import zxingcpp.BarcodeReader
  * ordinary [DecodedCode]: it goes through the same confirmation
  * tracker, habits and result flow as a Java hit.
  *
- * Options mirror the Java chain's intent: the same 13 formats,
- * harder search, rotation and inversion tried inside the engine
- * (it is much faster at all three than the Java attempt plan),
- * and PLAIN text mode so content arrives raw — the HRI mode
- * would rewrite GS1 payloads with parentheses and break the
- * app's own GS1 handling.
+ * Options mirror the Java chain's intent: the app's formats
+ * (16 since v1.0.170 — the Java chain's 14 plus the two the
+ * Java library has no reader for, MICRO_QR_CODE and
+ * RMQR_CODE), harder search, rotation and inversion tried
+ * inside the engine (it is much faster at all three than the
+ * Java attempt plan), and PLAIN text mode so content arrives
+ * raw — the HRI mode would rewrite GS1 payloads with
+ * parentheses and break the app's own GS1 handling.
+ *
+ * The GS1 DataBar family stays OUT on purpose (v1.0.170,
+ * docs/FORMAT_COVERAGE.md): the pinned 3.0.2 wrapper's JNI
+ * format-name table cannot carry the variant formats the
+ * DataBar readers return (DataBarOmni / DataBarStk /
+ * DataBarExpStk) — a hit would throw inside the native read
+ * and this class would latch the whole engine off for the
+ * session. DX Film Edge stays out too (a misread on the
+ * official samples, and no place in this app's scenes).
  */
 object ZxingCppEngine {
 
     private val FORMATS = setOf(
         BarcodeReader.Format.QR_CODE,
+        BarcodeReader.Format.MICRO_QR_CODE,
+        BarcodeReader.Format.RMQR_CODE,
         BarcodeReader.Format.DATA_MATRIX,
         BarcodeReader.Format.AZTEC,
         BarcodeReader.Format.PDF_417,
+        BarcodeReader.Format.MAXICODE,
         BarcodeReader.Format.EAN_13,
         BarcodeReader.Format.EAN_8,
         BarcodeReader.Format.UPC_A,
@@ -46,7 +60,7 @@ object ZxingCppEngine {
      * pass through, so a format added to the request set
      * shows up here under its app name — or, for a format
      * with no explicit mapping, under its raw enum name,
-     * which the era drill test rejects. Exactly the app's 13.
+     * which the era drill test rejects. Exactly the app's 16.
      */
     val requestedFormatNames: Set<String>
         get() = FORMATS.map { formatName(it) }.toSet()
@@ -98,11 +112,16 @@ object ZxingCppEngine {
     /** Wrapper format names in the app's own vocabulary. The
      *  3.0.2 wrapper reports symbologies at family level (an
      *  ISBN book comes back as EAN_13 natively, PDF417 variants
-     *  as PDF_417), so the mapping is short. */
+     *  as PDF_417), so the mapping is short. Micro QR and rMQR
+     *  keep their own names since v1.0.170 — they are distinct
+     *  symbologies with their own display names, not QR codes
+     *  that happen to be small. */
     private fun formatName(format: BarcodeReader.Format): String =
         when (format) {
-            BarcodeReader.Format.QR_CODE,
-            BarcodeReader.Format.MICRO_QR_CODE -> "QR_CODE"
+            BarcodeReader.Format.QR_CODE -> "QR_CODE"
+            BarcodeReader.Format.MICRO_QR_CODE -> "MICRO_QR_CODE"
+            BarcodeReader.Format.RMQR_CODE -> "RMQR_CODE"
+            BarcodeReader.Format.MAXICODE -> "MAXICODE"
             BarcodeReader.Format.DATA_MATRIX -> "DATA_MATRIX"
             BarcodeReader.Format.AZTEC -> "AZTEC"
             BarcodeReader.Format.PDF_417 -> "PDF_417"
@@ -122,6 +141,18 @@ object ZxingCppEngine {
         result: BarcodeReader.Result
     ): DecodedCode? {
         val text = result.text ?: return null
+        // MaxiCode guard (v1.0.170): the official
+        // mode4-mixed-ecis sample (an ECI test pattern with no
+        // plain-text expectation) comes back from the core as
+        // a MaxiCode hit with EMPTY text. An empty result page
+        // helps nobody, so that one shape is dropped here —
+        // MaxiCode only; every other format's empty payload,
+        // if one ever occurs, keeps the historical behaviour.
+        if (text.isEmpty() &&
+            result.format == BarcodeReader.Format.MAXICODE
+        ) {
+            return null
+        }
         val pos = result.position
         val points = listOf(
             pos.topLeft.x.toFloat() to pos.topLeft.y.toFloat(),

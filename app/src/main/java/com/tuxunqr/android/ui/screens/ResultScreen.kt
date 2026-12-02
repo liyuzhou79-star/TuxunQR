@@ -173,6 +173,16 @@ fun ResultScreen(
         com.tuxunqr.android.qr.PaymentCodeLogic.detect(content.raw)
     }
 
+    // Medical / drug code, if this content is one (v1.0.170):
+    // a drug traceability code or a GS1 UDI — named and, for
+    // UDI, taken apart into its fields. Identification only;
+    // the card says plainly the app cannot check authenticity.
+    val medicalHit = remember(content.raw, effectiveFormat) {
+        com.tuxunqr.android.qr.MedicalCodeLogic.detect(
+            content.raw, effectiveFormat
+        )
+    }
+
     // The banner button and the auto-open share this one action:
     // Alipay jumps straight to the payment page through its
     // published entry; WeChat / UnionPay only open the app (no
@@ -315,6 +325,85 @@ fun ResultScreen(
                                 }
                             )
                         }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // Medical / drug codes get an identification card
+            // (v1.0.170): what the code is, the fields inside it
+            // for a UDI, and the honest limit — format only,
+            // no authenticity check is possible offline.
+            if (medicalHit != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor =
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            when (medicalHit) {
+                                is com.tuxunqr.android.qr
+                                    .MedicalCodeLogic.Hit.DrugTrace ->
+                                    "這是藥品追溯碼"
+                                is com.tuxunqr.android.qr
+                                    .MedicalCodeLogic.Hit.Udi ->
+                                    "這是醫療器械 UDI（GS1）"
+                            },
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        if (medicalHit is com.tuxunqr.android.qr
+                                .MedicalCodeLogic.Hit.Udi
+                        ) {
+                            val fields = medicalHit.fields
+                            Spacer(Modifier.height(10.dp))
+                            listOfNotNull(
+                                "產品編號（GTIN）" to fields.gtin,
+                                fields.lot?.let { "批號" to it },
+                                fields.serial?.let { "序列號" to it },
+                                com.tuxunqr.android.qr.MedicalCodeLogic
+                                    .gs1DateDisplay(fields.expiry)
+                                    ?.let { "有效期" to it },
+                                com.tuxunqr.android.qr.MedicalCodeLogic
+                                    .gs1DateDisplay(fields.productionDate)
+                                    ?.let { "生產日期" to it }
+                            ).forEach { (label, value) ->
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography
+                                        .labelLarge,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant
+                                )
+                                Text(
+                                    value,
+                                    style = MaterialTheme.typography
+                                        .bodyLarge
+                                )
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            when (medicalHit) {
+                                is com.tuxunqr.android.qr
+                                    .MedicalCodeLogic.Hit.DrugTrace ->
+                                    "這是印在藥品包裝上的追溯碼（電子監管碼），" +
+                                        "一盒一碼。本 App 只能辨識格式，查不了" +
+                                        "真偽和流向；要查請用「碼上放心」等官方渠道。"
+                                is com.tuxunqr.android.qr
+                                    .MedicalCodeLogic.Hit.Udi ->
+                                    "這是按 GS1 標準編的唯一標識，醫療器械的 " +
+                                        "UDI 和部分藥品追溯碼都用這個格式。" +
+                                        "本 App 只拆解字段，不聯網核驗。"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant
+                        )
                     }
                 }
                 Spacer(Modifier.height(16.dp))

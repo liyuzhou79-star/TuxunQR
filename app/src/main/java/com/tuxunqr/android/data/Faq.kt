@@ -31,7 +31,7 @@ object Faq {
         ),
         FaqEntry(
             "能掃哪些碼？",
-            "一共 13 種：QR、Data Matrix、PDF417、Aztec 四種二維碼，和 EAN-13、EAN-8、UPC-A、UPC-E、" +
+            "一共 16 種：QR、Micro QR、rMQR、Data Matrix、PDF417、Aztec、MaxiCode 七種二維碼，和 EAN-13、EAN-8、UPC-A、UPC-E、" +
                 "Code 128、Code 39、Code 93、ITF、Codabar 九種條碼；自家的噪點碼也能掃（見下面噪點碼那條）。" +
                 "漢信碼、微信小程序碼和 GS1 DataBar 不在這個清單裡，掃不出來。識別主力是 zxing-cpp 引擎，" +
                 "它認不出的，還有第二個引擎接著試；QR 碼前兩個都認不出的，還有一套微信同款的檢測模型在本機兜底。"

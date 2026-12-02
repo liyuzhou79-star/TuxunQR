@@ -20,7 +20,7 @@ class FeatureGuideTest {
 
     @Test
     fun entryCountMatchesTheWholeList() {
-        assertEquals(23, FeatureGuide.entryCount())
+        assertEquals(24, FeatureGuide.entryCount())
         assertEquals(
             FeatureGuide.GROUPS.sumOf { it.entries.size },
             FeatureGuide.entryCount()
