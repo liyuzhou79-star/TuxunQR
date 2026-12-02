@@ -127,7 +127,7 @@ object FeatureGuide {
                 ),
                 GuideEntry(
                     "收藏與多選",
-                    "重要的記錄星標收藏，也能多選批量刪除或收藏",
+                    "重要的記錄星標收藏，也能多選批量刪除、收藏、置頂，還能導出所選",
                     TARGET_HISTORY
                 ),
                 GuideEntry(
