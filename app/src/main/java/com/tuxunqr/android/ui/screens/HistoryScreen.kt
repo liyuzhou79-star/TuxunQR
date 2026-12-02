@@ -487,15 +487,27 @@ fun HistoryScreen(
             }
         }
     ) { padding ->
-        Column(
+        // One single scrollable container for the whole page
+        // (v1.0.179): the stats card, search field, filter rows and
+        // action rows are leading items of the same LazyColumn that
+        // carries the entries. They used to be a fixed Column header
+        // above the list — with the per-format distribution unbounded
+        // (one row per format present) the header alone could exceed
+        // the screen and squeeze the entries into a sliver, or off
+        // the screen entirely at small heights. Blocks below keep
+        // their original indentation inside their item wrappers.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (entries.isNotEmpty()) {
+              item(key = "history-stats") {
                 Card(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -522,7 +534,9 @@ fun HistoryScreen(
                         FormatDistribution(formatDist)
                     }
                 }
+              }
             }
+            item(key = "history-search") {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
@@ -532,10 +546,12 @@ fun HistoryScreen(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(vertical = 8.dp)
             )
+            }
+            item(key = "history-type-chips") {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(HistoryFilter.entries) { item ->
@@ -549,10 +565,12 @@ fun HistoryScreen(
                     )
                 }
             }
+            }
             if (formatOptions.isNotEmpty()) {
+              item(key = "history-format-chips") {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
@@ -583,10 +601,12 @@ fun HistoryScreen(
                         )
                     }
                 }
+              }
             }
+            item(key = "history-time-chips") {
             LazyRow(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
@@ -611,9 +631,11 @@ fun HistoryScreen(
                     )
                 }
             }
+            }
+            item(key = "history-sort-chips") {
             LazyRow(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
@@ -638,6 +660,8 @@ fun HistoryScreen(
                     )
                 }
             }
+            }
+            item(key = "history-backup-row") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -664,7 +688,9 @@ fun HistoryScreen(
                     Text("恢復")
                 }
             }
+            }
             if (entries.isNotEmpty()) {
+              item(key = "history-ops-row") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
@@ -694,9 +720,13 @@ fun HistoryScreen(
                         }
                     }
                 }
+              }
             }
             if (visible.isEmpty()) {
+              item(key = "history-empty") {
+                Box(Modifier.fillParentMaxHeight(0.75f)) {
                 EmptyHistory(
+                    modifier = Modifier.fillMaxSize(),
                     onScan = onScan,
                     kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
                         entries.size, visible.size
@@ -708,12 +738,9 @@ fun HistoryScreen(
                         timeRange = com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
                     }
                 )
+                }
+              }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
                     // Group headers only make sense in newest-first
                     // order; other sorts render one flat list.
                     if (sortOrder ==
@@ -972,7 +999,6 @@ fun HistoryScreen(
                             )
                         }
                     }
-                }
             }
         }
     }
@@ -1113,14 +1139,14 @@ private fun ExportScopeRow(
 private fun EmptyHistory(
     onScan: () -> Unit,
     kind: com.tuxunqr.android.data.HistoryLogic.EmptyKind,
-    onClearFilters: () -> Unit = {}
+    onClearFilters: () -> Unit = {},
+    modifier: Modifier = Modifier.fillMaxSize()
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val filtered =
         kind == com.tuxunqr.android.data.HistoryLogic.EmptyKind.FILTERED
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
