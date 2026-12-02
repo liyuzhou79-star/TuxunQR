@@ -801,7 +801,8 @@ fun ScanScreen(
             )
             ScanOverlay(
                 success = successCode != null || flashItem != null,
-                frameSizeDp = effectiveFrameDp
+                frameSizeDp = effectiveFrameDp,
+                landscape = landscape
             )
             focusMarker?.let { (offset, key) ->
                 val ringScale by animateFloatAsState(
@@ -902,7 +903,18 @@ fun ScanScreen(
             }
             Box(
                 modifier = Modifier.align(Alignment.Center)
-                    .offset(y = (effectiveFrameDp / 2 + 30).dp)
+                    .offset(
+                        // The pill belongs to the frame: in
+                        // landscape the frame centres beside the
+                        // side rail, not on the window (v1.0.185).
+                        x = com.tuxunqr.android.qr.LayoutLogic
+                            .frameCenterOffsetDp(
+                                maxWidth.value.toInt(),
+                                effectiveFrameDp,
+                                landscape
+                            ).dp,
+                        y = (effectiveFrameDp / 2 + 30).dp
+                    )
             ) {
                 AnimatedContent(
                     targetState = currentHint,
@@ -1013,7 +1025,7 @@ fun ScanScreen(
             modifier = if (landscape) {
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .width(340.dp)
+                    .width(com.tuxunqr.android.qr.LayoutLogic.SCAN_SIDE_RAIL_DP.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             } else {
@@ -2208,7 +2220,11 @@ private fun CameraPreview(
 }
 
 @Composable
-private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
+private fun ScanOverlay(
+    success: Boolean,
+    frameSizeDp: Int = 264,
+    landscape: Boolean = false
+) {
     val frameSize = frameSizeDp.dp
     val frameColor by animateColorAsState(
         targetValue = if (success) Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt())
@@ -2254,10 +2270,21 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
     // corners instead of crossing them.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val framePx = with(density) { frameSize.toPx() }
-        val left = (widthPx - framePx) / 2f
+        // Portrait: centred in the window, as always. Landscape:
+        // centred in the space left of the side rail, so the
+        // frame's right edge never slides under the controls on
+        // squarish landscape windows (v1.0.185, LayoutLogic).
+        val left = with(density) {
+            com.tuxunqr.android.qr.LayoutLogic.frameLeftDp(
+                maxWidth.value.toInt(), frameSizeDp, landscape
+            ).dp.toPx()
+        }
+        val centerOffsetDp = com.tuxunqr.android.qr.LayoutLogic
+            .frameCenterOffsetDp(
+                maxWidth.value.toInt(), frameSizeDp, landscape
+            )
         val top = (heightPx - framePx) / 2f
         val cornerPx = with(density) { 24.dp.toPx() }
         val borderColor = frameColor.copy(
@@ -2303,6 +2330,7 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
                 tint = Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt()),
                 modifier = Modifier
                     .align(Alignment.Center)
+                    .offset(x = centerOffsetDp.dp)
                     .size(72.dp)
                     .scale(checkScale)
             )
@@ -2313,7 +2341,10 @@ private fun ScanOverlay(success: Boolean, frameSizeDp: Int = 264) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = with(density) { top.toDp() } + frameSize + 16.dp)
+                .offset(
+                    x = centerOffsetDp.dp,
+                    y = with(density) { top.toDp() } + frameSize + 16.dp
+                )
         )
     }
 }
