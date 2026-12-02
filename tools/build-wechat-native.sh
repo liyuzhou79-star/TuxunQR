@@ -105,23 +105,41 @@ build_wrapper() {
     ls -la "$ROOT/app/src/main/jniLibs/$ABI/libtuxunqr_wechat.so"
 }
 
-case "$STAGE" in
-    prep)
-        echo "prep done"
-        ;;
-    opencv-arm64-v8a) build_opencv arm64-v8a ;;
-    opencv-armeabi-v7a) build_opencv armeabi-v7a ;;
-    wrap-arm64-v8a) build_wrapper arm64-v8a ;;
-    wrap-armeabi-v7a) build_wrapper armeabi-v7a ;;
-    all)
-        build_opencv arm64-v8a
-        build_wrapper arm64-v8a
-        build_opencv armeabi-v7a
-        build_wrapper armeabi-v7a
-        ;;
-    *)
-        echo "unknown stage: $STAGE" >&2
-        exit 2
-        ;;
-esac
+run_stage() {
+    case "$STAGE" in
+        prep) echo "prep done" ;;
+        opencv-arm64-v8a) build_opencv arm64-v8a ;;
+        opencv-armeabi-v7a) build_opencv armeabi-v7a ;;
+        wrap-arm64-v8a) build_wrapper arm64-v8a ;;
+        wrap-armeabi-v7a) build_wrapper armeabi-v7a ;;
+        all)
+            build_opencv arm64-v8a
+            build_wrapper arm64-v8a
+            build_opencv armeabi-v7a
+            build_wrapper armeabi-v7a
+            ;;
+        *)
+            echo "unknown stage: $STAGE" >&2
+            return 2
+            ;;
+    esac
+}
+
+# Run the stage with output captured; on failure, mirror the
+# log tail into check annotations (::error:: lines) so the
+# failure is diagnosable through the API, then re-exit with
+# the stage's own code.
+LOG="$WORK/stage-${STAGE}.log"
+set +e
+run_stage 2>&1 | tee "$LOG"
+RC=${PIPESTATUS[0]}
+set -e
+if [ "$RC" -ne 0 ]; then
+    echo "stage $STAGE failed (rc=$RC); log tail as annotations:"
+    tail -n 45 "$LOG" | while IFS= read -r line; do
+        esc="$(printf '%s' "$line" | sed 's/%/%25/g; s/\r/%0D/g')"
+        echo "::error::${esc}"
+    done
+    exit "$RC"
+fi
 echo "stage $STAGE done."
