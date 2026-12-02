@@ -14,17 +14,24 @@ import org.junit.Test
  * batch changed user-visible wording: the FAQ gained an
  * entry saying the app follows the system font size and
  * that TalkBack gets names and states. That entry must
- * exist, must be the newest, and must carry both claims —
- * if a future edit drops or waters it down, this fails
- * instead of the FAQ silently drifting from the behaviour
- * the batch verified by code reading (sp-based typography
- * with no fontScale override anywhere in the tree).
+ * exist and must carry both claims — if a future edit drops
+ * or waters it down, this fails instead of the FAQ silently
+ * drifting from the behaviour the batch verified by code
+ * reading (sp-based typography with no fontScale override
+ * anywhere in the tree). It was the newest entry when this
+ * test was written; v1.0.193 added a clipboard entry after
+ * it, so the test finds it by question, not by position.
  */
 class Batch60AuditTest {
 
     @Test
     fun faqCarriesTheDisplayAdaptationEntry() {
-        val entry = Faq.ENTRIES.last()
+        // Found by question, not by position: v1.0.193 added a
+        // clipboard entry after it, so it is no longer the
+        // newest — the entry itself and both claims still hold.
+        val entry = Faq.ENTRIES.first {
+            it.question == "字體大小和朗讀（TalkBack）跟得上系統設置嗎？"
+        }
         assertEquals(
             "字體大小和朗讀（TalkBack）跟得上系統設置嗎？",
             entry.question
@@ -41,7 +48,8 @@ class Batch60AuditTest {
     @Test
     fun faqCountMatchesTheBatchTotal() {
         // 14 entries through v1.0.181, plus the display entry
-        // added by this batch's closing audit.
-        assertEquals(15, Faq.ENTRIES.size)
+        // added by this batch's closing audit, plus the
+        // clipboard entry added by the v1.0.193 audit.
+        assertEquals(16, Faq.ENTRIES.size)
     }
 }

@@ -28,7 +28,9 @@ class Batch62AuditTest {
     @Test
     fun guideAndFaqCountsUnchanged() {
         assertEquals(25, FeatureGuide.GROUPS.sumOf { it.entries.size })
-        assertEquals(15, Faq.ENTRIES.size)
+        // 15 through this batch; the v1.0.193 audit added one
+        // clipboard entry, so the count is now 16.
+        assertEquals(16, Faq.ENTRIES.size)
     }
 
     @Test

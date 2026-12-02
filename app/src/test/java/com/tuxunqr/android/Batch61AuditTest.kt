@@ -68,6 +68,8 @@ class Batch61AuditTest {
         // landscape layout or motion that the batch could
         // have made stale (checked by reading, pinned here).
         assertEquals(25, FeatureGuide.GROUPS.sumOf { it.entries.size })
-        assertEquals(15, Faq.ENTRIES.size)
+        // 15 through batch 62; the v1.0.193 audit added one
+        // clipboard entry, so the count is now 16.
+        assertEquals(16, Faq.ENTRIES.size)
     }
 }
