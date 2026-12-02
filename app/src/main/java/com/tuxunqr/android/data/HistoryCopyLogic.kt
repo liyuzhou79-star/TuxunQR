@@ -39,4 +39,9 @@ object HistoryCopyLogic {
             ShareTextLogic.textFor(content, entry.format, entry.note)
         }
     }
+
+    /** Same sensitivity call as [ClipboardLogic.isSensitive], over a stored row. */
+    fun isSensitive(entry: HistoryEntry): Boolean =
+        com.tuxunqr.android.qr.ClipboardLogic
+            .isSensitive(classifyContent(entry.content, entry.format))
 }

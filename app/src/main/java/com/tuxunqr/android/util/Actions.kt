@@ -1,6 +1,7 @@
 package com.tuxunqr.android.util
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
@@ -70,12 +71,23 @@ object Actions {
         }
     }
 
-    fun copyText(context: Context, text: String) {
+    fun copyText(context: Context, text: String, sensitive: Boolean = false) {
         try {
             val clipboard =
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     ?: return
-            clipboard.setPrimaryClip(ClipData.newPlainText("TuxunQR", text))
+            val clip = ClipData.newPlainText("TuxunQR", text)
+            if (sensitive) {
+                // Android's Secure Clipboard Handling guidance:
+                // passwords and credentials must be flagged so the
+                // system does not preview the content in its
+                // "Copied" confirmation (Android 13+). The flag is
+                // a compile-time string constant, safe below API 33.
+                clip.description.extras.putBoolean(
+                    ClipDescription.EXTRA_IS_SENSITIVE, true
+                )
+            }
+            clipboard.setPrimaryClip(clip)
         } catch (e: Exception) {
             // clipboard access can be denied in odd states; copying
             // is a convenience, never worth crashing the result page

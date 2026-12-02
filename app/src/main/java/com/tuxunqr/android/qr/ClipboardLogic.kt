@@ -15,6 +15,26 @@ object ClipboardLogic {
 
     enum class Kind { IMAGE, TEXT, NONE }
 
+    /**
+     * Whether copying this content must be marked sensitive
+     * (v1.0.191): Android's Secure Clipboard Handling guidance
+     * says passwords and credentials copied to the clipboard
+     * should be flagged ClipDescription.EXTRA_IS_SENSITIVE, or
+     * the system shows the copied content in its confirmation
+     * preview (Android 13+). Only structurally-known secrets
+     * count: a WiFi entry whose password is non-blank, and a
+     * login-authorisation code whose raw payload carries a
+     * one-time login token. Everything else — including an
+     * encrypted envelope (ciphertext is that code's public form)
+     * and decrypted plaintext (opaque to us; covered by the
+     * one-time unlock warning, v1.0.122) — is not flagged.
+     */
+    fun isSensitive(content: ScanContent): Boolean = when (content) {
+        is ScanContent.Wifi -> !content.password.isNullOrBlank()
+        is ScanContent.LoginAuth -> true
+        else -> false
+    }
+
     /** Route the entry: image first, then text, otherwise greyed. */
     fun kindFor(hasImage: Boolean, hasText: Boolean): Kind = when {
         hasImage -> Kind.IMAGE

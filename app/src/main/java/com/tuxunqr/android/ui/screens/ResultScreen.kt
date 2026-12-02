@@ -557,7 +557,11 @@ fun ResultScreen(
                                 onClick = {
                                     com.tuxunqr.android.util.Feedback
                                         .lightTap(context)
-                                    Actions.copyText(context, line.full)
+                                    Actions.copyText(
+                                        context, line.full,
+                                        com.tuxunqr.android.qr.ClipboardLogic
+                                            .isSensitive(content)
+                                    )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製第 ${line.number} 行")
                                     }
@@ -728,7 +732,11 @@ fun ResultScreen(
                 // gets its own explain page instead of this one.
                 is ScanContent.LoginAuth -> BigAction("登錄授權碼") { }
                 is ScanContent.PlainText -> BigAction("複製") {
-                    Actions.copyText(context, content.raw)
+                    Actions.copyText(
+                        context, content.raw,
+                        com.tuxunqr.android.qr.ClipboardLogic
+                            .isSensitive(content)
+                    )
                     scope.launch { snackbar.showSnackbar("已複製") }
                 }
             }
@@ -781,7 +789,7 @@ fun ResultScreen(
                 // empty string and still claim success.
                 content.password?.takeIf { it.isNotBlank() }?.let { password ->
                     tiles += Triple(Icons.Filled.Key, "複製密碼") {
-                        Actions.copyText(context, password)
+                        Actions.copyText(context, password, sensitive = true)
                         scope.launch { snackbar.showSnackbar("密碼已複製") }
                     }
                 }
@@ -800,7 +808,9 @@ fun ResultScreen(
                         context,
                         com.tuxunqr.android.qr.ShareTextLogic.textFor(
                             content, format, note ?: ""
-                        )
+                        ),
+                        com.tuxunqr.android.qr.ClipboardLogic
+                            .isSensitive(content)
                     )
                     scope.launch { snackbar.showSnackbar("已複製") }
                 }

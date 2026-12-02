@@ -781,7 +781,9 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry)
+                                            .textFor(entry),
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .isSensitive(entry)
                                     )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
@@ -845,7 +847,9 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry)
+                                            .textFor(entry),
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .isSensitive(entry)
                                     )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
@@ -909,7 +913,9 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry)
+                                            .textFor(entry),
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .isSensitive(entry)
                                     )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
@@ -970,7 +976,9 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry)
+                                            .textFor(entry),
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .isSensitive(entry)
                                     )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")

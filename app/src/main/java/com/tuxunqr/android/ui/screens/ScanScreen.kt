@@ -358,13 +358,19 @@ fun ScanScreen(
         // never at decode time.
         // Encrypted envelopes are not auto-copied (v1.0.107):
         // copying ciphertext helps nobody; the plaintext can be
-        // copied from the result page after unlocking.
+        // copied from the result page after unlocking. Classify
+        // first so the copy can carry the sensitivity flag
+        // (v1.0.191: a WiFi password in the raw text, or a
+        // login token, must not show in the system preview).
+        val content = classifyContent(decoded.text, decoded.format)
         if (autoCopyOnScan &&
             !com.tuxunqr.android.qr.SecretEnvelope.isEnvelope(decoded.text)
         ) {
-            Actions.copyText(context, decoded.text)
+            Actions.copyText(
+                context, decoded.text,
+                com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
+            )
         }
-        val content = classifyContent(decoded.text, decoded.format)
         if (autoOpenUrlOnScan && content is ScanContent.Url &&
             Actions.openUrl(context, content.url)
         ) {
@@ -448,13 +454,18 @@ fun ScanScreen(
         if (successCode != null) return
         // Encrypted envelopes are not auto-copied (v1.0.107):
         // copying ciphertext helps nobody; the plaintext can be
-        // copied from the result page after unlocking.
+        // copied from the result page after unlocking. Classify
+        // first so the copy can carry the sensitivity flag
+        // (v1.0.191).
+        val content = classifyContent(decoded.text, decoded.format)
         if (autoCopyOnScan &&
             !com.tuxunqr.android.qr.SecretEnvelope.isEnvelope(decoded.text)
         ) {
-            Actions.copyText(context, decoded.text)
+            Actions.copyText(
+                context, decoded.text,
+                com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
+            )
         }
-        val content = classifyContent(decoded.text, decoded.format)
         if (autoOpenUrlOnScan && content is ScanContent.Url &&
             Actions.openUrl(context, content.url)
         ) {

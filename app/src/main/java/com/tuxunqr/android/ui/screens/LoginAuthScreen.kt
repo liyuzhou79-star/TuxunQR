@@ -164,7 +164,11 @@ fun LoginAuthScreen(
             RawContentCard(raw = content.raw)
             val copyAction: () -> Unit = {
                 Feedback.lightTap(context)
-                Actions.copyText(context, content.raw)
+                Actions.copyText(
+                    context, content.raw,
+                    com.tuxunqr.android.qr.ClipboardLogic
+                        .isSensitive(content)
+                )
                 scope.launch { snackbar.showSnackbar("已複製") }
             }
             if (appInstalled && appPackage != null) {
