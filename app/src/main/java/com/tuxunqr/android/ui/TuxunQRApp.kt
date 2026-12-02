@@ -472,6 +472,38 @@ fun TuxunQRApp() {
                         }
                     )
                     is Screen.Result -> {
+                        // TuxunChat friend codes jump straight
+                        // into TuxunChat on a fresh decode
+                        // (v1.0.171, the user's ruling: no result
+                        // page, no intermediate screen). History
+                        // reopens never jump (freshDecode gate,
+                        // same as the payment auto-open). When
+                        // nothing handles the scheme — TuxunChat
+                        // not installed — the ordinary result page
+                        // shows the text as-is.
+                        val friendJump = screen.freshDecode &&
+                            com.tuxunqr.android.qr.FriendCodeLogic
+                                .isFriendCode(screen.content.raw)
+                        var friendJumpFailed by remember(screen) {
+                            mutableStateOf(false)
+                        }
+                        if (friendJump && !friendJumpFailed) {
+                            LaunchedEffect(screen) {
+                                val opened = com.tuxunqr.android.util
+                                    .Actions.openUrl(
+                                        context,
+                                        com.tuxunqr.android.qr
+                                            .FriendCodeLogic.jumpUri(
+                                                screen.content.raw
+                                            )
+                                    )
+                                if (opened) {
+                                    back()
+                                } else {
+                                    friendJumpFailed = true
+                                }
+                            }
+                        }
                         // Login-authorisation codes get their own
                         // explain page (v1.0.121), never the normal
                         // result page — from every entry path, since
@@ -486,7 +518,14 @@ fun TuxunQRApp() {
                         val noteEntry = screen.entryId?.let { id ->
                             history.firstOrNull { it.id == id }
                         }
-                        if (loginAuth != null) {
+                        if (friendJump && !friendJumpFailed) {
+                            // The jump is in flight; show nothing
+                            // rather than flashing the result page
+                            // for a code that is already leaving.
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier.fillMaxSize()
+                            ) {}
+                        } else if (loginAuth != null) {
                             LoginAuthScreen(
                                 content = loginAuth,
                                 onBack = { back() },

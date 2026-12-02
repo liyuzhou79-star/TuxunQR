@@ -1102,11 +1102,16 @@ private fun RawTextCard(raw: String) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Text(
-            raw,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(20.dp)
-        )
+        // Long-press text selection (v1.0.171): any part of the
+        // content can be selected and copied, alongside the
+        // whole-content copy button below.
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Text(
+                raw,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(20.dp)
+            )
+        }
     }
 }
 
@@ -1126,10 +1131,14 @@ private fun InfoCard(lines: List<Pair<String, String>>) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    value.ifBlank { "（空）" },
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                // Field values are selectable too (v1.0.171),
+                // same long-press selection as the raw card.
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        value.ifBlank { "（空）" },
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
             }
         }

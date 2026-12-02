@@ -2142,11 +2142,14 @@ fun QrViewScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
-                )
+                // Selectable like the result page (v1.0.171).
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
             // Pin toggle (v1.0.81), same row as the result page;
             // only with a backing history entry.
