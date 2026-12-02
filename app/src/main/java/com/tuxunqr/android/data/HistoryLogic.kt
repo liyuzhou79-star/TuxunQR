@@ -123,17 +123,14 @@ object HistoryLogic {
                 Mode.CREATES -> entry.kind == HistoryEntry.KIND_CREATE
             }
             val formatOk = format == null || entry.format == format
-            // The query matches the entry's own note as well as
-            // its content (v1.0.52), same case-insensitive rule;
-            // note-less entries have "" here and never match.
-            // Login-authorisation entries also match by platform
-            // or type name (v1.0.128): their content is a raw
-            // link, so 「微信」 found nothing before this.
+            // Free-text search lives in HistorySearchLogic
+            // (v1.0.158): content and note substrings (v1.0.52),
+            // login platform names (v1.0.128), plus the faces a
+            // measured drill found missing — full/half-width
+            // normalisation, format names, payment brand names
+            // and content-type names.
             val queryOk = query.isBlank() ||
-                entry.content.contains(query, ignoreCase = true) ||
-                entry.note.contains(query, ignoreCase = true) ||
-                com.tuxunqr.android.qr.LoginAuthLogic
-                    .matchesQuery(entry.content, query)
+                HistorySearchLogic.matches(entry, query)
             val timeOk = when (timeRange) {
                 TimeRange.ALL -> true
                 TimeRange.TODAY -> entry.timestamp >= todayStartMs
