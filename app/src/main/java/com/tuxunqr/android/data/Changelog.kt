@@ -23,6 +23,15 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.175",
+            section(
+                "審計",
+                "第五十七批收尾審計：GS1 DataBar 三種新格式在歷史統計、導出、搜尋、顯示名四條鏈上逐面對表全通；商品條碼的註冊地／校驗位提示只認 EAN／UPC，DataBar 不會長出那兩行；上一版的引擎容錯守衛與全量演練復跑零回退",
+                "順手修了一處舊文案：倉庫 README 的格式總數還停在很久以前的 13 種，已改為現行 19 種；更新記錄 1.0.0 至本版共 176 條連續無缺號",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.174",
             section(
                 "修復",
