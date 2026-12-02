@@ -1383,6 +1383,33 @@ fun CreateScreen(
                 val okCount = planned.count {
                     it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
                 }
+                // Render the batch once, here (v1.0.159): the
+                // cards, save-all and share-all all read from
+                // this one list. Before, each card rendered its
+                // own preview and save-all / share-all encoded
+                // every item again from scratch — a measured
+                // extra full render pass per action (batch-52
+                // bench: one pass over 20 mixed codes ≈ 23 ms
+                // of pure encode+pixel work on a desktop JVM).
+                // Same inputs as the cards used, so the bitmaps
+                // — and therefore every saved/shared file — are
+                // the very same objects as before.
+                val batchBitmaps = remember(
+                    planned, resultFormat, ecChoice, barcodeHeight
+                ) {
+                    planned.map { item ->
+                        if (item is com.tuxunqr.android.qr
+                                .BatchGenerateLogic.Planned.Ok
+                        ) {
+                            renderCodeBitmap(
+                                item.payload, resultFormat,
+                                ecLevelOf(ecChoice), barcodeHeight
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                }
                 Text(
                     "生成了 $okCount 個" +
                         if (okCount < planned.size) "，${planned.size - okCount} 行沒生成" else "",
@@ -1402,9 +1429,6 @@ fun CreateScreen(
                     onClick = {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         val format = resultFormat
-                        val okItems = planned.filterIsInstance<
-                            com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
-                            >()
                         savingAll = true
                         scope.launch {
                             val message = kotlinx.coroutines.withContext(
@@ -1412,12 +1436,18 @@ fun CreateScreen(
                             ) {
                                 var saved = 0
                                 var failed = 0
+                                var index = 0
                                 val now = System.currentTimeMillis()
-                                okItems.forEachIndexed { index, item ->
-                                    val bmp = renderCodeBitmap(
-                                        item.payload, format,
-                                        ecLevelOf(ecChoice), barcodeHeight
-                                    )
+                                planned.forEachIndexed { planIndex, item ->
+                                    if (item !is com.tuxunqr.android.qr
+                                            .BatchGenerateLogic.Planned.Ok
+                                    ) {
+                                        return@forEachIndexed
+                                    }
+                                    // The batch's one render
+                                    // pass (v1.0.159), not a
+                                    // fresh encode per item.
+                                    val bmp = batchBitmaps[planIndex]
                                     val ok = bmp != null && Actions
                                         .saveBitmapToDownloads(
                                             context,
@@ -1429,6 +1459,7 @@ fun CreateScreen(
                                             FileNames.codeImageFileName(now, index)
                                         ) is Actions.SaveImageResult.Ok
                                     if (ok) saved++ else failed++
+                                    index++
                                 }
                                 if (failed == 0) {
                                     "已全部保存到下載目錄，共 $saved 張"
@@ -1451,31 +1482,37 @@ fun CreateScreen(
                     onClick = {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         val format = resultFormat
-                        val okItems = planned.filterIsInstance<
-                            com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
-                            >()
                         sharingAll = true
                         scope.launch {
                             // Same exit channel as save-all
-                            // (render + exitBitmap); batch images
+                            // (the batch's one render pass +
+                            // exitBitmap, v1.0.159); batch images
                             // carry no caption, same as batch saves.
+                            // All-or-nothing exactly as before: a
+                            // single failed render fails the share.
                             val shared = kotlinx.coroutines.withContext(
                                 kotlinx.coroutines.Dispatchers.IO
                             ) {
-                                val bitmaps = okItems.mapNotNull { item ->
-                                    renderCodeBitmap(
-                                        item.payload, format,
-                                        ecLevelOf(ecChoice), barcodeHeight
-                                    )?.let { rendered ->
-                                        com.tuxunqr.android.util.CodeRender
-                                            .exitBitmap(
-                                                rendered, format, saveSize,
-                                                barcodeHeight
-                                            )
+                                val rendered = planned.mapIndexedNotNull { index, item ->
+                                    if (item is com.tuxunqr.android.qr
+                                            .BatchGenerateLogic.Planned.Ok
+                                    ) {
+                                        batchBitmaps[index]
+                                    } else {
+                                        null
                                     }
                                 }
-                                bitmaps.size == okItems.size &&
-                                    Actions.shareBitmaps(context, bitmaps)
+                                rendered.size == okCount &&
+                                    Actions.shareBitmaps(
+                                        context,
+                                        rendered.map { bmp ->
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                )
+                                        }
+                                    )
                             }
                             sharingAll = false
                             if (!shared) {
@@ -1492,11 +1529,11 @@ fun CreateScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    planned.forEach { item ->
+                    planned.forEachIndexed { index, item ->
                         BatchResultCard(
                             item = item,
+                            bitmap = batchBitmaps[index],
                             format = resultFormat,
-                            ecLevel = ecLevelOf(ecChoice),
                             saveSize = saveSize,
                             barcodeHeight = barcodeHeight
                         )
@@ -1603,8 +1640,10 @@ internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
 @Composable
 private fun BatchResultCard(
     item: com.tuxunqr.android.qr.BatchGenerateLogic.Planned,
+    /** The batch section's one render of this item (v1.0.159);
+     *  null for failed lines and failed renders. */
+    bitmap: Bitmap?,
     format: String,
-    ecLevel: ErrorCorrectionLevel,
     saveSize: Int = 1024,
     barcodeHeight: String =
         com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
@@ -1634,9 +1673,6 @@ private fun BatchResultCard(
         }
         is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok -> {
             val isBarcode = format != "QR_CODE"
-            val bitmap = remember(item.payload, format, ecLevel, barcodeHeight) {
-                renderCodeBitmap(item.payload, format, ecLevel, barcodeHeight)
-            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
