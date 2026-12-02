@@ -751,7 +751,11 @@ fun HistoryScreen(
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
-                                        .copyText(context, entry.content)
+                                        .copyText(
+                                        context,
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .textFor(entry)
+                                    )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
                                     }
@@ -811,7 +815,11 @@ fun HistoryScreen(
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
-                                        .copyText(context, entry.content)
+                                        .copyText(
+                                        context,
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .textFor(entry)
+                                    )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
                                     }
@@ -871,7 +879,11 @@ fun HistoryScreen(
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
-                                        .copyText(context, entry.content)
+                                        .copyText(
+                                        context,
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .textFor(entry)
+                                    )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
                                     }
@@ -928,7 +940,11 @@ fun HistoryScreen(
                                 onRecreate = { onRecreate(entry) },
                                 onCopyContent = {
                                     com.tuxunqr.android.util.Actions
-                                        .copyText(context, entry.content)
+                                        .copyText(
+                                        context,
+                                        com.tuxunqr.android.data.HistoryCopyLogic
+                                            .textFor(entry)
+                                    )
                                     scope.launch {
                                         snackbar.showSnackbar("已複製")
                                     }

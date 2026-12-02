@@ -260,6 +260,11 @@ object FormatNames {
         "CODE_93" -> "Code 93"
         "ITF" -> "ITF"
         "CODABAR" -> "Codabar"
+        // The in-house noise code (v1.0.108) is a scannable
+        // format too; without this row its entries showed the
+        // raw string "NOISE" on the result badge, history rows
+        // and exports (found by the v1.0.161 action audit).
+        "NOISE" -> "噪點碼"
         else -> format
     }
 }

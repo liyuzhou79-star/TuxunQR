@@ -473,19 +473,33 @@ fun TuxunQRApp() {
                         // they all land on this one dispatch.
                         val loginAuth = screen.content as?
                             com.tuxunqr.android.qr.ScanContent.LoginAuth
+                        // The note is read live from the history
+                        // state by entry id, so a save shows up
+                        // everywhere at once. Both result surfaces
+                        // (the explain page included, v1.0.161)
+                        // read from this one lookup.
+                        val noteEntry = screen.entryId?.let { id ->
+                            history.firstOrNull { it.id == id }
+                        }
                         if (loginAuth != null) {
                             LoginAuthScreen(
                                 content = loginAuth,
                                 onBack = { back() },
-                                onScanAgain = { navigate(Screen.Scan) }
+                                onScanAgain = { navigate(Screen.Scan) },
+                                note = noteEntry?.note,
+                                onNoteChange = { saved ->
+                                    noteEntry?.let {
+                                        history = historyStore.setNote(it.id, saved)
+                                    }
+                                },
+                                pinned = noteEntry?.pinned,
+                                onPinnedChange = { now ->
+                                    noteEntry?.let {
+                                        history = historyStore.setPinned(it.id, now)
+                                    }
+                                }
                             )
                         } else {
-                        // The note is read live from the history
-                        // state by entry id, so a save shows up
-                        // everywhere at once.
-                        val noteEntry = screen.entryId?.let { id ->
-                            history.firstOrNull { it.id == id }
-                        }
                         ResultScreen(
                             content = screen.content,
                             format = screen.format,

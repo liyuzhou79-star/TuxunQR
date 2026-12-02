@@ -52,15 +52,26 @@ import kotlinx.coroutines.launch
  * this page instead of the normal result page. It says plainly
  * that TuxunQR cannot finish the login, explains why in one
  * everyday metaphor, and points at the one route that works —
- * the platform's own app, with the camera. The only actions are
- * copying the raw content and reading it; nothing here may look
- * like it could complete a login.
+ * the platform's own app, with the camera. The only content
+ * actions are copying the raw content and reading it; nothing
+ * here may look like it could complete a login. When the entry
+ * is backed by a history record, the same 「這條記錄」 pin/note
+ * group the result page shows is offered too (v1.0.161) — those
+ * act on the record, not on the login.
  */
 @Composable
 fun LoginAuthScreen(
     content: ScanContent.LoginAuth,
     onBack: () -> Unit,
-    onScanAgain: () -> Unit
+    onScanAgain: () -> Unit,
+    /** The backing history entry's note; null hides the record
+     *  group entirely (same gate as the result page). */
+    note: String? = null,
+    onNoteChange: (String) -> Unit = {},
+    /** The backing entry's pinned state; null hides the record
+     *  group entirely (same gate as the result page). */
+    pinned: Boolean? = null,
+    onPinnedChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -203,6 +214,72 @@ fun LoginAuthScreen(
                         "複製內容",
                         style = MaterialTheme.typography.titleMedium
                     )
+                }
+            }
+            // The backing record's pin/note group (v1.0.161):
+            // the same shared card the result page uses, so a
+            // login entry reached from history offers the same
+            // record furniture as every other entry. Either
+            // section alone still gets the card; neither means
+            // no card at all.
+            if (pinned != null || note != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = androidx.compose.material3.CardDefaults
+                        .cardColors(
+                            containerColor =
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                ) {
+                    Column {
+                        Text(
+                            "這條記錄",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                start = 16.dp, top = 16.dp, end = 16.dp
+                            )
+                        )
+                        if (pinned != null) {
+                            com.tuxunqr.android.ui.components.PinSection(
+                                pinned = pinned,
+                                bare = true,
+                                onToggle = { now ->
+                                    onPinnedChange(now)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (now) "已置頂" else "已取消置頂"
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                        if (pinned != null && note != null) {
+                            androidx.compose.material3.HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                        if (note != null) {
+                            com.tuxunqr.android.ui.components.NoteSection(
+                                note = note,
+                                bare = true,
+                                onSave = { saved ->
+                                    onNoteChange(saved)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (saved.isBlank()) {
+                                                "備註已清除"
+                                            } else {
+                                                "備註已保存"
+                                            }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
             OutlinedButton(
