@@ -4,14 +4,16 @@ import android.graphics.Bitmap
 import zxingcpp.BarcodeReader
 
 /**
- * The zxing-cpp native reader (v1.0.111), official Android
- * wrapper 3.0.2 — the primary decode engine from this version
- * on. Every entry point here is failure-proof by construction:
- * any problem (the .so failing to load on an odd device, a JNI
- * surprise, a native error) latches the engine off for the rest
- * of the session and returns nothing, and the caller falls back
- * to the Java ZXing chain, which is unchanged. A cpp hit is an
- * ordinary [DecodedCode]: it goes through the same confirmation
+ * The zxing-cpp native reader (v1.0.111), Android wrapper
+ * 3.0.2 (built in-house since v1.0.173, docs/ZXING_BUILD.md)
+ * — the primary decode engine from this version on. Faults
+ * are contained by [CppEngineGuard] (v1.0.174): a load or
+ * construction failure latches the engine off for the session,
+ * but a single failed read only voids that read — the caller
+ * falls back to the Java ZXing chain for that frame, other
+ * codes in the frame included — and a single unconvertible
+ * result is dropped on its own. A cpp hit is an ordinary
+ * [DecodedCode]: it goes through the same confirmation
  * tracker, habits and result flow as a Java hit.
  *
  * Options mirror the Java chain's intent: the app's formats
@@ -77,17 +79,18 @@ object ZxingCppEngine {
     @Volatile
     private var multiReader: BarcodeReader? = null
 
-    @Volatile
-    private var failed = false
+    /** The fault policy (v1.0.174): decides which failures
+     *  latch the engine and keeps the session's fault counts.
+     *  Exposed for diagnostics and the audit trail. */
+    val guard = CppEngineGuard()
 
-    /** True once the engine has been used successfully at least
-     *  nominally (reader created); false after any failure. For
+    /** True while the engine is not latched off. For
      *  diagnostics and the audit trail, not for control flow. */
     val available: Boolean
-        get() = !failed
+        get() = !guard.latched
 
     private fun makeReader(maxSymbols: Int): BarcodeReader? {
-        if (failed) return null
+        if (guard.latched) return null
         return try {
             BarcodeReader(
                 BarcodeReader.Options(
@@ -101,13 +104,13 @@ object ZxingCppEngine {
                 )
             )
         } catch (t: Throwable) {
-            failed = true
+            guard.onConstructionFailure()
             null
         }
     }
 
     private fun reader(multi: Boolean): BarcodeReader? {
-        if (failed) return null
+        if (guard.latched) return null
         return if (multi) {
             multiReader ?: makeReader(0xff)?.also { multiReader = it }
         } else {
@@ -154,6 +157,18 @@ object ZxingCppEngine {
     private fun convert(
         result: BarcodeReader.Result
     ): DecodedCode? {
+        // Per-result isolation (v1.0.174): a hit whose format
+        // name lands outside the app's known set — the mapping
+        // fallthrough below returning a raw enum name — is
+        // dropped on its own and counted, never allowed to
+        // poison the rest of the frame's results. With the
+        // in-house name table this cannot fire for any
+        // requested format; it is the containment for a
+        // hypothetical future unmapped return.
+        if (formatName(result.format) !in requestedFormatNames) {
+            guard.onResultDropped()
+            return null
+        }
         val text = result.text ?: return null
         // MaxiCode guard (v1.0.170): the official
         // mode4-mixed-ecis sample (an ECI test pattern with no
@@ -190,13 +205,25 @@ object ZxingCppEngine {
         multi: Boolean
     ): List<DecodedCode> {
         val active = reader(multi) ?: return emptyList()
-        return try {
-            synchronized(active) {
-                active.read(bitmap).mapNotNull { convert(it) }
-            }
+        val results = try {
+            synchronized(active) { active.read(bitmap) }
         } catch (t: Throwable) {
-            failed = true
-            emptyList()
+            // One voided read (v1.0.174): the guard counts it
+            // and decides whether the engine is fundamentally
+            // broken; the caller falls back to the Java chain
+            // for this frame either way.
+            guard.onReadFailure()
+            return emptyList()
+        }
+        guard.onReadSuccess()
+        // Conversion is per-result: one bad shape drops alone.
+        return results.mapNotNull { result ->
+            try {
+                convert(result)
+            } catch (t: Throwable) {
+                guard.onResultDropped()
+                null
+            }
         }
     }
 
@@ -257,7 +284,7 @@ object ZxingCppEngine {
         width: Int,
         height: Int
     ): Bitmap? {
-        if (failed || width <= 0 || height <= 0 ||
+        if (guard.latched || width <= 0 || height <= 0 ||
             bytes.size < width * height
         ) {
             return null
@@ -287,7 +314,11 @@ object ZxingCppEngine {
             }
             bitmap
         } catch (t: Throwable) {
-            failed = true
+            // Preparing the frame failed (allocation, a bad
+            // plane): a per-call fault under the guard, not a
+            // construction failure — the read it fed is void,
+            // the engine is not (v1.0.174).
+            guard.onReadFailure()
             null
         }
     }
