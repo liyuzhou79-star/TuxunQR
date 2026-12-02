@@ -5,7 +5,7 @@ import com.tuxunqr.android.qr.EventTimeLogic
 import com.tuxunqr.android.qr.QrBuilders
 import com.tuxunqr.android.qr.RecreateLogic
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -16,12 +16,11 @@ import org.junit.Test
  * fields with the same builders — the payload must come back
  * byte-identical, or the refill silently loses user content.
  *
- * Payloads carrying fields the form itself cannot express
- * (an email body, a hidden WiFi network, a geo query, an
- * all-day event, a second phone number) are pinned separately
- * in [beyondFormPayloadsKeepTheirStructuredFields]: the draft
- * keeps every field the form HAS; the rest is a form limit,
- * recorded in the batch-52 checkpoint — not a refill bug.
+ * The five payload fields the form could not express before
+ * v1.0.164 (an email body, a hidden WiFi network, a geo query,
+ * an all-day event, a second phone number) got form fields and
+ * builder parameters in v1.0.164; [fiveFormerGapsNowRoundTripFully]
+ * pins them as full byte-identical round trips.
  */
 class RecreateRoundTripTest {
 
@@ -31,7 +30,8 @@ class RecreateRoundTripTest {
         "TEXT" -> draft.text
         "URL" -> QrBuilders.normalizeUrlInput(draft.url)
         "WIFI" -> QrBuilders.buildWifi(
-            draft.ssid, draft.wifiPassword.ifBlank { null }, draft.wifiSecurity
+            draft.ssid, draft.wifiPassword.ifBlank { null },
+            draft.wifiSecurity, draft.wifiHidden
         )
         "CONTACT" -> QrBuilders.buildVCard(
             draft.name,
@@ -40,17 +40,20 @@ class RecreateRoundTripTest {
             draft.org.ifBlank { null },
             draft.contactAddress.ifBlank { null },
             draft.contactUrl.ifBlank { null },
-            draft.contactNote.ifBlank { null }
+            draft.contactNote.ifBlank { null },
+            draft.phone2.ifBlank { null }
         )
         "PHONE" -> QrBuilders.buildTel(draft.telNumber)
         "EMAIL" -> QrBuilders.buildMailto(
-            draft.mailAddress, draft.mailSubject.ifBlank { null }
+            draft.mailAddress, draft.mailSubject.ifBlank { null },
+            draft.mailBody.ifBlank { null }
         )
         "SMS" -> QrBuilders.buildSms(
             draft.smsNumber, draft.smsBody.ifBlank { null }
         )
         "LOCATION" -> QrBuilders.buildGeo(
-            draft.latitude.toDouble(), draft.longitude.toDouble()
+            draft.latitude.toDouble(), draft.longitude.toDouble(),
+            draft.geoQuery.ifBlank { null }
         )
         "EVENT" -> QrBuilders.buildCalendarEvent(
             draft.eventTitle,
@@ -58,7 +61,8 @@ class RecreateRoundTripTest {
             draft.eventEnd.takeIf { it.isNotBlank() }
                 ?.let { EventTimeLogic.parse(it) },
             draft.eventLocation.ifBlank { null },
-            draft.eventDescription.ifBlank { null }
+            draft.eventDescription.ifBlank { null },
+            draft.eventAllDay
         )
         "BARCODE" -> draft.barcodeInput
         else -> error("unexpected draft type ${draft.type}")
@@ -124,43 +128,76 @@ class RecreateRoundTripTest {
     }
 
     @Test
-    fun beyondFormPayloadsKeepTheirStructuredFields() {
-        // Email with a body: the form has address + subject
-        // only — both refill; the body has no field anywhere
-        // in the form (buildMailto cannot write one either).
-        val mail = RecreateLogic.draftFromPayload(
-            "mailto:a@b.com?subject=%E4%BD%A0%E5%A5%BD&body=%E6%AD%A3%E6%96%87",
-            "QR_CODE"
+    fun fiveFormerGapsNowRoundTripFully() {
+        // Email with subject AND body (v1.0.164: buildMailto
+        // gained the body parameter, the form gained the field).
+        roundTrip(
+            QrBuilders.buildMailto("a@b.com", "你好", "正文第一行"),
+            "QR_CODE", "EMAIL"
         )
-        assertEquals("EMAIL", mail.type)
-        assertEquals("a@b.com", mail.mailAddress)
-        assertEquals("你好", mail.mailSubject)
-        // Hidden WiFi: ssid/password/security refill; the form
-        // has no hidden-network toggle.
-        val wifi = RecreateLogic.draftFromPayload(
-            "WIFI:T:WPA;S:隱藏網;P:pw123;H:true;;", "QR_CODE"
+        // Body only, no subject: the query is just ?body=.
+        roundTrip(
+            QrBuilders.buildMailto("a@b.com", null, "只有正文"),
+            "QR_CODE", "EMAIL"
         )
-        assertEquals("WIFI", wifi.type)
-        assertEquals("隱藏網", wifi.ssid)
-        assertEquals("pw123", wifi.wifiPassword)
-        // Geo with a query: coordinates refill; buildGeo has
-        // no query parameter.
-        val geo = RecreateLogic.draftFromPayload(
-            "geo:31.2304,121.4737?q=外灘", "QR_CODE"
+        // Hidden WiFi network (the builder always had the flag;
+        // the form now has the switch and refill keeps it).
+        roundTrip(
+            QrBuilders.buildWifi("隱藏網", "pw123", "WPA", hidden = true),
+            "QR_CODE", "WIFI"
         )
-        assertEquals("LOCATION", geo.type)
-        assertEquals("31.2304", geo.latitude)
-        assertEquals("121.4737", geo.longitude)
-        // A contact with two phones: the form's single phone
-        // field takes the first.
-        val contact = RecreateLogic.draftFromPayload(
-            "BEGIN:VCARD\nVERSION:3.0\nFN:李四\n" +
-                "TEL;TYPE=CELL:111\nTEL;TYPE=WORK:222\nEND:VCARD",
-            "QR_CODE"
+        // Geo with a place-name query.
+        roundTrip(
+            QrBuilders.buildGeo(31.2304, 121.4737, "外灘"),
+            "QR_CODE", "LOCATION"
         )
-        assertEquals("CONTACT", contact.type)
-        assertEquals("李四", contact.name)
-        assertEquals("111", contact.phone)
-        assertNotNull(contact)
+        // A contact with two phone numbers.
+        roundTrip(
+            QrBuilders.buildVCard(
+                "李四", "111", null, null, null, null, null, "222"
+            ),
+            "QR_CODE", "CONTACT"
+        )
+        // All-day events: single day (no end) and multi-day.
+        val day = EventTimeLogic.parse("2026-12-05 00:00")!!
+        roundTrip(
+            QrBuilders.buildCalendarEvent(
+                "假期", day, null, null, null, allDay = true
+            ),
+            "QR_CODE", "EVENT"
+        )
+        val lastDay = EventTimeLogic.parse("2026-12-07 00:00")!!
+        roundTrip(
+            QrBuilders.buildCalendarEvent(
+                "出差", day, lastDay, "上海", null, allDay = true
+            ),
+            "QR_CODE", "EVENT"
+        )
+    }
+
+    @Test
+    fun builderDefaultsKeepTheOldByteShape() {
+        // No new argument anywhere: outputs are the pre-v1.0.164
+        // strings byte for byte, so codes made by old versions
+        // and codes made with the new fields left blank agree.
+        assertEquals(
+            "mailto:a@b.com?subject=%E4%BD%A0%E5%A5%BD",
+            QrBuilders.buildMailto("a@b.com", "你好")
+        )
+        assertEquals(
+            "mailto:a@b.com",
+            QrBuilders.buildMailto("a@b.com", null, null)
+        )
+        assertEquals("geo:31.2304,121.4737", QrBuilders.buildGeo(31.2304, 121.4737))
+        assertEquals(
+            "WIFI:T:WPA;S:網;P:pw;;",
+            QrBuilders.buildWifi("網", "pw", "WPA")
+        )
+        val card = QrBuilders.buildVCard("李四", "111", null, null)
+        assertEquals(1, card.split("TEL").size - 1)
+        val begin = EventTimeLogic.parse("2026-12-05 10:00")!!
+        val timed = QrBuilders.buildCalendarEvent("會", begin, null, null, null)
+        assertTrue(timed.contains("DTSTART:2026"))
+        assertTrue(!timed.contains("VALUE=DATE"))
     }
 }

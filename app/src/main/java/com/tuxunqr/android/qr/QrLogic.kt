@@ -1044,6 +1044,25 @@ private fun percentDecode(value: String): String {
     return String(bytes.toByteArray(), Charsets.UTF_8)
 }
 
+/**
+ * ZXing's geo parser hands back the raw query segment of the
+ * geo: URI — for the standard `?q=<place>` shape that is the
+ * literal text "q=%E5%A4%96…" (prefix and percent-encoding
+ * included), not the place name. Strip the q= prefix and
+ * percent-decode so [ScanContent.Geo.query] is the place name
+ * everywhere it is shown or re-used (v1.0.164).
+ */
+private fun normalizeGeoQuery(query: String?): String? {
+    val raw = query?.trim().orEmpty()
+    if (raw.isEmpty()) return null
+    val stripped = if (raw.startsWith("q=", ignoreCase = true)) {
+        raw.substring(2)
+    } else {
+        raw
+    }
+    return percentDecode(stripped).trim().takeIf { it.isNotEmpty() }
+}
+
 /** Classify scanned text using ZXing's own result parsers. */
 fun classifyContent(raw: String, format: String?): ScanContent {
     // Encrypted envelopes first (v1.0.107): the prefix is the
@@ -1126,7 +1145,7 @@ fun classifyContent(raw: String, format: String?): ScanContent {
             raw = raw,
             latitude = parsed.latitude,
             longitude = parsed.longitude,
-            query = parsed.query
+            query = normalizeGeoQuery(parsed.query)
         )
         is CalendarParsedResult -> ScanContent.CalendarEvent(
             raw = raw,
@@ -1205,7 +1224,8 @@ object QrBuilders {
         org: String?,
         address: String? = null,
         url: String? = null,
-        note: String? = null
+        note: String? = null,
+        phone2: String? = null
     ): String {
         val sb = StringBuilder()
         sb.append("BEGIN:VCARD\n")
@@ -1213,6 +1233,7 @@ object QrBuilders {
         sb.append("FN:").append(escapeVCardValue(name)).append('\n')
         sb.append("N:").append(escapeVCardValue(name)).append(";;;;\n")
         if (!phone.isNullOrBlank()) sb.append("TEL;TYPE=CELL:").append(escapeVCardValue(phone)).append('\n')
+        if (!phone2.isNullOrBlank()) sb.append("TEL;TYPE=WORK:").append(escapeVCardValue(phone2)).append('\n')
         if (!email.isNullOrBlank()) sb.append("EMAIL:").append(escapeVCardValue(email)).append('\n')
         if (!org.isNullOrBlank()) sb.append("ORG:").append(escapeVCardValue(org)).append('\n')
         if (!address.isNullOrBlank()) {
@@ -1234,12 +1255,22 @@ object QrBuilders {
     /** tel: payload for the phone create type. */
     fun buildTel(number: String): String = "tel:" + number.trim()
 
-    /** mailto: payload, with an optional subject (percent-encoded, pure JVM). */
-    fun buildMailto(address: String, subject: String?): String {
+    /**
+     * mailto: payload, with an optional subject and body
+     * (percent-encoded, pure JVM). Subject comes first, body
+     * second — the order this app's own mailto reader and
+     * ZXing's both expect. With neither, the output is the bare
+     * address, byte-identical to before the body existed.
+     */
+    fun buildMailto(address: String, subject: String?, body: String? = null): String {
         val base = "mailto:" + address.trim()
         val subj = subject?.trim().orEmpty()
-        return if (subj.isEmpty()) base
-        else base + "?subject=" + percentEncode(subj)
+        val text = body?.trim().orEmpty()
+        val params = mutableListOf<String>()
+        if (subj.isNotEmpty()) params.add("subject=" + percentEncode(subj))
+        if (text.isNotEmpty()) params.add("body=" + percentEncode(text))
+        return if (params.isEmpty()) base
+        else base + "?" + params.joinToString("&")
     }
 
     private fun percentEncode(value: String): String {
@@ -1267,9 +1298,16 @@ object QrBuilders {
         return if (text.isEmpty()) "SMSTO:$num" else "SMSTO:$num:$text"
     }
 
-    /** geo: payload for the location create type. */
-    fun buildGeo(latitude: Double, longitude: Double): String =
-        "geo:$latitude,$longitude"
+    /**
+     * geo: payload for the location create type. An optional
+     * place-name query rides as the standard `?q=` parameter
+     * (percent-encoded); without one the output is unchanged.
+     */
+    fun buildGeo(latitude: Double, longitude: Double, query: String? = null): String {
+        val base = "geo:$latitude,$longitude"
+        val q = query?.trim().orEmpty()
+        return if (q.isEmpty()) base else base + "?q=" + percentEncode(q)
+    }
 
     private fun escapeVEventValue(value: String): String =
         value.replace("\\", "\\\\")
@@ -1290,20 +1328,45 @@ object QrBuilders {
         beginMs: Long,
         endMs: Long?,
         location: String?,
-        description: String?
+        description: String?,
+        allDay: Boolean = false
     ): String {
         val sb = StringBuilder()
         sb.append("BEGIN:VEVENT\n")
         sb.append("SUMMARY:").append(escapeVEventValue(title.trim())).append('\n')
-        sb.append("DTSTART:")
-            .append(EventTimeLogic.formatVEventUtc(beginMs)).append('\n')
-        sb.append("DTEND:")
-            .append(
-                EventTimeLogic.formatVEventUtc(
-                    EventTimeLogic.effectiveEnd(beginMs, endMs)
+        if (allDay) {
+            // All-day shape: dates, not moments. DTEND is the
+            // exclusive day after the last covered day (the
+            // iCalendar convention, and how this app's own
+            // CalendarInsertLogic reads it back). The last day
+            // is the end's local calendar date, or the begin's
+            // own date when the end is blank or not after it —
+            // a single-day event either way.
+            val lastDayMs = if (
+                endMs != null &&
+                EventTimeLogic.localDateOf(endMs) >
+                EventTimeLogic.localDateOf(beginMs)
+            ) {
+                endMs
+            } else {
+                beginMs
+            }
+            sb.append("DTSTART;VALUE=DATE:")
+                .append(EventTimeLogic.formatVEventDate(beginMs)).append('\n')
+            sb.append("DTEND;VALUE=DATE:")
+                .append(EventTimeLogic.formatVEventDatePlus(lastDayMs, 1))
+                .append('\n')
+        } else {
+            sb.append("DTSTART:")
+                .append(EventTimeLogic.formatVEventUtc(beginMs)).append('\n')
+            sb.append("DTEND:")
+                .append(
+                    EventTimeLogic.formatVEventUtc(
+                        EventTimeLogic.effectiveEnd(beginMs, endMs)
+                    )
                 )
-            )
-            .append('\n')
+                .append('\n')
+        }
         if (!location.isNullOrBlank()) {
             sb.append("LOCATION:").append(escapeVEventValue(location.trim())).append('\n')
         }

@@ -169,8 +169,10 @@ fun CreateScreen(
     var ssid by remember { mutableStateOf(draft?.ssid ?: "") }
     var wifiPassword by remember { mutableStateOf(draft?.wifiPassword ?: "") }
     var wifiSecurity by remember { mutableStateOf(draft?.wifiSecurity ?: "WPA") }
+    var wifiHidden by remember { mutableStateOf(draft?.wifiHidden ?: false) }
     var name by remember { mutableStateOf(draft?.name ?: "") }
     var phone by remember { mutableStateOf(draft?.phone ?: "") }
+    var phone2 by remember { mutableStateOf(draft?.phone2 ?: "") }
     var email by remember { mutableStateOf(draft?.email ?: "") }
     var org by remember { mutableStateOf(draft?.org ?: "") }
     var contactAddress by remember { mutableStateOf(draft?.contactAddress ?: "") }
@@ -179,11 +181,14 @@ fun CreateScreen(
     var telNumber by remember { mutableStateOf(draft?.telNumber ?: "") }
     var mailAddress by remember { mutableStateOf(draft?.mailAddress ?: "") }
     var mailSubject by remember { mutableStateOf(draft?.mailSubject ?: "") }
+    var mailBody by remember { mutableStateOf(draft?.mailBody ?: "") }
     var smsNumber by remember { mutableStateOf(draft?.smsNumber ?: "") }
     var smsBody by remember { mutableStateOf(draft?.smsBody ?: "") }
     var latitude by remember { mutableStateOf(draft?.latitude ?: "") }
     var longitude by remember { mutableStateOf(draft?.longitude ?: "") }
+    var geoQuery by remember { mutableStateOf(draft?.geoQuery ?: "") }
     var eventTitle by remember { mutableStateOf(draft?.eventTitle ?: "") }
+    var eventAllDay by remember { mutableStateOf(draft?.eventAllDay ?: false) }
     var eventStart by remember { mutableStateOf(draft?.eventStart ?: "") }
     var eventEnd by remember { mutableStateOf(draft?.eventEnd ?: "") }
     var eventLocation by remember { mutableStateOf(draft?.eventLocation ?: "") }
@@ -301,13 +306,16 @@ fun CreateScreen(
         type = type.name,
         text = text, url = url, ssid = ssid,
         wifiPassword = wifiPassword, wifiSecurity = wifiSecurity,
-        name = name, phone = phone, email = email, org = org,
+        wifiHidden = wifiHidden,
+        name = name, phone = phone, phone2 = phone2, email = email, org = org,
         contactAddress = contactAddress, contactUrl = contactUrl,
         contactNote = contactNote,
         telNumber = telNumber, mailAddress = mailAddress,
-        mailSubject = mailSubject, smsNumber = smsNumber,
+        mailSubject = mailSubject, mailBody = mailBody,
+        smsNumber = smsNumber,
         smsBody = smsBody, latitude = latitude, longitude = longitude,
-        eventTitle = eventTitle, eventStart = eventStart,
+        geoQuery = geoQuery,
+        eventTitle = eventTitle, eventAllDay = eventAllDay, eventStart = eventStart,
         eventEnd = eventEnd, eventLocation = eventLocation,
         eventDescription = eventDescription,
         barcodeFormat = barcodeFormat, barcodeInput = barcodeInput,
@@ -321,13 +329,18 @@ fun CreateScreen(
         type = CreateType.entries.firstOrNull { it.name == d.type } ?: CreateType.TEXT
         text = d.text; url = d.url; ssid = d.ssid
         wifiPassword = d.wifiPassword; wifiSecurity = d.wifiSecurity
-        name = d.name; phone = d.phone; email = d.email; org = d.org
+        wifiHidden = d.wifiHidden
+        name = d.name; phone = d.phone; phone2 = d.phone2
+        email = d.email; org = d.org
         contactAddress = d.contactAddress; contactUrl = d.contactUrl
         contactNote = d.contactNote
         telNumber = d.telNumber; mailAddress = d.mailAddress
-        mailSubject = d.mailSubject; smsNumber = d.smsNumber
+        mailSubject = d.mailSubject; mailBody = d.mailBody
+        smsNumber = d.smsNumber
         smsBody = d.smsBody; latitude = d.latitude; longitude = d.longitude
-        eventTitle = d.eventTitle; eventStart = d.eventStart
+        geoQuery = d.geoQuery
+        eventTitle = d.eventTitle; eventAllDay = d.eventAllDay
+        eventStart = d.eventStart
         eventEnd = d.eventEnd; eventLocation = d.eventLocation
         eventDescription = d.eventDescription
         barcodeFormat = d.barcodeFormat; barcodeInput = d.barcodeInput
@@ -344,10 +357,12 @@ fun CreateScreen(
     // Draft persistence: any field change rewrites the local draft,
     // so leaving and coming back restores the form as it was.
     androidx.compose.runtime.LaunchedEffect(
-        type, text, url, ssid, wifiPassword, wifiSecurity, name, phone,
+        type, text, url, ssid, wifiPassword, wifiSecurity, wifiHidden,
+        name, phone, phone2,
         email, org, contactAddress, contactUrl, contactNote,
-        telNumber, mailAddress, mailSubject, smsNumber,
-        smsBody, latitude, longitude, eventTitle, eventStart, eventEnd,
+        telNumber, mailAddress, mailSubject, mailBody, smsNumber,
+        smsBody, latitude, longitude, geoQuery,
+        eventTitle, eventAllDay, eventStart, eventEnd,
         eventLocation, eventDescription, barcodeFormat, barcodeInput,
         batchMode, fgChoice, ecChoice, centerIcon, saveSize, barcodeHeight
     ) {
@@ -397,7 +412,15 @@ fun CreateScreen(
             "開始時間格式不對，按 2026-12-01 10:00 這樣填（年月日 + 時間）"
         eventEnd.isNotBlank() && eventEndMs == null ->
             "結束時間格式不對，按 2026-12-01 11:00 這樣填（年月日 + 時間）"
-        eventStartMs != null && eventEndMs != null && eventEndMs <= eventStartMs ->
+        // All-day events compare by calendar date: the end date
+        // IS the last day, so ending on the start date is a
+        // valid single-day event; only an earlier date is wrong.
+        eventAllDay && eventStartMs != null && eventEndMs != null &&
+            com.tuxunqr.android.qr.EventTimeLogic.localDateOf(eventEndMs) <
+            com.tuxunqr.android.qr.EventTimeLogic.localDateOf(eventStartMs) ->
+            "結束日期不能早於開始日期"
+        !eventAllDay && eventStartMs != null && eventEndMs != null &&
+            eventEndMs <= eventStartMs ->
             "結束時間要晚於開始時間"
         else -> null
     }
@@ -433,7 +456,9 @@ fun CreateScreen(
             null
         }
         CreateType.WIFI -> if (ssid.isNotBlank()) {
-            QrBuilders.buildWifi(ssid, wifiPassword.ifBlank { null }, wifiSecurity)
+            QrBuilders.buildWifi(
+                ssid, wifiPassword.ifBlank { null }, wifiSecurity, wifiHidden
+            )
         } else {
             null
         }
@@ -441,7 +466,7 @@ fun CreateScreen(
             QrBuilders.buildVCard(
                 name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null },
                 contactAddress.ifBlank { null }, contactUrl.ifBlank { null },
-                contactNote.ifBlank { null }
+                contactNote.ifBlank { null }, phone2.ifBlank { null }
             )
         } else {
             null
@@ -452,7 +477,9 @@ fun CreateScreen(
             null
         }
         CreateType.EMAIL -> if (mailAddress.isNotBlank()) {
-            QrBuilders.buildMailto(mailAddress, mailSubject.ifBlank { null })
+            QrBuilders.buildMailto(
+                mailAddress, mailSubject.ifBlank { null }, mailBody.ifBlank { null }
+            )
         } else {
             null
         }
@@ -465,7 +492,7 @@ fun CreateScreen(
             val la = latValue
             val lo = lngValue
             if (la != null && lo != null && locationError == null) {
-                QrBuilders.buildGeo(la, lo)
+                QrBuilders.buildGeo(la, lo, geoQuery.ifBlank { null })
             } else {
                 null
             }
@@ -500,7 +527,8 @@ fun CreateScreen(
                     begin,
                     if (eventEnd.isBlank()) null else eventEndMs,
                     eventLocation.ifBlank { null },
-                    eventDescription.ifBlank { null }
+                    eventDescription.ifBlank { null },
+                    eventAllDay
                 )
             } else {
                 null
@@ -636,20 +664,24 @@ fun CreateScreen(
             CreateType.TEXT -> { payload = text; format = "QR_CODE" }
             CreateType.URL -> { payload = QrBuilders.normalizeUrlInput(url); format = "QR_CODE" }
             CreateType.WIFI -> {
-                payload = QrBuilders.buildWifi(ssid, wifiPassword.ifBlank { null }, wifiSecurity)
+                payload = QrBuilders.buildWifi(
+                    ssid, wifiPassword.ifBlank { null }, wifiSecurity, wifiHidden
+                )
                 format = "QR_CODE"
             }
             CreateType.CONTACT -> {
                 payload = QrBuilders.buildVCard(
                     name, phone.ifBlank { null }, email.ifBlank { null }, org.ifBlank { null },
                     contactAddress.ifBlank { null }, contactUrl.ifBlank { null },
-                    contactNote.ifBlank { null }
+                    contactNote.ifBlank { null }, phone2.ifBlank { null }
                 )
                 format = "QR_CODE"
             }
             CreateType.PHONE -> { payload = QrBuilders.buildTel(telNumber); format = "QR_CODE" }
             CreateType.EMAIL -> {
-                payload = QrBuilders.buildMailto(mailAddress, mailSubject.ifBlank { null })
+                payload = QrBuilders.buildMailto(
+                    mailAddress, mailSubject.ifBlank { null }, mailBody.ifBlank { null }
+                )
                 format = "QR_CODE"
             }
             CreateType.SMS -> {
@@ -662,7 +694,8 @@ fun CreateScreen(
                     formError = locationError ?: "經緯度要填數字"
                     return
                 }
-                payload = QrBuilders.buildGeo(la, lo); format = "QR_CODE"
+                payload = QrBuilders.buildGeo(la, lo, geoQuery.ifBlank { null })
+                format = "QR_CODE"
             }
             CreateType.BARCODE -> {
                 when (val v = BarcodeLogic.validate(barcodeFormat, barcodeInput)) {
@@ -704,7 +737,8 @@ fun CreateScreen(
                     begin,
                     if (eventEnd.isBlank()) null else eventEndMs,
                     eventLocation.ifBlank { null },
-                    eventDescription.ifBlank { null }
+                    eventDescription.ifBlank { null },
+                    eventAllDay
                 )
                 format = "QR_CODE"
             }
@@ -913,6 +947,12 @@ fun CreateScreen(
                             formHints.filter { it.field == "wifiPassword" }.forEach {
                                 ValidationHintLine(it)
                             }
+                            FormSwitchRow(
+                                label = "隱藏網絡",
+                                description = "這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上",
+                                checked = wifiHidden,
+                                onCheckedChange = { wifiHidden = it }
+                            )
                         }
                         CreateType.CONTACT -> {
                             Field(value = name, onValueChange = { name = it }, label = "姓名")
@@ -920,6 +960,7 @@ fun CreateScreen(
                             formHints.filter { it.field == "phone" }.forEach {
                                 ValidationHintLine(it)
                             }
+                            Field(value = phone2, onValueChange = { phone2 = it }, label = "第二個電話（可選）")
                             Field(value = email, onValueChange = { email = it }, label = "郵箱（可選）")
                             formHints.filter { it.field == "email" }.forEach {
                                 ValidationHintLine(it)
@@ -941,6 +982,7 @@ fun CreateScreen(
                                 ValidationHintLine(it)
                             }
                             Field(value = mailSubject, onValueChange = { mailSubject = it }, label = "主題（可選）")
+                            Field(value = mailBody, onValueChange = { mailBody = it }, label = "正文（可選）", multiLine = true)
                         }
                         CreateType.SMS -> {
                             Field(value = smsNumber, onValueChange = { smsNumber = it }, label = "手機號碼")
@@ -952,6 +994,7 @@ fun CreateScreen(
                         CreateType.LOCATION -> {
                             Field(value = latitude, onValueChange = { latitude = it }, label = "緯度（例如 31.2304）")
                             Field(value = longitude, onValueChange = { longitude = it }, label = "經度（例如 121.4737）")
+                            Field(value = geoQuery, onValueChange = { geoQuery = it }, label = "地點名稱（可選）")
                             if (locationError != null) {
                                 Text(
                                     locationError!!,
@@ -962,8 +1005,14 @@ fun CreateScreen(
                         }
                         CreateType.EVENT -> {
                             Field(value = eventTitle, onValueChange = { eventTitle = it }, label = "標題")
-                            Field(value = eventStart, onValueChange = { eventStart = it }, label = "開始時間（2026-12-01 10:00）")
-                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = "結束時間（可選，不填按 1 小時算）")
+                            FormSwitchRow(
+                                label = "全天事件",
+                                description = "只按日期算，不帶具體時間；結束日期就是最後一天",
+                                checked = eventAllDay,
+                                onCheckedChange = { eventAllDay = it }
+                            )
+                            Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) "開始日期（2026-12-01 00:00）" else "開始時間（2026-12-01 10:00）")
+                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) "結束日期（可選，不填就是當天一天）" else "結束時間（可選，不填按 1 小時算）")
                             Field(value = eventLocation, onValueChange = { eventLocation = it }, label = "地點（可選）")
                             Field(value = eventDescription, onValueChange = { eventDescription = it }, label = "備註（可選）", multiLine = true)
                             if (eventError != null) {
@@ -1858,6 +1907,41 @@ private fun ValidationHintLine(
         else MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium
     )
+}
+
+/**
+ * A form switch row (v1.0.164): title plus one plain-language
+ * line on the left, the official Switch on the right — the same
+ * arrangement as the "中心放 App 圖標" row in the style section.
+ */
+@Composable
+private fun FormSwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = { now ->
+                com.tuxunqr.android.util.Feedback.lightTap(context)
+                onCheckedChange(now)
+            }
+        )
+    }
 }
 
 @Composable

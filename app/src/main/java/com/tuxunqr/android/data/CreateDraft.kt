@@ -37,6 +37,14 @@ data class CreateDraft(
     val eventDescription: String = "",
     val barcodeFormat: String = "CODE_128",
     val barcodeInput: String = "",
+    /** Form fields added in v1.0.164 (the five the form could
+     *  not express before); all default to the pre-v1.0.164
+     *  behaviour, and serialize only when non-default. */
+    val mailBody: String = "",
+    val phone2: String = "",
+    val geoQuery: String = "",
+    val wifiHidden: Boolean = false,
+    val eventAllDay: Boolean = false,
     val batchMode: Boolean = false,
     val fgChoice: String = "THEME",
     val ecChoice: String = "M",
@@ -84,6 +92,15 @@ data class CreateDraft(
         if (barcodeHeight != ImageSizeLogic.DEFAULT_HEIGHT_TIER) {
             put("barcodeHeight", barcodeHeight)
         }
+        // Same convention for the v1.0.164 fields: written only
+        // when non-default, so a default draft keeps the exact
+        // pre-v1.0.164 serialized shape and old drafts (which
+        // lack the keys) read back with these defaults.
+        if (mailBody.isNotEmpty()) put("mailBody", mailBody)
+        if (phone2.isNotEmpty()) put("phone2", phone2)
+        if (geoQuery.isNotEmpty()) put("geoQuery", geoQuery)
+        if (wifiHidden) put("wifiHidden", true)
+        if (eventAllDay) put("eventAllDay", true)
     }.toString()
 
     companion object {
@@ -119,6 +136,11 @@ data class CreateDraft(
                     eventDescription = obj.optString("eventDescription", ""),
                     barcodeFormat = obj.optString("barcodeFormat", "CODE_128"),
                     barcodeInput = obj.optString("barcodeInput", ""),
+                    mailBody = obj.optString("mailBody", ""),
+                    phone2 = obj.optString("phone2", ""),
+                    geoQuery = obj.optString("geoQuery", ""),
+                    wifiHidden = obj.optBoolean("wifiHidden", false),
+                    eventAllDay = obj.optBoolean("eventAllDay", false),
                     batchMode = obj.optBoolean("batchMode", false),
                     fgChoice = obj.optString("fgChoice", "THEME"),
                     ecChoice = obj.optString("ecChoice", "M"),

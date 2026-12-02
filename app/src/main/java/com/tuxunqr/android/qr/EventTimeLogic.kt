@@ -1,6 +1,7 @@
 package com.tuxunqr.android.qr
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -57,4 +58,36 @@ object EventTimeLogic {
 
     /** The end a payload gets when the form leaves it blank: start + 1 hour. */
     fun effectiveEnd(beginMs: Long, endMs: Long?): Long = endMs ?: (beginMs + ONE_HOUR_MS)
+
+    private val veventDateFormatter: DateTimeFormatter = DateTimeFormatter
+        .ofPattern("uuuuMMdd")
+        .withResolverStyle(ResolverStyle.STRICT)
+
+    private val utcDateFormatter: DateTimeFormatter = DateTimeFormatter
+        .ofPattern("uuuu-MM-dd")
+        .withResolverStyle(ResolverStyle.STRICT)
+        .withZone(ZoneOffset.UTC)
+
+    /** The local calendar date an instant falls on (device zone). */
+    fun localDateOf(epochMs: Long): LocalDate =
+        Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate()
+
+    /** Format epoch ms as a VEVENT all-day DATE (its local calendar date). */
+    fun formatVEventDate(epochMs: Long): String =
+        localDateOf(epochMs).format(veventDateFormatter)
+
+    /** The VEVENT DATE [days] after the local calendar date of [epochMs]. */
+    fun formatVEventDatePlus(epochMs: Long, days: Long): String =
+        localDateOf(epochMs).plusDays(days).format(veventDateFormatter)
+
+    /**
+     * Form-shaped text ("yyyy-MM-dd 00:00") naming the UTC calendar
+     * date of [epochMs]. All-day refill uses this: ZXing reads a
+     * VEVENT VALUE=DATE as UTC midnight, so the date the user
+     * means is the UTC date; writing it as a form text at 00:00
+     * makes the form's local-zone parse land on that same local
+     * calendar date again in every timezone.
+     */
+    fun utcDateFormText(epochMs: Long): String =
+        utcDateFormatter.format(Instant.ofEpochMilli(epochMs)) + " 00:00"
 }
