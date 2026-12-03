@@ -28,11 +28,11 @@ import org.junit.Test
 class Batch68LangTest {
 
     @Test
-    fun tableHas921Keys() {
-        // 917 (v1.0.205) + 4 new v1.0.206 changelog lines. The
+    fun tableHas925Keys() {
+        // 921 (v1.0.206) + 4 new v1.0.207 changelog lines. The
         // fifth line (signature) and the "語言" section title
         // reuse keys that are already in the table.
-        assertEquals(921, AppStrings.TABLE.size)
+        assertEquals(925, AppStrings.TABLE.size)
     }
 
     @Test
@@ -371,7 +371,7 @@ class Batch68LangTest {
 
     @Test
     fun changelog206RendersInEnglish() {
-        val current = Changelog.current()
+        val current = Changelog.ENTRIES.first { it.version == "1.0.206" }
         assertEquals("1.0.206", current.version)
         assertTrue(Changelog.supportsLanguages(current))
         val sections = Changelog.displaySections(current, LanguageLogic.ENGLISH)
@@ -395,7 +395,7 @@ class Batch68LangTest {
             205,
             Changelog.ENTRIES.count { !Changelog.supportsLanguages(it) }
         )
-        assertEquals(207, Changelog.ENTRIES.size)
+        assertEquals(208, Changelog.ENTRIES.size)
     }
 
     @Test
