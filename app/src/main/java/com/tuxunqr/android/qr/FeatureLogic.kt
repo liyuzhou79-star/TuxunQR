@@ -37,9 +37,11 @@ object BarcodeLogic {
      * form's dropdown only offers six formats, but a scanned
      * code refilled from history ("再做一個",
      * RecreateLogic.draftFromPayload) can arrive in any of the
-     * thirteen generatable formats, and the refill must not die
-     * in validation for the other seven. validate answers "can
+     * fourteen generatable formats, and the refill must not die
+     * in validation for the other eight. validate answers "can
      * this be encoded"; SUPPORTED answers "what the form offers".
+     * (v1.0.216: the fourteenth is the noise code — its refill
+     * used to die here with "不認識這個條碼格式".)
      */
     fun validate(
         format: String,
@@ -56,7 +58,35 @@ object BarcodeLogic {
         "ITF" -> validateItf(input.trim(), language)
         "CODABAR" -> validateCodabar(input, language)
         "DATA_MATRIX", "AZTEC", "PDF_417" -> validateTwoDimensional(input, language)
+        "NOISE" -> validateNoise(input, language)
         else -> BarcodeValidation.Error(tr("不認識這個條碼格式", language))
+    }
+
+    /**
+     * Noise code (v1.0.216): the payload is the envelope text
+     * (encrypted form) or the plain text itself, and
+     * [NoiseCode.payloadBytesFor] is the one place that turns
+     * either into bytes — so validation asks it. Empty refuses
+     * like every other format; a payload that fits no grid
+     * refuses with the same wording generation itself uses
+     * when the render comes back null, so the field and the
+     * button can never disagree.
+     */
+    private fun validateNoise(input: String, language: String): BarcodeValidation {
+        val value = input.trim()
+        if (value.isEmpty()) {
+            return BarcodeValidation.Error(tr("先填內容再生成", language))
+        }
+        val (bytes, _) = NoiseCode.payloadBytesFor(value)
+            ?: return BarcodeValidation.Error(
+                tr("內容太長或格式不支持，這張碼生成不了", language)
+            )
+        if (!NoiseCode.fits(bytes.size)) {
+            return BarcodeValidation.Error(
+                tr("內容太長或格式不支持，這張碼生成不了", language)
+            )
+        }
+        return BarcodeValidation.Ok(value)
     }
 
     /** EAN-13 check digit for the first 12 digits. Weights 1,3,1,3... from the left. */

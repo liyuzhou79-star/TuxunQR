@@ -35,24 +35,24 @@ class Batch70SettingsTest {
     private val en = LanguageLogic.ENGLISH
 
     @Test
-    fun changelog216Continuous() {
-        assertEquals(216, Changelog.ENTRIES.size)
-        assertEquals("1.0.215", Changelog.ENTRIES.first().version)
+    fun changelog217Continuous() {
+        assertEquals(217, Changelog.ENTRIES.size)
+        assertEquals("1.0.216", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..215).map { "1.0.$it" }.toSet(),
+            (0..216).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.214", Changelog.previous().first().version)
+        assertEquals("1.0.215", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas954Keys() {
-        // 954 (v1.0.214) + 4 new v1.0.215 changelog lines. The
+        // 958 (v1.0.215) + 4 new v1.0.216 changelog lines. The
         // FAQ payment-path fix swaps one table key for another
         // (net zero) and the More-page fix reuses the guide's
         // seven-group key, so neither moves the count.
-        assertEquals(958, AppStrings.TABLE.size)
+        assertEquals(962, AppStrings.TABLE.size)
     }
 
     @Test
