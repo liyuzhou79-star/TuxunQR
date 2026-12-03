@@ -202,10 +202,50 @@ object QrCodec {
      * rectangular; the others render square.
      */
     fun encodeMatrix(text: String, format: BarcodeFormat, width: Int, height: Int): BitMatrix {
-        val hints = mapOf(
+        val hints = mutableMapOf<EncodeHintType, Any>(
             EncodeHintType.CHARACTER_SET to "UTF-8",
             EncodeHintType.MARGIN to 2
         )
+        if (format == BarcodeFormat.DATA_MATRIX) {
+            // v1.0.197: the writer scales a bare symbol to
+            // exactly fill the requested size and drops the
+            // quiet zone — a small symbol comes out full-bleed
+            // (bbox == canvas, zero white border) and the Java
+            // fallback chain cannot find it (measured:
+            // "HELLO DM 123" 0/3 at 512/1024/2048; the cpp
+            // engine reads it, so this only blinded the
+            // fallback). The writer also picks a rectangular
+            // symbol whenever the content fits one (32x8 for
+            // the same text). Encode at natural size, force a
+            // square symbol, and place it centred with a
+            // guaranteed quiet zone on every side.
+            hints[EncodeHintType.DATA_MATRIX_SHAPE] =
+                com.google.zxing.datamatrix.encoder.SymbolShapeHint.FORCE_SQUARE
+            val natural = MultiFormatWriter().encode(text, format, 0, 0, hints)
+            // Two modules: measured better than one on the
+            // degradation drills (perspective L2 still confirms
+            // at two modules, fails at one), and two modules of
+            // white is what the Java chain needs to find the
+            // symbol reliably (bench-verified at all save sizes).
+            val quietModules = 2
+            val scale = maxOf(
+                1,
+                minOf(width, height) / (natural.width + 2 * quietModules)
+            )
+            val out = BitMatrix(width, height)
+            val ox = (width - natural.width * scale) / 2
+            val oy = (height - natural.height * scale) / 2
+            for (y in 0 until natural.height) {
+                for (x in 0 until natural.width) {
+                    if (natural[x, y]) {
+                        out.setRegion(
+                            ox + x * scale, oy + y * scale, scale, scale
+                        )
+                    }
+                }
+            }
+            return out
+        }
         return MultiFormatWriter().encode(text, format, width, height, hints)
     }
 

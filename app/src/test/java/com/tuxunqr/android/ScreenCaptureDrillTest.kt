@@ -383,8 +383,14 @@ internal object DegradationLab {
  *   scale 0.88 and 0.85 in this geometry; the levels are
  *   calibrated around it (0.92 / 0.86 / 0.78). At 0.78 the
  *   Java QR detector gives up entirely — a known shortcoming
- *   of the fallback chain, recorded, not hidden. 1D codes and
- *   Data Matrix read all three levels.
+ *   of the fallback chain, recorded, not hidden. 1D codes
+ *   read all three levels. Data Matrix read all three until
+ *   v1.0.197, when its render went from the writer's
+ *   rectangular symbol to a square symbol with a quiet zone
+ *   (the saved-image round trip needed it — the old render
+ *   was unreadable by this same chain at any save size);
+ *   since then DM reads L1/L2 and gives up at 0.78 too, on
+ *   this chain only (production runs zxing-cpp first).
  * - The noise code (last test) shrugs off banding, moire and
  *   crush at every strength and only falls to the heaviest
  *   glare, which lifts its blacks past the sampler's reach.
@@ -457,7 +463,10 @@ class ScreenCaptureDrillTest {
             "QR_CODE" to listOf(4, 4, 0),
             "EAN_13" to listOf(4, 4, 0),
             "CODE_128" to listOf(4, 4, 0),
-            "DATA_MATRIX" to listOf(4, 0, 0)
+            // v1.0.197: one still now reads at L2 (was 0) after
+            // the DM render went square with a quiet zone; the
+            // confirm column is unchanged (still never).
+            "DATA_MATRIX" to listOf(4, 1, 0)
         )
         for (s in DegradationLab.samples()) {
             amps.forEachIndexed { li, amp ->
@@ -505,7 +514,9 @@ class ScreenCaptureDrillTest {
             "QR_CODE" to listOf(1, 1, 1),
             "EAN_13" to listOf(2, 2, 2),
             "CODE_128" to listOf(2, 2, 2),
-            "DATA_MATRIX" to listOf(1, 1, 1)
+            // v1.0.197: DM L3 confirms on frame 4 now (was 1)
+            // after the render went square with a quiet zone.
+            "DATA_MATRIX" to listOf(1, 1, 4)
         )
         for (s in DegradationLab.samples()) {
             levels.forEachIndexed { li, (lo, hi) ->
@@ -519,8 +530,10 @@ class ScreenCaptureDrillTest {
                 if (s.format == "DATA_MATRIX" && li == 2) {
                     // The one cell the plain Hybrid look only
                     // half-reads (measured raw 9/14 before the
-                    // reinforcement, 10/14 after).
-                    expectAtLeast("crush DM L3 raw", r.rawHits, 9)
+                    // reinforcement, 10/14 after; 5/14 since
+                    // v1.0.197, when the render went square with
+                    // a quiet zone — still confirms, on frame 4).
+                    expectAtLeast("crush DM L3 raw", r.rawHits, 5)
                 }
             }
         }
@@ -538,13 +551,16 @@ class ScreenCaptureDrillTest {
             "QR_CODE" to listOf(1, 4, -1),
             "EAN_13" to listOf(2, 2, 2),
             "CODE_128" to listOf(2, 2, 2),
-            "DATA_MATRIX" to listOf(1, 1, 1)
+            // v1.0.197: DM gives up at L3 (0.78) since the render
+            // went square with a quiet zone (the saved-image
+            // round trip needed it); L1/L2 unchanged.
+            "DATA_MATRIX" to listOf(1, 1, -1)
         )
         val pixel = mapOf(
             "QR_CODE" to listOf(4, 3, 0),
             "EAN_13" to listOf(4, 4, 4),
             "CODE_128" to listOf(4, 4, 4),
-            "DATA_MATRIX" to listOf(4, 4, 4)
+            "DATA_MATRIX" to listOf(4, 4, 0)
         )
         for (s in DegradationLab.samples()) {
             ks.forEachIndexed { li, k ->

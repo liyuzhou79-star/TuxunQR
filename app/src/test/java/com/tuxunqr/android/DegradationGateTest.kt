@@ -18,14 +18,19 @@ import kotlin.random.Random
  * ceilings):
  * - At the hardest level (L3) of every operator, every sample
  *   must still confirm within the 14-frame window — except
- *   the four documented shortcomings: moire L3 defeats both
+ *   the five documented shortcomings: moire L3 defeats both
  *   1D codes and Data Matrix, and the keystone cliff defeats
- *   QR at top-scale 0.78. Those cells carry no confirm floor
- *   here; their exact pins (and any future improvement) live
- *   in the drill classes.
+ *   QR at top-scale 0.78 — plus, since v1.0.197, Data Matrix
+ *   at the same keystone level (its render went square with
+ *   a quiet zone so the saved-image round trip reads on this
+ *   chain; the photographed-at-a-steep-angle case is the
+ *   price, and production runs zxing-cpp first anyway).
+ *   Those cells carry no confirm floor here; their exact pins
+ *   (and any future improvement) live in the drill classes.
  * - Stills: at L3 every cell must read at least 3 of 4 stills,
- *   except the same moire cells and keystone QR, which read 0
- *   today and carry no floor.
+ *   except the same moire cells and keystone QR — and, since
+ *   v1.0.197, keystone Data Matrix — which read 0 today and
+ *   carry no floor.
  * - At the lightest level (L1) QR must confirm by frame 2 and
  *   read 4/4 stills under every operator — the "ordinary bad
  *   photo" line.
@@ -103,13 +108,16 @@ class DegradationGateTest {
 
     /** L3 cells with no confirm floor: the documented shortcomings. */
     private val noConfirmFloor = setOf(
-        "moire/EAN_13", "moire/CODE_128", "moire/DATA_MATRIX", "persp/QR_CODE"
+        "moire/EAN_13", "moire/CODE_128", "moire/DATA_MATRIX", "persp/QR_CODE",
+        // v1.0.197: the square-with-quiet-zone DM render trades
+        // the steep-keystone case for the saved-image round trip.
+        "persp/DATA_MATRIX"
     )
 
     /** L3 cells with no still floor (they read 0/4 today). */
     private val noPixelFloor = setOf(
         "moire/QR_CODE", "moire/EAN_13", "moire/CODE_128", "moire/DATA_MATRIX",
-        "persp/QR_CODE"
+        "persp/QR_CODE", "persp/DATA_MATRIX"
     )
 
     @Test

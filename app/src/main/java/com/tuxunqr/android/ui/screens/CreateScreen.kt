@@ -607,13 +607,15 @@ fun CreateScreen(
                 }
                 bmp
             } else {
-                QrAndroid.matrixToBitmap(
-                    QrCodec.encodeBarcodeMatrix(
-                        payload, BarcodeFormat.valueOf(generatedFormat),
-                        com.tuxunqr.android.qr.ImageSizeLogic.BARCODE_NATIVE_WIDTH,
-                        com.tuxunqr.android.qr.ImageSizeLogic
-                            .nativeHeight(barcodeHeight)
-                    )
+                // Same hub as the save path (v1.0.197): the old
+                // direct encodeBarcodeMatrix call stretched Data
+                // Matrix / Aztec / PDF417 into a barcode-shaped
+                // rectangle the readers cannot use. CodeRender
+                // keeps each format's own geometry; for 1D
+                // formats it makes the identical call this
+                // branch used to make.
+                com.tuxunqr.android.util.CodeRender.render(
+                    payload, generatedFormat, heightTier = barcodeHeight
                 )
             }
         } catch (e: Exception) {
@@ -756,7 +758,15 @@ fun CreateScreen(
                     .encode(bytes, encrypted)
                     ?: throw IllegalStateException("noise capacity")
             } else {
-                QrCodec.encodeBarcodeMatrix(payload, BarcodeFormat.valueOf(format))
+                // 1D and 2D alike go through the one shared hub
+                // (v1.0.197): encodeBarcodeMatrix renders a Data
+                // Matrix into a wide rectangle the readers cannot
+                // use, while CodeRender keeps each format's own
+                // geometry — and it is also height-tier aware,
+                // which this check previously was not.
+                com.tuxunqr.android.util.CodeRender.render(
+                    payload, format, heightTier = barcodeHeight
+                ) ?: throw IllegalStateException("render")
             }
         } catch (e: Exception) {
             formError = "內容太長或格式不支持，這張碼生成不了"

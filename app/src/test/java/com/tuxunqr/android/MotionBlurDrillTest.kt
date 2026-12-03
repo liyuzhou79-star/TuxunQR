@@ -155,9 +155,16 @@ class MotionBlurDrillTest {
         assertTable(
             sample,
             mapOf(
-                "H" to listOf(c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(1, 14, 0), c(1, 14, 0)),
-                "V" to listOf(c(1, 7, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(1, 14, 0), c(1, 14, 0)),
-                "D" to listOf(c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(2, 9, 0), c(3, 8, 0))
+                // v1.0.197: light horizontal blur k=3 now confirms
+                // (frame 13, was never) after the DM render went
+                // square with a quiet zone.
+                "H" to listOf(c(13, 6, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(1, 14, 0), c(1, 14, 0)),
+                // v1.0.197: same k=3 shift vertically — confirms
+                // late (frame 13, was frame 1), 6 own hits (was 7).
+                "V" to listOf(c(13, 6, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(1, 14, 0), c(1, 14, 0)),
+                // v1.0.197: D k=19 confirms on frame 1 now (was
+                // frame 3), same 8 own hits — same render change.
+                "D" to listOf(c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(-1, 5, 0), c(2, 9, 0), c(1, 8, 0))
             )
         )
     }

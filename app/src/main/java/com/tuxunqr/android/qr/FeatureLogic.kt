@@ -27,14 +27,28 @@ object BarcodeLogic {
         else -> format
     }
 
-    /** Validate [input] for [format]; on success returns the value to encode. */
+    /**
+     * Validate [input] for [format]; on success returns the value to encode.
+     *
+     * Deliberately wider than [SUPPORTED] (v1.0.197): the create
+     * form's dropdown only offers six formats, but a scanned
+     * code refilled from history ("再做一個",
+     * RecreateLogic.draftFromPayload) can arrive in any of the
+     * thirteen generatable formats, and the refill must not die
+     * in validation for the other seven. validate answers "can
+     * this be encoded"; SUPPORTED answers "what the form offers".
+     */
     fun validate(format: String, input: String): BarcodeValidation = when (format) {
         "EAN_13" -> validateEan13(input.trim())
+        "EAN_8" -> validateEan8(input.trim())
         "UPC_A" -> validateUpcA(input.trim())
+        "UPC_E" -> validateUpcE(input.trim())
         "CODE_39" -> validateCode39(input)
+        "CODE_93" -> validateCode93(input)
         "CODE_128" -> validateCode128(input)
         "ITF" -> validateItf(input.trim())
         "CODABAR" -> validateCodabar(input)
+        "DATA_MATRIX", "AZTEC", "PDF_417" -> validateTwoDimensional(input)
         else -> BarcodeValidation.Error("不認識這個條碼格式")
     }
 
@@ -92,6 +106,95 @@ object BarcodeLogic {
             }
             else -> BarcodeValidation.Error("UPC-A 要填 11 位數字（校驗位自動補）或完整的 12 位，你填了 ${value.length} 位")
         }
+    }
+
+    /** EAN-8: 7 digits (check digit appended) or a full 8 with a valid check digit. */
+    private fun validateEan8(value: String): BarcodeValidation {
+        if (value.isEmpty() || !value.all { it.isDigit() }) {
+            return BarcodeValidation.Error("EAN-8 只能填數字")
+        }
+        return when (value.length) {
+            7 -> BarcodeValidation.Ok(
+                value + Gs1CheckDigit.ean8CheckDigit(value)
+            )
+            8 -> {
+                val expected = Gs1CheckDigit.ean8CheckDigit(value.substring(0, 7))
+                if (value[7] - '0' == expected) {
+                    BarcodeValidation.Ok(value)
+                } else {
+                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 7 位算，應該是 $expected")
+                }
+            }
+            else -> BarcodeValidation.Error("EAN-8 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 ${value.length} 位")
+        }
+    }
+
+    /**
+     * UPC-E check digit for the first 7 digits (number system +
+     * 6 data digits): expand to the 11-digit UPC-A form, then
+     * the UPC-A check digit. Expansion by the last data digit:
+     * 0–2 → NS d1 d2 d6 0000 d3 d4 d5; 3 → NS d1 d2 d3 00000 d4 d5;
+     * 4 → NS d1 d2 d3 d4 00000 d5; 5–9 → NS d1 d2 d3 d4 d5 0000 d6.
+     * Verified against the writer: "0421000" → 7, "1234567" → 0.
+     */
+    fun upcECheckDigit(first7: String): Int {
+        val d = first7.map { it - '0' }
+        val expanded = when (d[6]) {
+            0, 1, 2 -> "${d[0]}${d[1]}${d[2]}${d[6]}0000${d[3]}${d[4]}${d[5]}"
+            3 -> "${d[0]}${d[1]}${d[2]}${d[3]}00000${d[4]}${d[5]}"
+            4 -> "${d[0]}${d[1]}${d[2]}${d[3]}${d[4]}00000${d[5]}"
+            else -> "${d[0]}${d[1]}${d[2]}${d[3]}${d[4]}${d[5]}0000${d[6]}"
+        }
+        return upcACheckDigit(expanded)
+    }
+
+    /** UPC-E: 7 digits (check digit appended) or a full 8 with a valid check digit. */
+    private fun validateUpcE(value: String): BarcodeValidation {
+        if (value.isEmpty() || !value.all { it.isDigit() }) {
+            return BarcodeValidation.Error("UPC-E 只能填數字")
+        }
+        return when (value.length) {
+            7 -> BarcodeValidation.Ok(value + upcECheckDigit(value))
+            8 -> {
+                val expected = upcECheckDigit(value.substring(0, 7))
+                if (value[7] - '0' == expected) {
+                    BarcodeValidation.Ok(value)
+                } else {
+                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 7 位算，應該是 $expected")
+                }
+            }
+            else -> BarcodeValidation.Error("UPC-E 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 ${value.length} 位")
+        }
+    }
+
+    /**
+     * Code 93: the writer handles the full printable ASCII range
+     * (shift characters included — "abc-123" round-trips lowercase),
+     * so unlike Code 39 nothing is uppercased here; the value is
+     * taken as-is and the encode check in the form still guards
+     * anything the writer refuses.
+     */
+    private fun validateCode93(input: String): BarcodeValidation {
+        val value = input.trim()
+        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        val bad = value.firstOrNull { it.code !in 32..126 }
+        return if (bad != null) {
+            BarcodeValidation.Error("Code 93 只能用常見英文字母、數字和符號，這個字符編不進去：$bad")
+        } else {
+            BarcodeValidation.Ok(value)
+        }
+    }
+
+    /**
+     * Data Matrix / Aztec / PDF417: the writers take arbitrary
+     * text, so validation is only "not blank" — length and
+     * encodability are still guarded by the encode check in the
+     * form (generate() refuses what the writer refuses).
+     */
+    private fun validateTwoDimensional(input: String): BarcodeValidation {
+        val value = input.trim()
+        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        return BarcodeValidation.Ok(value)
     }
 
     private val CODE39_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-. $/+%"

@@ -95,7 +95,9 @@ class PrintPhotoDrillTest {
             "QR_CODE" to listOf(14, 13, 14),
             "EAN_13" to listOf(4, 10, 4),
             "CODE_128" to listOf(4, 4, 4),
-            "DATA_MATRIX" to listOf(14, 14, 13)
+            // v1.0.197: L3 raw 13 -> 14 after the DM render went
+            // square with a quiet zone.
+            "DATA_MATRIX" to listOf(14, 14, 14)
         )
         for (s in DegradationLab.samples()) {
             ds.forEachIndexed { li, d ->
@@ -151,13 +153,16 @@ class PrintPhotoDrillTest {
             "QR_CODE" to listOf(1, 1, 1),
             "EAN_13" to listOf(2, 2, 2),
             "CODE_128" to listOf(2, 2, 8),
-            "DATA_MATRIX" to listOf(1, 1, 1)
+            // v1.0.197: DM L2 confirms on frame 5 now (was 1)
+            // after the render went square with a quiet zone.
+            "DATA_MATRIX" to listOf(1, 5, 1)
         )
         val raw = mapOf(
             "QR_CODE" to listOf(14, 14, 14),
             "EAN_13" to listOf(14, 14, 14),
             "CODE_128" to listOf(14, 14, 4),
-            "DATA_MATRIX" to listOf(14, 11, 14)
+            // v1.0.197: L2 raw 11 -> 12, same render change.
+            "DATA_MATRIX" to listOf(14, 12, 14)
         )
         for (s in DegradationLab.samples()) {
             cs.forEachIndexed { li, c ->
