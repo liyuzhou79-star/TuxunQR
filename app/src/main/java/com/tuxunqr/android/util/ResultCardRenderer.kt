@@ -1,5 +1,7 @@
 package com.tuxunqr.android.util
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -28,7 +30,10 @@ object ResultCardRenderer {
             if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
 
-    fun render(model: ResultCardModel): Bitmap? {
+    fun render(
+        model: ResultCardModel,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Bitmap? {
         return try {
             val contentWidth = WIDTH - PADDING * 2
             val badgePaint = paint(58f, Color.rgb(17, 17, 17), bold = true)
@@ -55,7 +60,7 @@ object ResultCardRenderer {
             }
 
             val blocks = mutableListOf<Block>()
-            block("TuxunQR 掃描結果", brandPaint, 10)?.let { blocks += it }
+            block(tr("TuxunQR 掃描結果", language), brandPaint, 10)?.let { blocks += it }
             block(model.badge, badgePaint, 36)?.let { blocks += it }
             for ((label, value) in model.fields) {
                 block(label, labelPaint, 4)?.let { blocks += it }

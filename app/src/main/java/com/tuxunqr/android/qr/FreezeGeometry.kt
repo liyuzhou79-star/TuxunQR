@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Geometry for the scan page's freeze-frame confirmation
  * (v1.0.102): where a decoded code sits in its frame, and how
@@ -168,13 +171,15 @@ object FreezeGeometry {
         index: Int,
         total: Int,
         formatDisplayName: String,
-        selected: Boolean
+        selected: Boolean,
+        language: String = LanguageLogic.TRADITIONAL
     ): String {
         val base = if (total > 1) {
-            "第 ${index + 1} 個碼，共 $total 個，$formatDisplayName"
+            tr("第 %s 個碼，共 %s 個，%s", language)
+                .format(index + 1, total, formatDisplayName)
         } else {
-            "這個碼，$formatDisplayName"
+            tr("這個碼，%s", language).format(formatDisplayName)
         }
-        return if (selected) "$base，已選" else base
+        return if (selected) tr("%s，已選", language).format(base) else base
     }
 }

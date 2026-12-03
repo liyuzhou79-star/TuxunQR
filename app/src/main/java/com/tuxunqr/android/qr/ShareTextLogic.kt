@@ -1,5 +1,7 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * What the result page's Share button actually sends. Pure JVM.
  *

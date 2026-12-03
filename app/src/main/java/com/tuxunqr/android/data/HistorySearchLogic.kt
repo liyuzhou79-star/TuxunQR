@@ -1,5 +1,7 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import com.tuxunqr.android.qr.FormatNames
 import com.tuxunqr.android.qr.LoginAuthLogic
 import com.tuxunqr.android.qr.MedicalCodeLogic
@@ -106,6 +108,11 @@ object HistorySearchLogic {
         "日曆", "事件", "加密", "加密信封", "文字", "條碼"
     )
 
+    /** The same labels in the display language (search faces). */
+    fun allTypeLabels(
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<String> = ALL_TYPE_LABELS.map { tr(it, language) }
+
     /**
      * A query prepared once per filter call (v1.0.188). The
      * normalised and compact forms used to be recomputed for
@@ -115,7 +122,10 @@ object HistorySearchLogic {
      * gate (labelHit is false for it anyway, so nothing is
      * lost — the detectors simply run as before).
      */
-    class PreparedQuery(query: String) {
+    class PreparedQuery(
+        query: String,
+        val language: String = LanguageLogic.TRADITIONAL
+    ) {
         /** Normalised, trimmed query — the substring faces' input. */
         val normalized: String = normalize(query).trim()
 
@@ -125,13 +135,13 @@ object HistorySearchLogic {
         /** True when some payment kind's label could contain the query. */
         val mayHitPayment: Boolean =
             compact.isEmpty() || PaymentCodeLogic.Kind.values().any {
-                compact(PaymentCodeLogic.kindLabel(it)).contains(compact)
+                compact(PaymentCodeLogic.kindLabel(it, language)).contains(compact)
             }
 
         /** True when some medical kind's label could contain the query. */
         val mayHitMedical: Boolean =
             compact.isEmpty() || MedicalCodeLogic.Kind.values().any {
-                compact(MedicalCodeLogic.kindLabel(it)).contains(compact)
+                compact(MedicalCodeLogic.kindLabel(it, language)).contains(compact)
             }
 
         /**
@@ -141,28 +151,35 @@ object HistorySearchLogic {
          * same normalised query.
          */
         val mayHitLogin: Boolean =
-            LoginAuthLogic.PLATFORM_NAMES.any {
+            LoginAuthLogic.platformNames(language).any {
                 it.contains(normalized, ignoreCase = true)
-            } || LoginAuthLogic.TYPE_LABEL.contains(normalized, ignoreCase = true)
+            } || tr(LoginAuthLogic.TYPE_LABEL, language)
+                .contains(normalized, ignoreCase = true)
 
         /** True when some content-type label could contain the query. */
         val mayHitType: Boolean =
-            compact.isEmpty() || ALL_TYPE_LABELS.any {
+            compact.isEmpty() || allTypeLabels(language).any {
                 compact(it).contains(compact)
             }
     }
 
     /** Prepare [query] once; pass the result to [matches]. */
-    fun prepare(query: String): PreparedQuery = PreparedQuery(query)
+    fun prepare(
+        query: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): PreparedQuery = PreparedQuery(query, language)
 
     /**
      * Search labels for the entry's content type, from the same
      * classification the result page shows. Login entries return
      * nothing here: their platform face is [LoginAuthLogic]'s.
      */
-    fun typeLabels(entry: HistoryEntry): List<String> {
+    fun typeLabels(
+        entry: HistoryEntry,
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<String> {
         val labels = ArrayList<String>()
-        if (entry.format in ONE_DIMENSIONAL) labels += "條碼"
+        if (entry.format in ONE_DIMENSIONAL) labels += tr("條碼", language)
         labels += when (classifyContent(entry.content, entry.format)) {
             is ScanContent.Url -> listOf("網址", "連結")
             is ScanContent.Wifi -> listOf("WiFi", "無線網絡")
@@ -175,13 +192,17 @@ object HistorySearchLogic {
             is ScanContent.Encrypted -> listOf("加密", "加密信封")
             is ScanContent.LoginAuth -> emptyList()
             is ScanContent.PlainText -> listOf("文字")
-        }
+        }.map { tr(it, language) }
         return labels
     }
 
     /** True when [query] finds [entry] under the rules above. */
-    fun matches(entry: HistoryEntry, query: String): Boolean =
-        matches(entry, prepare(query))
+    fun matches(
+        entry: HistoryEntry,
+        query: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Boolean =
+        matches(entry, prepare(query, language))
 
     /** True when the prepared [query] finds [entry]. */
     fun matches(entry: HistoryEntry, query: PreparedQuery): Boolean {
@@ -192,20 +213,20 @@ object HistorySearchLogic {
             normalize(entry.note).contains(q, ignoreCase = true)
         ) return true
         val cq = query.compact
-        if (labelHit(FormatNames.displayName(entry.format), cq)) return true
+        if (labelHit(FormatNames.displayName(entry.format, query.language), cq)) return true
         if (query.mayHitPayment) {
             PaymentCodeLogic.detect(entry.content)?.let { kind ->
-                if (labelHit(PaymentCodeLogic.kindLabel(kind), cq)) return true
+                if (labelHit(PaymentCodeLogic.kindLabel(kind, query.language), cq)) return true
             }
         }
         if (query.mayHitMedical) {
             MedicalCodeLogic.detectKind(entry.content, entry.format)?.let { kind ->
-                if (labelHit(MedicalCodeLogic.kindLabel(kind), cq)) return true
+                if (labelHit(MedicalCodeLogic.kindLabel(kind, query.language), cq)) return true
             }
         }
-        if (query.mayHitLogin && LoginAuthLogic.matchesQuery(entry.content, q)) return true
+        if (query.mayHitLogin && LoginAuthLogic.matchesQuery(entry.content, q, query.language)) return true
         if (query.mayHitType) {
-            return typeLabels(entry).any { labelHit(it, cq) }
+            return typeLabels(entry, query.language).any { labelHit(it, cq) }
         }
         return false
     }

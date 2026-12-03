@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Home-page clipboard entry logic (v1.0.24): the entry recognises
  * an image in the clipboard as well as plain text. Pure JVM so the
@@ -43,15 +46,31 @@ object ClipboardLogic {
     }
 
     /** The entry's label for each state. */
-    fun labelFor(kind: Kind): String = when (kind) {
-        Kind.IMAGE -> "識別剪貼板裡的圖片"
-        Kind.TEXT -> "從剪貼板製作"
-        Kind.NONE -> "剪貼板沒有文字或圖片"
-    }
+    fun labelFor(
+        kind: Kind,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(
+        when (kind) {
+            Kind.IMAGE -> "識別剪貼板裡的圖片"
+            Kind.TEXT -> "從剪貼板製作"
+            Kind.NONE -> "剪貼板沒有文字或圖片"
+        },
+        language
+    )
 
     /** Shown when the clipboard image holds no recognisable code. */
     const val MSG_NO_CODE = "這張圖裡沒找到 QR 碼或條碼，換一張清楚一點的圖試試"
 
     /** Shown when the clipboard image cannot be read at all. */
     const val MSG_UNREADABLE = "讀不到這張圖，可以先把它存到相冊，再從相冊導入"
+
+    /** [MSG_NO_CODE] in the display language. */
+    fun noCodeMessage(
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(MSG_NO_CODE, language)
+
+    /** [MSG_UNREADABLE] in the display language. */
+    fun unreadableMessage(
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(MSG_UNREADABLE, language)
 }

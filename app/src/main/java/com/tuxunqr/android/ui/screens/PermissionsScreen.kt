@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -73,9 +75,10 @@ fun PermissionIntroScreen(
     settings: SettingsStore,
     onDone: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
-    val runtimeEntries = remember {
-        PermissionCatalog.entries().filter { it.runtimePermission != null }
+    val runtimeEntries = remember(lang) {
+        PermissionCatalog.entries(language = lang).filter { it.runtimePermission != null }
     }
     var statuses by remember {
         mutableStateOf(runtimeEntries.associate { it.runtimePermission!! to isGranted(context, it.runtimePermission!!) })
@@ -130,10 +133,10 @@ fun PermissionIntroScreen(
         Spacer(Modifier.height(16.dp))
         AppIconImage(72.dp)
         Spacer(Modifier.height(14.dp))
-        Text("先授權相機", style = MaterialTheme.typography.headlineMedium)
+        Text(tr("先授權相機", lang), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。",
+            tr("掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。", lang),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -152,7 +155,7 @@ fun PermissionIntroScreen(
                     trailingContent = {
                         val granted = statuses[entry.runtimePermission] == true
                         Text(
-                            if (granted) "已授權" else "未授權",
+                            if (granted) tr("已授權", lang) else tr("未授權", lang),
                             color = if (granted) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelLarge
@@ -180,10 +183,10 @@ fun PermissionIntroScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = MaterialTheme.shapes.extraLarge
         ) {
-            Text("授權相機", style = MaterialTheme.typography.titleMedium)
+            Text(tr("授權相機", lang), style = MaterialTheme.typography.titleMedium)
         }
         TextButton(onClick = { finish() }) {
-            Text("先跳過，進主頁")
+            Text(tr("先跳過，進主頁", lang))
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -195,8 +198,9 @@ fun PermissionsSettingsScreen(
     settings: SettingsStore,
     onBack: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
-    val entries = remember { PermissionCatalog.entries() }
+    val entries = remember(lang) { PermissionCatalog.entries(language = lang) }
     var statuses by remember {
         mutableStateOf(
             entries.mapNotNull { it.runtimePermission }
@@ -229,7 +233,7 @@ fun PermissionsSettingsScreen(
         refresh()
     }
 
-    Scaffold(topBar = { BackTopBar("權限", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("權限", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -238,7 +242,7 @@ fun PermissionsSettingsScreen(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                "這個 App 用到的權限都在這裡。寫著「系統自動給」的裝上就有，不用你管。",
+                tr("這個 App 用到的權限都在這裡。寫著「系統自動給」的裝上就有，不用你管。", lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -265,22 +269,22 @@ fun PermissionsSettingsScreen(
                         supportingContent = {
                             Text(
                                 when {
-                                    granted -> "已授權。${entry.description}"
-                                    declined -> "你之前拒絕過，要用得去系統設置裡開。${entry.description}"
-                                    else -> "未授權。${entry.description}"
+                                    granted -> tr("已授權。%s", lang).format(entry.description)
+                                    declined -> tr("你之前拒絕過，要用得去系統設置裡開。%s", lang).format(entry.description)
+                                    else -> tr("未授權。%s", lang).format(entry.description)
                                 }
                             )
                         },
                         trailingContent = {
                             when (PermissionActionLogic.actionFor(granted, declined)) {
                                 PermissionActionLogic.Action.NONE -> Text(
-                                    "已授權",
+                                    tr("已授權", lang),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 PermissionActionLogic.Action.SETTINGS_ONLY ->
                                     TextButton(onClick = { openAppSettings() }) {
-                                        Text("去系統設置")
+                                        Text(tr("去系統設置", lang))
                                     }
                                 PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
                                     horizontalAlignment = Alignment.End
@@ -288,10 +292,10 @@ fun PermissionsSettingsScreen(
                                     TextButton(onClick = {
                                         pendingPermission = permission
                                         launcher.launch(permission)
-                                    }) { Text("去授權") }
+                                    }) { Text(tr("去授權", lang)) }
                                     TextButton(onClick = { openAppSettings() }) {
                                         Text(
-                                            "去系統設置",
+                                            tr("去系統設置", lang),
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     }

@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Payment collection-code recognition (v1.0.104). Pure string logic
  * over the decoded content; every pattern here has published
@@ -26,14 +29,23 @@ object PaymentCodeLogic {
     enum class Kind { WECHAT, ALIPAY, UNIONPAY }
 
     /** Row/banner label for a detected kind. */
-    fun kindLabel(kind: Kind): String = when (kind) {
-        Kind.WECHAT -> "微信收款碼"
-        Kind.ALIPAY -> "支付寶收款碼"
-        Kind.UNIONPAY -> "雲閃付收款碼"
-    }
+    fun kindLabel(
+        kind: Kind,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(
+        when (kind) {
+            Kind.WECHAT -> "微信收款碼"
+            Kind.ALIPAY -> "支付寶收款碼"
+            Kind.UNIONPAY -> "雲閃付收款碼"
+        },
+        language
+    )
 
     /** History-row suffix in the house style; null when not payment. */
-    fun historySuffix(raw: String): String? = detect(raw)?.let { kindLabel(it) }
+    fun historySuffix(
+        raw: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? = detect(raw)?.let { kindLabel(it, language) }
 
     fun detect(raw: String): Kind? {
         val text = raw.trim()

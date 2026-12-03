@@ -93,10 +93,12 @@ object HistoryLogic {
         entries: List<HistoryEntry>,
         mode: Mode,
         format: String?,
-        query: String
+        query: String,
+        language: String = LanguageLogic.TRADITIONAL
     ): List<HistoryEntry> = filter(
         entries, mode, format, query,
-        TimeRange.ALL, nowMs = 0L, todayStartMs = 0L, sort = SortOrder.NEWEST
+        TimeRange.ALL, nowMs = 0L, todayStartMs = 0L, sort = SortOrder.NEWEST,
+        language = language
     )
 
     /**
@@ -113,7 +115,8 @@ object HistoryLogic {
         timeRange: TimeRange,
         nowMs: Long,
         todayStartMs: Long,
-        sort: SortOrder
+        sort: SortOrder,
+        language: String = LanguageLogic.TRADITIONAL
     ): List<HistoryEntry> {
         // The search query is prepared once for the whole list
         // (v1.0.188): its normalised/compact forms and label
@@ -122,7 +125,7 @@ object HistoryLogic {
         // let the expensive detectors skip entries they provably
         // cannot hit.
         val preparedQuery =
-            if (query.isBlank()) null else HistorySearchLogic.prepare(query)
+            if (query.isBlank()) null else HistorySearchLogic.prepare(query, language)
         val filtered = entries.filter { entry ->
             val modeOk = when (mode) {
                 Mode.ALL -> true

@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Medical / drug code recognition (v1.0.170), content-layer
  * only — the carriers were always decodable; what was missing
@@ -41,10 +44,16 @@ object MedicalCodeLogic {
     enum class Kind { DRUG_TRACE, GS1_UDI }
 
     /** Short label for banners, rows and search faces. */
-    fun kindLabel(kind: Kind): String = when (kind) {
-        Kind.DRUG_TRACE -> "藥品追溯碼"
-        Kind.GS1_UDI -> "醫療器械 UDI"
-    }
+    fun kindLabel(
+        kind: Kind,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(
+        when (kind) {
+            Kind.DRUG_TRACE -> "藥品追溯碼"
+            Kind.GS1_UDI -> "醫療器械 UDI"
+        },
+        language
+    )
 
     /** Parsed GS1 fields worth showing, when a UDI matches. */
     data class Gs1Fields(

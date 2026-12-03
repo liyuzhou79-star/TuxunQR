@@ -124,9 +124,9 @@ fun MultiCodePickLayer(
                                     index,
                                     codes.size,
                                     com.tuxunqr.android.qr.FormatNames
-                                        .displayName(code.format),
+                                        .displayName(code.format, lang),
                                     false
-                                )
+                                , lang)
                     },
                 contentAlignment = Alignment.Center
             ) {

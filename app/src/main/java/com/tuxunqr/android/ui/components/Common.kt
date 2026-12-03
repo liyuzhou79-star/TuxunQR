@@ -194,7 +194,7 @@ fun ThemeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text(choice.label, style = MaterialTheme.typography.titleMedium)
+                Text(choice.displayName(lang), style = MaterialTheme.typography.titleMedium)
                 if (choice == ThemeChoice.PURPLE) {
                     Text(
                         tr("（默認）", lang),

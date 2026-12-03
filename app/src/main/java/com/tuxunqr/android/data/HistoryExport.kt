@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
 import com.tuxunqr.android.qr.FormatNames
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,24 +70,38 @@ object HistoryExport {
     }
 
     /** TXT header for a history export of [count] rows. */
-    fun txtHeader(count: Int): String = "TuxunQR 歷史記錄（共 $count 條）"
+    fun txtHeader(
+        count: Int,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr("TuxunQR 歷史記錄（共 %s 條）", language).format(count)
 
     /**
      * The full document text for [ext] ("csv" / "txt") over rows
      * already chosen by scope — formatting never forks by scope.
      */
-    fun textFor(ext: String, rows: List<ExportRow>): String =
+    fun textFor(
+        ext: String,
+        rows: List<ExportRow>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String =
         if (ext == "csv") {
-            formatCsvRows(rows)
+            formatCsvRows(rows, language)
         } else {
-            formatTxtRows(rows, txtHeader(rows.size))
+            formatTxtRows(rows, txtHeader(rows.size, language), language)
         }
 
     private fun timeText(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timestamp))
 
-    private fun kindLabel(kind: String): String =
-        if (kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+    private fun kindLabel(
+        kind: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String =
+        if (kind == HistoryEntry.KIND_CREATE) {
+            tr("製作", language)
+        } else {
+            tr("掃描", language)
+        }
 
     /**
      * One CSV cell: always quoted, inner quotes doubled (RFC 4180).
@@ -112,9 +127,15 @@ object HistoryExport {
     }
 
     /** CSV with a header row; every cell quoted, so any content is safe. */
-    fun formatCsv(entries: List<HistoryEntry>): String = formatCsvRows(rowsOf(entries))
+    fun formatCsv(
+        entries: List<HistoryEntry>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = formatCsvRows(rowsOf(entries), language)
 
-    fun formatCsvRows(rows: List<ExportRow>): String {
+    fun formatCsvRows(
+        rows: List<ExportRow>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String {
         // The 備註 column only exists when at least one row in
         // this export actually has a note (v1.0.52): an export of
         // note-less entries stays byte-identical to the old shape.
@@ -126,15 +147,15 @@ object HistoryExport {
         // TXT export deliberately has none (its readers detect
         // UTF-8, and a stray BOM can surface as a glyph there).
         sb.append('\uFEFF')
-        sb.append("類型,格式,內容,時間,收藏")
-        if (withNotes) sb.append(",備註")
+        sb.append(tr("類型,格式,內容,時間,收藏", language))
+        if (withNotes) sb.append(tr(",備註", language))
         sb.append('\n')
         for (row in rows) {
-            sb.append(csvCell(kindLabel(row.kind))).append(',')
-                .append(csvCell(FormatNames.displayName(row.format))).append(',')
+            sb.append(csvCell(kindLabel(row.kind, language))).append(',')
+                .append(csvCell(FormatNames.displayName(row.format, language))).append(',')
                 .append(csvCell(row.content)).append(',')
                 .append(csvCell(timeText(row.timestamp))).append(',')
-                .append(csvCell(if (row.favorite) "是" else "否"))
+                .append(csvCell(if (row.favorite) tr("是", language) else tr("否", language)))
             if (withNotes) {
                 sb.append(',').append(csvCell(row.note))
             }
@@ -144,24 +165,31 @@ object HistoryExport {
     }
 
     /** Human-readable TXT: one block per entry. */
-    fun formatTxt(entries: List<HistoryEntry>): String =
-        formatTxtRows(rowsOf(entries), txtHeader(entries.size))
+    fun formatTxt(
+        entries: List<HistoryEntry>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String =
+        formatTxtRows(rowsOf(entries), txtHeader(entries.size, language), language)
 
-    fun formatTxtRows(rows: List<ExportRow>, header: String): String {
+    fun formatTxtRows(
+        rows: List<ExportRow>,
+        header: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String {
         val sb = StringBuilder()
         sb.append(header).append('\n')
         for (row in rows) {
             sb.append("\n———\n")
-            sb.append("類型：").append(kindLabel(row.kind))
-                .append(" · ").append(FormatNames.displayName(row.format))
+            sb.append(tr("類型：", language)).append(kindLabel(row.kind, language))
+                .append(" · ").append(FormatNames.displayName(row.format, language))
                 .append(" · ").append(timeText(row.timestamp))
-            if (row.favorite) sb.append(" · 已收藏")
+            if (row.favorite) sb.append(tr(" · 已收藏", language))
             sb.append('\n')
             sb.append(row.content).append('\n')
             // A note rides right under its content (v1.0.52);
             // note-less blocks stay byte-identical to before.
             if (row.note.isNotBlank()) {
-                sb.append("備註：").append(row.note).append('\n')
+                sb.append(tr("備註：", language)).append(row.note).append('\n')
             }
         }
         return sb.toString()

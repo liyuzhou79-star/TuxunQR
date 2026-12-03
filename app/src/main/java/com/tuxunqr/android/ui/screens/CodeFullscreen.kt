@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +48,7 @@ import androidx.compose.ui.window.DialogProperties
  */
 @Composable
 fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var fullscreen by remember { mutableStateOf(false) }
     Column {
@@ -62,8 +65,8 @@ fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
                     // action, mirroring the visible hint line
                     // under the card.
                     contentDescription =
-                        if (wide) "生成的條碼，點按放大查看"
-                        else "生成的 QR 碼，點按放大查看"
+                        if (wide) tr("生成的條碼，點按放大查看", lang)
+                        else tr("生成的 QR 碼，點按放大查看", lang)
                 }
             } else {
                 Modifier
@@ -73,7 +76,7 @@ fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
         }
         if (bitmap != null) {
             Text(
-                "點圖可放大查看",
+                tr("點圖可放大查看", lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -89,6 +92,7 @@ fun ZoomableCodeCard(bitmap: Bitmap?, wide: Boolean = false) {
 /** Fullscreen code viewer: pinch to zoom, drag to pan, double-tap resets. */
 @Composable
 fun CodeFullscreenDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
+    val lang = LocalAppLanguage.current
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(
@@ -100,7 +104,7 @@ fun CodeFullscreenDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
         ) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = "放大查看碼圖",
+                contentDescription = tr("放大查看碼圖", lang),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(24.dp)
@@ -131,12 +135,12 @@ fun CodeFullscreenDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
             ) {
                 Icon(
                     Icons.Filled.Close,
-                    contentDescription = "關閉",
+                    contentDescription = tr("關閉", lang),
                     tint = Color.White
                 )
             }
             Text(
-                "雙指捏合縮放，拖動查看，雙擊恢復",
+                tr("雙指捏合縮放，拖動查看，雙擊恢復", lang),
                 color = Color.White,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,

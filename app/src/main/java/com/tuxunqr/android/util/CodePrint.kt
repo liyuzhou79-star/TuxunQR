@@ -1,5 +1,7 @@
 package com.tuxunqr.android.util
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -25,14 +27,18 @@ import java.io.FileOutputStream
  */
 object CodePrint {
 
-    fun print(context: Context, bitmap: Bitmap): Boolean {
+    fun print(
+        context: Context,
+        bitmap: Bitmap,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Boolean {
         return try {
             val manager =
                 context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
                     ?: return false
             val jobName = FileNames.codeImageFileName(System.currentTimeMillis())
                 .removeSuffix(".png")
-            manager.print(jobName, CodePrintAdapter(bitmap, jobName), null)
+            manager.print(jobName, CodePrintAdapter(bitmap, jobName, language), null)
             true
         } catch (e: Exception) {
             false
@@ -42,7 +48,8 @@ object CodePrint {
 
 private class CodePrintAdapter(
     private val bitmap: Bitmap,
-    private val jobName: String
+    private val jobName: String,
+    private val language: String = LanguageLogic.TRADITIONAL
 ) : PrintDocumentAdapter() {
 
     private var pageHeight = 0
@@ -69,7 +76,7 @@ private class CodePrintAdapter(
                 .build()
             callback.onLayoutFinished(info, true)
         } catch (e: Exception) {
-            callback.onLayoutFailed("排版失敗")
+            callback.onLayoutFailed(tr("排版失敗", language))
         }
     }
 
@@ -104,7 +111,7 @@ private class CodePrintAdapter(
             }
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
         } catch (e: Exception) {
-            callback.onWriteFailed("寫入失敗")
+            callback.onWriteFailed(tr("寫入失敗", language))
         } finally {
             document.close()
         }

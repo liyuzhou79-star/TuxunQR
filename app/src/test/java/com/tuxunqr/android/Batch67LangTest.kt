@@ -2,15 +2,30 @@ package com.tuxunqr.android
 
 import com.tuxunqr.android.data.AppStrings
 import com.tuxunqr.android.data.FullBackup
+import com.tuxunqr.android.data.HistoryEntry
+import com.tuxunqr.android.data.HistoryExport
+import com.tuxunqr.android.data.HistorySearchLogic
 import com.tuxunqr.android.data.LanguageLogic
 import com.tuxunqr.android.data.SettingsSnapshot
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.qr.BarcodeLogic
+import com.tuxunqr.android.qr.BarcodeValidation
+import com.tuxunqr.android.qr.BatchGenerateLogic
+import com.tuxunqr.android.qr.ClipboardLogic
+import com.tuxunqr.android.qr.CreateValidation
 import com.tuxunqr.android.qr.FormatNames
+import com.tuxunqr.android.qr.Gs1CheckDigit
+import com.tuxunqr.android.qr.Gs1Prefix
+import com.tuxunqr.android.qr.LoginAuthLogic
+import com.tuxunqr.android.qr.MedicalCodeLogic
+import com.tuxunqr.android.qr.PaymentCodeLogic
 import com.tuxunqr.android.qr.ResultCardLogic
 import com.tuxunqr.android.qr.ScanContent
 import com.tuxunqr.android.qr.ScanHintLogic
+import com.tuxunqr.android.qr.ScanInfoLogic
 import com.tuxunqr.android.qr.ShareTextLogic
+import com.tuxunqr.android.qr.UrlParts
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -274,6 +289,320 @@ class Batch67LangTest {
         assertEquals(
             "WiFi\n名稱：HomeNet\n密碼：secret\n加密：WPA",
             ShareTextLogic.textFor(wifi, "QR_CODE", "")
+        )
+    }
+
+
+    // ---- v1.0.204: the rest of the pages -------------------------
+
+    @Test
+    fun tableHas836Keys() {
+        // 838 raw literals collapse to 836 templates: the three
+        // "${...} 條" spellings share one "%s 條" template, and
+        // "註冊地 $it" / "註冊地 %s" share one "註冊地 %s".
+        assertEquals(836, AppStrings.TABLE.size)
+    }
+
+    @Test
+    fun everyTemplateFormatsCleanly() {
+        // A template whose literal % was not escaped as %% blows
+        // up String.format at the call site (v1.0.204 caught the
+        // Code 39 one this way). Every template must survive a
+        // format pass in both languages.
+        for ((key, pair) in AppStrings.TABLE) {
+            val sCount = Regex("(?<!%)%s").findAll(key).count()
+            val dCount = Regex("(?<!%)%d").findAll(key).count()
+            if (sCount == 0 && dCount == 0) continue
+            val args = Array<Any?>(sCount + dCount) { i ->
+                if (i < sCount) "x" else 3
+            }
+            for (language in listOf(
+                LanguageLogic.SIMPLIFIED, LanguageLogic.ENGLISH
+            )) {
+                val text = tr(key, language)
+                val formatted = text.format(*args)
+                assertFalse("unformatted %s left in $key", "%s" in formatted)
+                assertFalse("unformatted %d left in $key", "%d" in formatted)
+            }
+        }
+    }
+
+    @Test
+    fun gs1CountryNamesTranslate() {
+        assertEquals(
+            "China",
+            Gs1Prefix.registrationPlace("EAN_13", "6901234567890", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "中国",
+            Gs1Prefix.registrationPlace("EAN_13", "6901234567890", LanguageLogic.SIMPLIFIED)
+        )
+        assertEquals(
+            "日本",
+            Gs1Prefix.registrationPlace("EAN_13", "4901234567890", LanguageLogic.SIMPLIFIED)
+        )
+        assertEquals(
+            "United States",
+            Gs1Prefix.registrationPlace("EAN_13", "0012345678905", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Books (ISBN)",
+            Gs1Prefix.specialKind("EAN_13", "9781234567890", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Registered in China",
+            Gs1Prefix.historySuffix("EAN_13", "6901234567890", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "注册地 中国",
+            Gs1Prefix.historySuffix("EAN_13", "6901234567890", LanguageLogic.SIMPLIFIED)
+        )
+        // Traditional callers (no language arg) are unchanged.
+        assertEquals(
+            "中國",
+            Gs1Prefix.registrationPlace("EAN_13", "6901234567890")
+        )
+    }
+
+    @Test
+    fun historySuffixesInEnglish() {
+        assertEquals(
+            "WeChat payment code",
+            PaymentCodeLogic.historySuffix("wxp://f2f0", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "微信收款码",
+            PaymentCodeLogic.historySuffix("wxp://f2f0", LanguageLogic.SIMPLIFIED)
+        )
+        assertEquals(
+            "Drug traceability code",
+            MedicalCodeLogic.kindLabel(
+                MedicalCodeLogic.Kind.DRUG_TRACE, LanguageLogic.ENGLISH
+            )
+        )
+        assertEquals(
+            "Medical device UDI",
+            MedicalCodeLogic.kindLabel(
+                MedicalCodeLogic.Kind.GS1_UDI, LanguageLogic.ENGLISH
+            )
+        )
+        assertEquals(
+            "Login authorisation code · WeChat",
+            LoginAuthLogic.historySuffix(
+                "https://login.weixin.qq.com/l/abc123", LanguageLogic.ENGLISH
+            )
+        )
+        assertEquals(
+            listOf(
+                "WeChat", "QQ", "Discord", "Telegram", "Bilibili",
+                "miHoYo", "WhatsApp", "Steam", "NetEase Cloud Music"
+            ),
+            LoginAuthLogic.platformNames(LanguageLogic.ENGLISH)
+        )
+    }
+
+    @Test
+    fun englishSearchFindsByTranslatedLabels() {
+        val url = HistoryEntry(
+            1L, HistoryEntry.KIND_SCAN, "https://example.com", "QR_CODE", 0L
+        )
+        assertTrue(HistorySearchLogic.matches(url, "link", LanguageLogic.ENGLISH))
+        assertTrue(HistorySearchLogic.matches(url, "連結", LanguageLogic.TRADITIONAL))
+        assertFalse(HistorySearchLogic.matches(url, "link", LanguageLogic.TRADITIONAL))
+        assertTrue("Link" in HistorySearchLogic.typeLabels(url, LanguageLogic.ENGLISH))
+        val barcode = HistoryEntry(
+            2L, HistoryEntry.KIND_SCAN, "6901234567890", "EAN_13", 0L
+        )
+        assertTrue(
+            HistorySearchLogic.matches(barcode, "barcode", LanguageLogic.ENGLISH)
+        )
+        assertTrue(
+            HistorySearchLogic.matches(barcode, "條碼", LanguageLogic.TRADITIONAL)
+        )
+        val login = HistoryEntry(
+            3L, HistoryEntry.KIND_SCAN,
+            "https://login.weixin.qq.com/l/abc123", "QR_CODE", 0L
+        )
+        assertTrue(
+            HistorySearchLogic.matches(login, "WeChat", LanguageLogic.ENGLISH)
+        )
+        assertTrue(
+            HistorySearchLogic.matches(login, "微信", LanguageLogic.TRADITIONAL)
+        )
+        // The label list itself is translated, not just the gate.
+        assertTrue(
+            "Barcode" in HistorySearchLogic.allTypeLabels(LanguageLogic.ENGLISH)
+        )
+        assertTrue(
+            "条码" in HistorySearchLogic.allTypeLabels(LanguageLogic.SIMPLIFIED)
+        )
+    }
+
+    @Test
+    fun exportHeadersInEnglish() {
+        val entry = HistoryEntry(
+            1L, HistoryEntry.KIND_SCAN, "https://example.com", "QR_CODE", 0L
+        )
+        val csv = HistoryExport.formatCsv(listOf(entry), LanguageLogic.ENGLISH)
+        assertTrue(csv.startsWith("\uFEFFType,Format,Content,Time,Favorite\n"))
+        assertTrue("\"Scan\"" in csv)
+        assertTrue("\"QR code\"" in csv)
+        assertEquals(
+            "TuxunQR history (2 items)",
+            HistoryExport.txtHeader(2, LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "TuxunQR 历史记录（共 2 条）",
+            HistoryExport.txtHeader(2, LanguageLogic.SIMPLIFIED)
+        )
+        // Traditional callers (no language arg) are unchanged.
+        assertTrue(
+            HistoryExport.formatCsv(listOf(entry)).startsWith(
+                "\uFEFF類型,格式,內容,時間,收藏\n"
+            )
+        )
+    }
+
+    @Test
+    fun barcodeValidationInEnglish() {
+        val digits = BarcodeLogic.validate("EAN_13", "12a", LanguageLogic.ENGLISH)
+        assertEquals(
+            BarcodeValidation.Error("EAN-13 takes digits only"), digits
+        )
+        val length = BarcodeLogic.validate("EAN_13", "123", LanguageLogic.ENGLISH)
+        assertEquals(
+            BarcodeValidation.Error(
+                "Enter 12 digits (the check digit is added for you) " +
+                    "or the full 13. You entered 3."
+            ),
+            length
+        )
+        val base = "690123456789"
+        val expected = BarcodeLogic.ean13CheckDigit(base)
+        val valid = BarcodeLogic.validate("EAN_13", base + expected, LanguageLogic.ENGLISH)
+        assertTrue(valid is BarcodeValidation.Ok)
+        val wrongDigit = (expected + 1) % 10
+        val wrong = BarcodeLogic.validate(
+            "EAN_13", base + wrongDigit, LanguageLogic.ENGLISH
+        )
+        assertEquals(
+            BarcodeValidation.Error(
+                "The last check digit is wrong — from the first 12 digits " +
+                    "you entered, it should be $expected"
+            ),
+            wrong
+        )
+        // Code 39 uppercases the input first, so the refused
+        // character in the message is the uppercased É.
+        val code39 = BarcodeLogic.validate("CODE_39", "abc\u00e9", LanguageLogic.ENGLISH)
+        assertEquals(
+            BarcodeValidation.Error(
+                "Code 39 doesn't support the character \"\u00c9\". Use uppercase " +
+                    "letters, digits and - . space $ / + % only"
+            ),
+            code39
+        )
+        // Traditional callers (no language arg) are unchanged.
+        assertEquals(
+            BarcodeValidation.Error("EAN-13 只能填數字"),
+            BarcodeLogic.validate("EAN_13", "12a")
+        )
+        assertEquals(
+            BarcodeValidation.Error("先填內容再生成"),
+            BarcodeLogic.validate("CODE_128", "   ")
+        )
+    }
+
+    @Test
+    fun clipboardMessagesInEnglish() {
+        assertEquals(
+            "No QR code or barcode in this picture — try a clearer one",
+            ClipboardLogic.noCodeMessage(LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Can't read this picture — save it to your gallery first, " +
+                "then import it from there",
+            ClipboardLogic.unreadableMessage(LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Recognize pictures in the clipboard",
+            ClipboardLogic.labelFor(ClipboardLogic.Kind.IMAGE, LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "从剪贴板制作",
+            ClipboardLogic.labelFor(ClipboardLogic.Kind.TEXT, LanguageLogic.SIMPLIFIED)
+        )
+        assertEquals(
+            "剪貼板沒有文字或圖片",
+            ClipboardLogic.labelFor(ClipboardLogic.Kind.NONE)
+        )
+    }
+
+    @Test
+    fun createHintsInEnglish() {
+        val hints = CreateValidation.hintsFor(
+            "URL", emptyMap(), LanguageLogic.ENGLISH
+        )
+        assertEquals(1, hints.size)
+        assertEquals(
+            "No need to type https:// — it's added when the code is made",
+            hints.first().message
+        )
+        assertFalse(hints.first().error)
+    }
+
+    @Test
+    fun scanInfoAndUrlLinesInEnglish() {
+        assertEquals(
+            listOf("Protocol" to "https", "Domain" to "example.com"),
+            UrlParts.cardLines("https://example.com", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Unencrypted connection",
+            UrlParts.historyWarning("QR_CODE", "http://example.com", LanguageLogic.ENGLISH)
+        )
+        val base = "690123456789"
+        val expected = BarcodeLogic.ean13CheckDigit(base)
+        assertEquals(
+            "Checked",
+            Gs1CheckDigit.cardValue("EAN_13", base + expected, LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "Doesn't match — it may be misread (it should be $expected)",
+            Gs1CheckDigit.cardValue(
+                "EAN_13", base + (expected + 1) % 10, LanguageLogic.ENGLISH
+            )
+        )
+        assertEquals(
+            listOf(
+                "Error correction level" to "M (survives about 15% damage)",
+                "Decode repair" to "Fixed 3 errors"
+            ),
+            ScanInfoLogic.displayLines(
+                "QR_CODE",
+                mapOf("ERROR_CORRECTION_LEVEL" to "M", "ERRORS_CORRECTED" to "3"),
+                LanguageLogic.ENGLISH
+            )
+        )
+    }
+
+    @Test
+    fun batchPlanErrorsInEnglish() {
+        val failed = BatchGenerateLogic.plan(
+            listOf("12a"), "EAN_13", LanguageLogic.ENGLISH
+        ).first()
+        assertEquals(
+            BatchGenerateLogic.Planned.Failed("12a", "EAN-13 takes digits only"),
+            failed
+        )
+        val ok = BatchGenerateLogic.plan(
+            listOf("690123456789"), "EAN_13", LanguageLogic.ENGLISH
+        ).first()
+        assertTrue(ok is BatchGenerateLogic.Planned.Ok)
+        // Traditional callers (no language arg) are unchanged.
+        assertEquals(
+            BatchGenerateLogic.Planned.Failed("12a", "EAN-13 只能填數字"),
+            BatchGenerateLogic.plan(listOf("12a"), "EAN_13").first()
         )
     }
 

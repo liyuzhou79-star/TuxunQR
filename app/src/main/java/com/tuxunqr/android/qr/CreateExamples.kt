@@ -1,5 +1,7 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import com.tuxunqr.android.data.CreateDraft
 
 /**
@@ -25,7 +27,12 @@ object CreateExamples {
      * them from today's date so the example is never in the past.
      * Unknown type names fall back to the text example.
      */
-    fun forType(typeName: String, eventStart: String, eventEnd: String): CreateDraft =
+    fun forType(
+        typeName: String,
+        eventStart: String,
+        eventEnd: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): CreateDraft =
         when (typeName) {
             "URL" -> CreateDraft(
                 type = "URL",
@@ -39,10 +46,10 @@ object CreateExamples {
             )
             "CONTACT" -> CreateDraft(
                 type = "CONTACT",
-                name = "範例 · 小明",
+                name = tr("範例 · 小明", language),
                 phone = "0912-345-678",
                 email = "ming@example.com",
-                org = "範例公司"
+                org = tr("範例公司", language)
             )
             "PHONE" -> CreateDraft(
                 type = "PHONE",
@@ -51,12 +58,12 @@ object CreateExamples {
             "EMAIL" -> CreateDraft(
                 type = "EMAIL",
                 mailAddress = "hello@example.com",
-                mailSubject = "範例主題"
+                mailSubject = tr("範例主題", language)
             )
             "SMS" -> CreateDraft(
                 type = "SMS",
                 smsNumber = "0912-345-678",
-                smsBody = "這是一條範例短信內容。"
+                smsBody = tr("這是一條範例短信內容。", language)
             )
             "LOCATION" -> CreateDraft(
                 type = "LOCATION",
@@ -65,11 +72,11 @@ object CreateExamples {
             )
             "EVENT" -> CreateDraft(
                 type = "EVENT",
-                eventTitle = "範例活動",
+                eventTitle = tr("範例活動", language),
                 eventStart = eventStart,
                 eventEnd = eventEnd,
-                eventLocation = "範例地點",
-                eventDescription = "這是一個範例事件，改成你自己的安排。"
+                eventLocation = tr("範例地點", language),
+                eventDescription = tr("這是一個範例事件，改成你自己的安排。", language)
             )
             "BARCODE" -> CreateDraft(
                 type = "BARCODE",
@@ -78,7 +85,7 @@ object CreateExamples {
             )
             else -> CreateDraft(
                 type = "TEXT",
-                text = "你好，這是 TuxunQR 的範例文字，改成你自己的內容就能生成。"
+                text = tr("你好，這是 TuxunQR 的範例文字，改成你自己的內容就能生成。", language)
             )
         }
 }

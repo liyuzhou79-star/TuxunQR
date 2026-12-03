@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -66,7 +68,8 @@ fun MoreScreen(
     favoritesCount: Int = 0,
     onFavorites: () -> Unit = {}
 ) {
-    Scaffold(topBar = { BackTopBar("更多功能", onBack) }) { padding ->
+    val lang = LocalAppLanguage.current
+    Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -75,20 +78,20 @@ fun MoreScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MoreEntry(Icons.Filled.Apps, "功能導覽", "主要功能都在這裡，能直達的點一下就過去", onGuide)
-            MoreEntry(Icons.Filled.History, "歷史記錄", "掃過和做過的都在這裡，可搜、可刪、可導出", onHistory)
+            MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide)
+            MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory)
             MoreEntry(
                 Icons.Filled.Star,
-                "我的收藏",
+                tr("我的收藏", lang),
                 if (favoritesCount > 0) {
-                    "收藏的 $favoritesCount 條都在這裡"
+                    tr("收藏的 %s 條都在這裡", lang).format(favoritesCount)
                 } else {
-                    "還沒有收藏，點歷史記錄裡的星標就能收進來"
+                    tr("還沒有收藏，點歷史記錄裡的星標就能收進來", lang)
                 },
                 onFavorites
             )
-            MoreEntry(Icons.Filled.Settings, "設置", "掃描、製作、外觀、數據、權限，都分好組了", onSettings)
-            MoreEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
+            MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("掃描、製作、外觀、數據、權限，都分好組了", lang), onSettings)
+            MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
         }
     }
 }
@@ -133,8 +136,9 @@ fun ThemesScreen(
         com.tuxunqr.android.data.AppearanceLogic.SYSTEM,
     onAppearanceMode: (String) -> Unit = {}
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    Scaffold(topBar = { BackTopBar("主題", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("主題", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -143,7 +147,7 @@ fun ThemesScreen(
                 .padding(16.dp)
         ) {
             Text(
-                "點一下就換，整個 App 立刻跟著變。",
+                tr("點一下就換，整個 App 立刻跟著變。", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -152,18 +156,18 @@ fun ThemesScreen(
             // pin light / dark. Same radio-row shape as the
             // settings pages; a tap applies at once.
             Text(
-                "外觀模式",
+                tr("外觀模式", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(4.dp))
             listOf(
                 com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
-                    ("跟隨系統" to "跟著手機的深色模式走"),
+                    (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
                 com.tuxunqr.android.data.AppearanceLogic.LIGHT to
-                    ("淺色" to "一直用淺色"),
+                    (tr("淺色", lang) to tr("一直用淺色", lang)),
                 com.tuxunqr.android.data.AppearanceLogic.DARK to
-                    ("深色" to "一直用深色")
+                    (tr("深色", lang) to tr("一直用深色", lang))
             ).forEach { (value, texts) ->
                 ListItem(
                     headlineContent = { Text(texts.first) },
@@ -186,7 +190,7 @@ fun ThemesScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "主題色",
+                tr("主題色", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -225,7 +229,8 @@ fun ThemesScreen(
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
-    Scaffold(topBar = { BackTopBar("關於", onBack) }) { padding ->
+    val lang = LocalAppLanguage.current
+    Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -244,7 +249,7 @@ fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。",
+                tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -252,18 +257,18 @@ fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
             Spacer(Modifier.height(24.dp))
             MoreEntry(
                 Icons.Filled.HelpOutline,
-                "常見問題",
-                "用之前先看看，常見的小問題都在這裡",
+                tr("常見問題", lang),
+                tr("用之前先看看，常見的小問題都在這裡", lang),
                 onFaq
             )
             Spacer(Modifier.height(24.dp))
             ChangelogVersionCard(
                 entry = com.tuxunqr.android.data.Changelog.current(),
-                heading = "更新記錄 · v${BuildConfig.VERSION_NAME}"
+                heading = tr("更新記錄 · v%s", lang).format(BuildConfig.VERSION_NAME)
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                "以前的版本",
+                tr("以前的版本", lang),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
@@ -277,8 +282,8 @@ fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
             HorizontalDivider()
             Spacer(Modifier.height(16.dp))
             Text(
-                "開源許可：本 App 以 GPLv3 發布；掃碼與生成使用 ZXing（Apache 2.0），相機使用 CameraX。\n" +
-                    "源代碼：github.com/liyuzhou79-star/TuxunQR",
+                tr("開源許可：本 App 以 GPLv3 發布；掃碼與生成使用 ZXing（Apache 2.0），相機使用 CameraX。\n", lang) +
+                    tr("源代碼：github.com/liyuzhou79-star/TuxunQR", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -300,6 +305,7 @@ private fun ChangelogVersionCard(
     entry: com.tuxunqr.android.data.ChangelogEntry,
     heading: String
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember(entry.version) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
@@ -332,7 +338,7 @@ private fun ChangelogVersionCard(
                     .semantics(mergeDescendants = true) {
                         contentDescription =
                             heading +
-                                if (expanded) "，已展開" else "，已收起"
+                                if (expanded) tr("，已展開", lang) else tr("，已收起", lang)
                     },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {

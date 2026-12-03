@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +51,8 @@ fun FeatureGuideScreen(
     onBack: () -> Unit,
     onTarget: (String) -> Unit
 ) {
-    Scaffold(topBar = { BackTopBar("功能導覽", onBack) }) { padding ->
+    val lang = LocalAppLanguage.current
+    Scaffold(topBar = { BackTopBar(tr("功能導覽", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -59,7 +62,7 @@ fun FeatureGuideScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "主要功能都在這裡，能直達的點一下就過去。",
+                tr("主要功能都在這裡，能直達的點一下就過去。", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -89,6 +92,7 @@ private fun GuideEntryCard(
     icon: ImageVector,
     onTarget: (String) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val target = entry.target
     val colors = CardDefaults.cardColors(
@@ -105,7 +109,7 @@ private fun GuideEntryCard(
                 {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "前往${entry.title}"
+                        contentDescription = tr("前往%s", lang).format(entry.title)
                     )
                 }
             } else {

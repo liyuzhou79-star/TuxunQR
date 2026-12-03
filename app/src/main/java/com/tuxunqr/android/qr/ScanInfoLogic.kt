@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * The result page's 「掃描資訊」 (scan info) lines (v1.0.85):
  * what the decoder itself reported about this decode, mapped
@@ -24,43 +27,68 @@ package com.tuxunqr.android.qr
 object ScanInfoLogic {
 
     /** Ordered (label, value) lines for the scan-info card. */
-    fun displayLines(format: String?, metadata: Map<String, String>): List<Pair<String, String>> {
+    fun displayLines(
+        format: String?,
+        metadata: Map<String, String>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<Pair<String, String>> {
         if (metadata.isEmpty()) return emptyList()
         return buildList {
-            ecLevelLine(format, metadata["ERROR_CORRECTION_LEVEL"])?.let { add(it) }
+            ecLevelLine(format, metadata["ERROR_CORRECTION_LEVEL"], language)
+                ?.let { add(it) }
             metadata["UPC_EAN_EXTENSION"]?.takeIf { it.isNotBlank() }?.let {
-                add("附加碼" to it)
+                add(tr("附加碼", language) to it)
             }
-            repairedLine("修復了 %d 處錯誤", metadata["ERRORS_CORRECTED"])?.let { add(it) }
-            repairedLine("修復了 %d 處擦除", metadata["ERASURES_CORRECTED"])?.let { add(it) }
+            repairedLine(
+                tr("修復了 %d 處錯誤", language),
+                metadata["ERRORS_CORRECTED"],
+                language
+            )?.let { add(it) }
+            repairedLine(
+                tr("修復了 %d 處擦除", language),
+                metadata["ERASURES_CORRECTED"],
+                language
+            )?.let { add(it) }
         }
     }
 
-    private fun ecLevelLine(format: String?, raw: String?): Pair<String, String>? {
+    private fun ecLevelLine(
+        format: String?,
+        raw: String?,
+        language: String
+    ): Pair<String, String>? {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val shown = when (format) {
             "QR_CODE" -> when (value) {
                 // The commonly quoted damage tolerance of each
                 // QR error-correction level.
-                "L" -> "L（約耐 7% 損傷）"
-                "M" -> "M（約耐 15% 損傷）"
-                "Q" -> "Q（約耐 25% 損傷）"
-                "H" -> "H（約耐 30% 損傷）"
+                "L" -> tr("L（約耐 7% 損傷）", language)
+                "M" -> tr("M（約耐 15% 損傷）", language)
+                "Q" -> tr("Q（約耐 25% 損傷）", language)
+                "H" -> tr("H（約耐 30% 損傷）", language)
                 else -> return null
             }
             "AZTEC" -> if (value.endsWith("%")) value else return null
             "PDF_417" -> {
                 val level = value.toIntOrNull()
-                if (level != null && level in 0..8) "第 $level 級" else return null
+                if (level != null && level in 0..8) {
+                    tr("第 %s 級", language).format(level)
+                } else {
+                    return null
+                }
             }
             else -> return null
         }
-        return "糾錯等級" to shown
+        return tr("糾錯等級", language) to shown
     }
 
-    private fun repairedLine(template: String, raw: String?): Pair<String, String>? {
+    private fun repairedLine(
+        template: String,
+        raw: String?,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Pair<String, String>? {
         val count = raw?.trim()?.toIntOrNull() ?: return null
         if (count <= 0) return null
-        return "解碼修復" to template.format(count)
+        return tr("解碼修復", language) to template.format(count)
     }
 }

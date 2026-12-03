@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,7 @@ fun ThemePickScreen(
     onPick: (ThemeChoice) -> Unit,
     onDone: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -40,10 +43,10 @@ fun ThemePickScreen(
         Spacer(Modifier.height(24.dp))
         AppIconImage(88.dp)
         Spacer(Modifier.height(16.dp))
-        Text("歡迎使用 TuxunQR", style = MaterialTheme.typography.headlineLarge)
+        Text(tr("歡迎使用 TuxunQR", lang), style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            "先選一個你喜歡的主題色，之後在設置裡隨時能換。",
+            tr("先選一個你喜歡的主題色，之後在設置裡隨時能換。", lang),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -84,7 +87,7 @@ fun ThemePickScreen(
                 .heightIn(min = 56.dp),
             shape = MaterialTheme.shapes.extraLarge
         ) {
-            Text("開始使用", style = MaterialTheme.typography.titleMedium)
+            Text(tr("開始使用", lang), style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(24.dp))
     }

@@ -1,5 +1,7 @@
 package com.tuxunqr.android.util
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -94,14 +96,19 @@ object Actions {
         }
     }
 
-    fun shareText(context: Context, text: String) {
+    fun shareText(
+        context: Context,
+        text: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ) {
         try {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)
             }
             context.startActivity(
-                Intent.createChooser(intent, "分享").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent.createChooser(intent, tr("分享", language))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (e: Exception) {
             // no receiver available; the user still has copy
@@ -290,18 +297,24 @@ object Actions {
      * up the pending row and report a plain-language reason — nothing
      * fails silently any more.
      */
-    fun saveBitmapToDownloads(context: Context, bitmap: Bitmap, fileName: String): SaveImageResult {
+    fun saveBitmapToDownloads(
+        context: Context,
+        bitmap: Bitmap,
+        fileName: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): SaveImageResult {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveViaMediaStoreDownloads(context, bitmap, fileName)
+            saveViaMediaStoreDownloads(context, bitmap, fileName, language)
         } else {
-            saveViaLegacyDownloads(bitmap, fileName)
+            saveViaLegacyDownloads(bitmap, fileName, language)
         }
     }
 
     private fun saveViaMediaStoreDownloads(
         context: Context,
         bitmap: Bitmap,
-        fileName: String
+        fileName: String,
+        language: String = LanguageLogic.TRADITIONAL
     ): SaveImageResult {
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -315,7 +328,9 @@ object Actions {
             resolver.insert(collection, values)
         } catch (e: Exception) {
             null
-        } ?: return SaveImageResult.Failed("系統下載目錄沒能新建文件，可能存儲不可用")
+        } ?: return SaveImageResult.Failed(
+            tr("系統下載目錄沒能新建文件，可能存儲不可用", language)
+        )
 
         var stream: OutputStream? = null
         return try {
@@ -324,13 +339,13 @@ object Actions {
             stream?.flush()
             if (!written) {
                 resolver.delete(uri, null, null)
-                return SaveImageResult.Failed("圖片寫不進去，可能是存儲空間不足")
+                return SaveImageResult.Failed(tr("圖片寫不進去，可能是存儲空間不足", language))
             }
             // Verify the row really holds data before publishing it.
             val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
             if (size <= 0L) {
                 resolver.delete(uri, null, null)
-                return SaveImageResult.Failed("保存後沒找到文件內容，請再試一次")
+                return SaveImageResult.Failed(tr("保存後沒找到文件內容，請再試一次", language))
             }
             val publish = ContentValues().apply {
                 put(MediaStore.Downloads.IS_PENDING, 0)
@@ -343,7 +358,11 @@ object Actions {
             } catch (ignored: Exception) {
                 // best effort cleanup of the pending row
             }
-            SaveImageResult.Failed("保存失敗：${e.message ?: "系統沒回應"}")
+            SaveImageResult.Failed(
+                tr("保存失敗：%s", language).format(
+                    e.message ?: tr("系統沒回應", language)
+                )
+            )
         } finally {
             try {
                 stream?.close()
@@ -354,7 +373,11 @@ object Actions {
     }
 
     @Suppress("DEPRECATION")
-    private fun saveViaLegacyDownloads(bitmap: Bitmap, fileName: String): SaveImageResult {
+    private fun saveViaLegacyDownloads(
+        bitmap: Bitmap,
+        fileName: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): SaveImageResult {
         // API 28 and below only — unreachable while minSdk is 29,
         // kept purely as a safety net in case minSdk ever drops.
         // The matching WRITE_EXTERNAL_STORAGE declaration was removed
@@ -371,17 +394,21 @@ object Actions {
             val file = File(dir, fileName)
             file.outputStream().use { out ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
-                    return SaveImageResult.Failed("圖片寫不進去，可能是存儲空間不足")
+                    return SaveImageResult.Failed(tr("圖片寫不進去，可能是存儲空間不足", language))
                 }
             }
             if (file.length() <= 0L) {
                 file.delete()
-                SaveImageResult.Failed("保存後沒找到文件內容，請再試一次")
+                SaveImageResult.Failed(tr("保存後沒找到文件內容，請再試一次", language))
             } else {
                 SaveImageResult.Ok(fileName)
             }
         } catch (e: Exception) {
-            SaveImageResult.Failed("保存失敗：${e.message ?: "系統沒回應"}")
+            SaveImageResult.Failed(
+                tr("保存失敗：%s", language).format(
+                    e.message ?: tr("系統沒回應", language)
+                )
+            )
         }
     }
 
@@ -495,7 +522,11 @@ object Actions {
      * BatchShareLogic. All-or-nothing: if any image fails to write,
      * nothing is sent and the caller hears false.
      */
-    fun shareBitmaps(context: Context, bitmaps: List<Bitmap>): Boolean {
+    fun shareBitmaps(
+        context: Context,
+        bitmaps: List<Bitmap>,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Boolean {
         if (bitmaps.isEmpty()) return false
         return try {
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
@@ -523,7 +554,7 @@ object Actions {
                 }
             }
             context.startActivity(
-                Intent.createChooser(intent, "分享 QR 碼")
+                Intent.createChooser(intent, tr("分享 QR 碼", language))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             true
@@ -537,7 +568,11 @@ object Actions {
      * Returns false when anything along the way fails (cache write,
      * provider, no receiver) instead of letting it crash the caller.
      */
-    fun shareBitmap(context: Context, bitmap: Bitmap): Boolean {
+    fun shareBitmap(
+        context: Context,
+        bitmap: Bitmap,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Boolean {
         return try {
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
             val file = File(dir, "tuxunqr-${System.currentTimeMillis()}.png")
@@ -554,7 +589,7 @@ object Actions {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(
-                Intent.createChooser(intent, "分享 QR 碼")
+                Intent.createChooser(intent, tr("分享 QR 碼", language))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             true

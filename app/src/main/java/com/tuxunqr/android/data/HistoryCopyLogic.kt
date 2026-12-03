@@ -31,12 +31,15 @@ import com.tuxunqr.android.qr.classifyContent
  */
 object HistoryCopyLogic {
 
-    fun textFor(entry: HistoryEntry): String {
+    fun textFor(
+        entry: HistoryEntry,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String {
         val content = classifyContent(entry.content, entry.format)
         return if (content is ScanContent.Encrypted) {
             entry.content
         } else {
-            ShareTextLogic.textFor(content, entry.format, entry.note)
+            ShareTextLogic.textFor(content, entry.format, entry.note, language)
         }
     }
 

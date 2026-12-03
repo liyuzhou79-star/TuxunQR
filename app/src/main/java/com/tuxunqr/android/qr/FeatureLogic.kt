@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.LanguageLogic
+import com.tuxunqr.android.data.tr
+
 /**
  * Pure-JVM helpers for v1.0.1 features: 1D barcode input validation,
  * continuous-scan de-duplication and feedback throttling. No Android
@@ -38,18 +41,22 @@ object BarcodeLogic {
      * in validation for the other seven. validate answers "can
      * this be encoded"; SUPPORTED answers "what the form offers".
      */
-    fun validate(format: String, input: String): BarcodeValidation = when (format) {
-        "EAN_13" -> validateEan13(input.trim())
-        "EAN_8" -> validateEan8(input.trim())
-        "UPC_A" -> validateUpcA(input.trim())
-        "UPC_E" -> validateUpcE(input.trim())
-        "CODE_39" -> validateCode39(input)
-        "CODE_93" -> validateCode93(input)
-        "CODE_128" -> validateCode128(input)
-        "ITF" -> validateItf(input.trim())
-        "CODABAR" -> validateCodabar(input)
-        "DATA_MATRIX", "AZTEC", "PDF_417" -> validateTwoDimensional(input)
-        else -> BarcodeValidation.Error("不認識這個條碼格式")
+    fun validate(
+        format: String,
+        input: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): BarcodeValidation = when (format) {
+        "EAN_13" -> validateEan13(input.trim(), language)
+        "EAN_8" -> validateEan8(input.trim(), language)
+        "UPC_A" -> validateUpcA(input.trim(), language)
+        "UPC_E" -> validateUpcE(input.trim(), language)
+        "CODE_39" -> validateCode39(input, language)
+        "CODE_93" -> validateCode93(input, language)
+        "CODE_128" -> validateCode128(input, language)
+        "ITF" -> validateItf(input.trim(), language)
+        "CODABAR" -> validateCodabar(input, language)
+        "DATA_MATRIX", "AZTEC", "PDF_417" -> validateTwoDimensional(input, language)
+        else -> BarcodeValidation.Error(tr("不認識這個條碼格式", language))
     }
 
     /** EAN-13 check digit for the first 12 digits. Weights 1,3,1,3... from the left. */
@@ -62,9 +69,9 @@ object BarcodeLogic {
         return (10 - sum % 10) % 10
     }
 
-    private fun validateEan13(value: String): BarcodeValidation {
+    private fun validateEan13(value: String, language: String): BarcodeValidation {
         if (value.isEmpty() || !value.all { it.isDigit() }) {
-            return BarcodeValidation.Error("EAN-13 只能填數字")
+            return BarcodeValidation.Error(tr("EAN-13 只能填數字", language))
         }
         return when (value.length) {
             12 -> BarcodeValidation.Ok(value + ean13CheckDigit(value))
@@ -73,10 +80,16 @@ object BarcodeLogic {
                 if (value[12] - '0' == expected) {
                     BarcodeValidation.Ok(value)
                 } else {
-                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 12 位算，應該是 $expected")
+                    BarcodeValidation.Error(
+                    tr("最後一位校驗位不對，按你填的前 12 位算，應該是 %s", language)
+                        .format(expected)
+                )
                 }
             }
-            else -> BarcodeValidation.Error("EAN-13 要填 12 位數字（校驗位自動補）或完整的 13 位，你填了 ${value.length} 位")
+            else -> BarcodeValidation.Error(
+                tr("EAN-13 要填 12 位數字（校驗位自動補）或完整的 13 位，你填了 %s 位", language)
+                    .format(value.length)
+            )
         }
     }
 
@@ -90,9 +103,9 @@ object BarcodeLogic {
         return (10 - sum % 10) % 10
     }
 
-    private fun validateUpcA(value: String): BarcodeValidation {
+    private fun validateUpcA(value: String, language: String): BarcodeValidation {
         if (value.isEmpty() || !value.all { it.isDigit() }) {
-            return BarcodeValidation.Error("UPC-A 只能填數字")
+            return BarcodeValidation.Error(tr("UPC-A 只能填數字", language))
         }
         return when (value.length) {
             11 -> BarcodeValidation.Ok(value + upcACheckDigit(value))
@@ -101,17 +114,23 @@ object BarcodeLogic {
                 if (value[11] - '0' == expected) {
                     BarcodeValidation.Ok(value)
                 } else {
-                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 11 位算，應該是 $expected")
+                    BarcodeValidation.Error(
+                    tr("最後一位校驗位不對，按你填的前 11 位算，應該是 %s", language)
+                        .format(expected)
+                )
                 }
             }
-            else -> BarcodeValidation.Error("UPC-A 要填 11 位數字（校驗位自動補）或完整的 12 位，你填了 ${value.length} 位")
+            else -> BarcodeValidation.Error(
+                tr("UPC-A 要填 11 位數字（校驗位自動補）或完整的 12 位，你填了 %s 位", language)
+                    .format(value.length)
+            )
         }
     }
 
     /** EAN-8: 7 digits (check digit appended) or a full 8 with a valid check digit. */
-    private fun validateEan8(value: String): BarcodeValidation {
+    private fun validateEan8(value: String, language: String): BarcodeValidation {
         if (value.isEmpty() || !value.all { it.isDigit() }) {
-            return BarcodeValidation.Error("EAN-8 只能填數字")
+            return BarcodeValidation.Error(tr("EAN-8 只能填數字", language))
         }
         return when (value.length) {
             7 -> BarcodeValidation.Ok(
@@ -122,10 +141,16 @@ object BarcodeLogic {
                 if (value[7] - '0' == expected) {
                     BarcodeValidation.Ok(value)
                 } else {
-                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 7 位算，應該是 $expected")
+                    BarcodeValidation.Error(
+                    tr("最後一位校驗位不對，按你填的前 7 位算，應該是 %s", language)
+                        .format(expected)
+                )
                 }
             }
-            else -> BarcodeValidation.Error("EAN-8 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 ${value.length} 位")
+            else -> BarcodeValidation.Error(
+                tr("EAN-8 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 %s 位", language)
+                    .format(value.length)
+            )
         }
     }
 
@@ -149,9 +174,9 @@ object BarcodeLogic {
     }
 
     /** UPC-E: 7 digits (check digit appended) or a full 8 with a valid check digit. */
-    private fun validateUpcE(value: String): BarcodeValidation {
+    private fun validateUpcE(value: String, language: String): BarcodeValidation {
         if (value.isEmpty() || !value.all { it.isDigit() }) {
-            return BarcodeValidation.Error("UPC-E 只能填數字")
+            return BarcodeValidation.Error(tr("UPC-E 只能填數字", language))
         }
         return when (value.length) {
             7 -> BarcodeValidation.Ok(value + upcECheckDigit(value))
@@ -160,10 +185,16 @@ object BarcodeLogic {
                 if (value[7] - '0' == expected) {
                     BarcodeValidation.Ok(value)
                 } else {
-                    BarcodeValidation.Error("最後一位校驗位不對，按你填的前 7 位算，應該是 $expected")
+                    BarcodeValidation.Error(
+                    tr("最後一位校驗位不對，按你填的前 7 位算，應該是 %s", language)
+                        .format(expected)
+                )
                 }
             }
-            else -> BarcodeValidation.Error("UPC-E 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 ${value.length} 位")
+            else -> BarcodeValidation.Error(
+                tr("UPC-E 要填 7 位數字（校驗位自動補）或完整的 8 位，你填了 %s 位", language)
+                    .format(value.length)
+            )
         }
     }
 
@@ -174,12 +205,12 @@ object BarcodeLogic {
      * taken as-is and the encode check in the form still guards
      * anything the writer refuses.
      */
-    private fun validateCode93(input: String): BarcodeValidation {
+    private fun validateCode93(input: String, language: String): BarcodeValidation {
         val value = input.trim()
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         val bad = value.firstOrNull { it.code !in 32..126 }
         return if (bad != null) {
-            BarcodeValidation.Error("Code 93 只能用常見英文字母、數字和符號，這個字符編不進去：$bad")
+            BarcodeValidation.Error(tr("Code 93 只能用常見英文字母、數字和符號，這個字符編不進去：%s", language).format(bad))
         } else {
             BarcodeValidation.Ok(value)
         }
@@ -191,31 +222,31 @@ object BarcodeLogic {
      * encodability are still guarded by the encode check in the
      * form (generate() refuses what the writer refuses).
      */
-    private fun validateTwoDimensional(input: String): BarcodeValidation {
+    private fun validateTwoDimensional(input: String, language: String): BarcodeValidation {
         val value = input.trim()
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         return BarcodeValidation.Ok(value)
     }
 
     private val CODE39_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-. $/+%"
 
-    private fun validateCode39(input: String): BarcodeValidation {
+    private fun validateCode39(input: String, language: String): BarcodeValidation {
         val value = input.trim().uppercase()
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         val bad = value.firstOrNull { it !in CODE39_CHARS }
         return if (bad != null) {
-            BarcodeValidation.Error("Code 39 不支持「$bad」這個字符，只能用大寫字母、數字和 - . 空格 $ / + %")
+            BarcodeValidation.Error(tr("Code 39 不支持「%s」這個字符，只能用大寫字母、數字和 - . 空格 $ / + %%", language).format(bad))
         } else {
             BarcodeValidation.Ok(value)
         }
     }
 
-    private fun validateCode128(input: String): BarcodeValidation {
+    private fun validateCode128(input: String, language: String): BarcodeValidation {
         val value = input.trim()
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         val bad = value.firstOrNull { it.code !in 32..126 }
         return if (bad != null) {
-            BarcodeValidation.Error("Code 128 只能用常見英文字母、數字和符號，這個字符編不進去：$bad")
+            BarcodeValidation.Error(tr("Code 128 只能用常見英文字母、數字和符號，這個字符編不進去：%s", language).format(bad))
         } else {
             BarcodeValidation.Ok(value)
         }
@@ -227,16 +258,16 @@ object BarcodeLogic {
      * lengths and on more than 80 digits; both are refused here
      * with plain wording instead of a failed generation.
      */
-    private fun validateItf(value: String): BarcodeValidation {
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+    private fun validateItf(value: String, language: String): BarcodeValidation {
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         if (!value.all { it.isDigit() }) {
-            return BarcodeValidation.Error("ITF 只能填數字")
+            return BarcodeValidation.Error(tr("ITF 只能填數字", language))
         }
         if (value.length > 80) {
-            return BarcodeValidation.Error("ITF 最多 80 位數字，你填了 ${value.length} 位")
+            return BarcodeValidation.Error(tr("ITF 最多 80 位數字，你填了 %s 位", language).format(value.length))
         }
         if (value.length % 2 != 0) {
-            return BarcodeValidation.Error("ITF 要填偶數位數字（兩位一組編碼），你填了 ${value.length} 位")
+            return BarcodeValidation.Error(tr("ITF 要填偶數位數字（兩位一組編碼），你填了 %s 位", language).format(value.length))
         }
         return BarcodeValidation.Ok(value)
     }
@@ -255,24 +286,25 @@ object BarcodeLogic {
      * Note the reader strips the guards back off when scanning,
      * so a created "A12345A" scans back as "12345".
      */
-    private fun validateCodabar(input: String): BarcodeValidation {
+    private fun validateCodabar(input: String, language: String): BarcodeValidation {
         val value = input.trim().uppercase()
-        if (value.isEmpty()) return BarcodeValidation.Error("先填內容再生成")
+        if (value.isEmpty()) return BarcodeValidation.Error(tr("先填內容再生成", language))
         val startsWithGuard = value.first() in CODABAR_GUARDS
         val endsWithGuard = value.length >= 2 && value.last() in CODABAR_GUARDS
         if (startsWithGuard != endsWithGuard) {
             return BarcodeValidation.Error(
-                "起止符要兩頭都有：開頭和結尾各放一個 A、B、C、D，或者兩頭都不放，App 會自動補 A"
+                tr("起止符要兩頭都有：開頭和結尾各放一個 A、B、C、D，或者兩頭都不放，App 會自動補 A", language)
             )
         }
         val data = if (startsWithGuard) value.substring(1, value.length - 1) else value
         if (data.isEmpty()) {
-            return BarcodeValidation.Error("起止符中間要填上數字內容，例如 A12345A")
+            return BarcodeValidation.Error(tr("起止符中間要填上數字內容，例如 A12345A", language))
         }
         val bad = data.firstOrNull { it !in CODABAR_DATA_CHARS }
         if (bad != null) {
             return BarcodeValidation.Error(
-                "Codabar 不支持「$bad」這個字符，只能用數字和 - \$ : / . +，A 到 D 只能放在開頭和結尾當起止符"
+                tr("Codabar 不支持「%s」這個字符，只能用數字和 - $ : / . +，A 到 D 只能放在開頭和結尾當起止符", language)
+                    .format(bad)
             )
         }
         return BarcodeValidation.Ok(if (startsWithGuard) value else "A${value}A")

@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
 import com.tuxunqr.android.qr.FormatNames
 
 /**
@@ -37,13 +38,21 @@ object RecentHistoryLogic {
      * no history yet (the strip then renders nothing). [timeText]
      * is the already-formatted timestamp for the entry.
      */
-    fun summaryFor(entry: HistoryEntry?, timeText: String): Summary? {
+    fun summaryFor(
+        entry: HistoryEntry?,
+        timeText: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Summary? {
         if (entry == null) return null
         val kindLabel =
-            if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+            if (entry.kind == HistoryEntry.KIND_CREATE) {
+                tr("製作", language)
+            } else {
+                tr("掃描", language)
+            }
         val parts = mutableListOf(kindLabel)
         if (!entry.format.isNullOrBlank()) {
-            parts.add(FormatNames.displayName(entry.format))
+            parts.add(FormatNames.displayName(entry.format, language))
         }
         if (timeText.isNotBlank()) parts.add(timeText)
         return Summary(

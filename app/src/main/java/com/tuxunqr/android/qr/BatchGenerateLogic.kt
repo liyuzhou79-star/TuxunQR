@@ -1,5 +1,7 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Batch generation planning: one line of input becomes one code.
  * Pure JVM so the split / validate / plan rules are unit-testable;
@@ -26,12 +28,16 @@ object BatchGenerateLogic {
      * validation as single generation, so a bad line fails in the
      * plan instead of halfway through rendering.
      */
-    fun plan(lines: List<String>, format: String): List<Planned> =
+    fun plan(
+        lines: List<String>,
+        format: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<Planned> =
         lines.map { line ->
             if (format == "QR_CODE") {
                 Planned.Ok(line, line)
             } else {
-                when (val v = BarcodeLogic.validate(format, line)) {
+                when (val v = BarcodeLogic.validate(format, line, language)) {
                     is BarcodeValidation.Ok -> Planned.Ok(line, v.value)
                     is BarcodeValidation.Error -> Planned.Failed(line, v.message)
                 }

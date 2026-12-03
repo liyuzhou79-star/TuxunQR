@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -47,8 +48,11 @@ object CreateTemplates {
     }.replace("\n", " ").trim()
 
     /** "WiFi · HomeNet" style default name for a fresh template. */
-    fun defaultName(draft: CreateDraft): String {
-        val label = TYPE_LABELS[draft.type] ?: "文字"
+    fun defaultName(
+        draft: CreateDraft,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String {
+        val label = (TYPE_LABELS[draft.type] ?: "文字").let { tr(it, language) }
         val snippet = primarySnippet(draft)
         if (snippet.isBlank()) return label
         val short = if (snippet.length > 24) snippet.substring(0, 24) + "…" else snippet

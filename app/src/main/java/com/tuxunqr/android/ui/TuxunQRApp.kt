@@ -1,5 +1,8 @@
 package com.tuxunqr.android.ui
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -612,7 +615,7 @@ fun TuxunQRApp() {
                             val template = com.tuxunqr.android.data.CreateTemplate(
                                 id = System.currentTimeMillis(),
                                 name = com.tuxunqr.android.data.CreateTemplates
-                                    .defaultName(draft),
+                                    .defaultName(draft, effectiveLanguage),
                                 draft = draft
                             )
                             templates = com.tuxunqr.android.data.CreateTemplates

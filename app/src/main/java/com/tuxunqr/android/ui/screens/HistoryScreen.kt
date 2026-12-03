@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,7 +96,9 @@ private enum class HistoryFilter(val label: String) {
     ALL("全部"),
     FAVORITES("收藏"),
     SCANS("掃描"),
-    CREATES("製作")
+    CREATES("製作");
+
+    fun displayName(language: String): String = tr(label, language)
 }
 
 /**
@@ -126,6 +130,7 @@ fun HistoryScreen(
     initialFavoritesOnly: Boolean = false,
     initialTodayOnly: Boolean = false
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -166,7 +171,7 @@ fun HistoryScreen(
     // A deletion only commits once the undo snackbar goes away.
     LaunchedEffect(pendingDelete) {
         val entry = pendingDelete ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar("已刪除一條記錄", actionLabel = "撤銷")
+        val result = snackbar.showSnackbar(tr("已刪除一條記錄", lang), actionLabel = tr("撤銷", lang))
         if (result != SnackbarResult.ActionPerformed) {
             onDelete(entry)
         }
@@ -231,7 +236,7 @@ fun HistoryScreen(
     val pendingDeleteId = pendingDelete?.id
     val visible = remember(
         entries, mode, effectiveFormat, query, timeRange, sortOrder,
-        pendingDeleteId, todayStart
+        pendingDeleteId, todayStart, lang
     ) {
         com.tuxunqr.android.data.HistoryLogic.filter(
             entries.filter { it.id != pendingDeleteId },
@@ -241,7 +246,8 @@ fun HistoryScreen(
             timeRange,
             nowMs = System.currentTimeMillis(),
             todayStartMs = todayStart,
-            sort = sortOrder
+            sort = sortOrder,
+            language = lang
         )
     }
 
@@ -291,7 +297,7 @@ fun HistoryScreen(
                     false
                 }
             }
-            snackbar.showSnackbar(if (ok) "備份好了：${entries.size} 條記錄，設置和模板也一起存了" else "備份失敗，請再試一次")
+            snackbar.showSnackbar(if (ok) tr("備份好了：%s 條記錄，設置和模板也一起存了", lang).format(entries.size) else tr("備份失敗，請再試一次", lang))
         }
     }
 
@@ -312,11 +318,11 @@ fun HistoryScreen(
                         }
                     }
                     if (text == null) {
-                        "這個文件太大了，不像一份備份"
+                        tr("這個文件太大了，不像一份備份", lang)
                     } else {
                         when (
                             val parsed =
-                                com.tuxunqr.android.data.FullBackup.parseBackup(text)
+                                com.tuxunqr.android.data.FullBackup.parseBackup(text, lang)
                         ) {
                             is com.tuxunqr.android.data.FullBackup.ParseResult.Error ->
                                 parsed.message
@@ -331,20 +337,20 @@ fun HistoryScreen(
                                 }
                                 val (addedCount, settingsRestored, templatesAdded) = added
                                 buildString {
-                                    append("恢復完成：新增 $addedCount 條")
+                                    append(tr("恢復完成：新增 %s 條", lang).format(addedCount))
                                     val skipped = parsed.skipped +
                                         (parsed.entries.size - addedCount)
-                                    if (skipped > 0) append("，跳過 $skipped 條（重複或損壞）")
-                                    if (settingsRestored) append("，設置已恢復")
+                                    if (skipped > 0) append(tr("，跳過 %s 條（重複或損壞）", lang).format(skipped))
+                                    if (settingsRestored) append(tr("，設置已恢復", lang))
                                     if (templatesAdded > 0) {
-                                        append("，模板新增 $templatesAdded 個")
+                                        append(tr("，模板新增 %s 個", lang).format(templatesAdded))
                                     }
                                 }
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    "讀不了這個文件，請換一份備份試試"
+                    tr("讀不了這個文件，請換一份備份試試", lang)
                 }
             }
             snackbar.showSnackbar(message)
@@ -371,7 +377,7 @@ fun HistoryScreen(
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val text = HistoryExport.textFor(ext, rows)
+                    val text = HistoryExport.textFor(ext, rows, lang)
                     // A null stream means nothing was written; it
                     // must not be reported as a successful export.
                     val stream = context.contentResolver.openOutputStream(uri, "w")
@@ -387,12 +393,12 @@ fun HistoryScreen(
                     false
                 }
             }
-            snackbar.showSnackbar(if (ok) "已導出 ${rows.size} 條記錄" else "導出失敗，請再試一次")
+            snackbar.showSnackbar(if (ok) tr("已導出 %s 條記錄", lang).format(rows.size) else tr("導出失敗，請再試一次", lang))
         }
     }
 
     Scaffold(
-        topBar = { BackTopBar("歷史記錄", onBack) },
+        topBar = { BackTopBar(tr("歷史記錄", lang), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (selectMode) {
@@ -405,7 +411,7 @@ fun HistoryScreen(
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(
-                            "已選 ${selectedIds.size} 條",
+                            tr("已選 %s 條", lang).format(selectedIds.size),
                             style = MaterialTheme.typography.titleSmall
                         )
                         Row(
@@ -419,13 +425,13 @@ fun HistoryScreen(
                                     selectedIds = emptySet()
                                     selectMode = false
                                     scope.launch {
-                                        snackbar.showSnackbar("已刪除 $count 條記錄")
+                                        snackbar.showSnackbar(tr("已刪除 %s 條記錄", lang).format(count))
                                     }
                                 },
                                 enabled = selectedIds.isNotEmpty()
                             ) {
                                 Text(
-                                    "批量刪除",
+                                    tr("批量刪除", lang),
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -439,11 +445,11 @@ fun HistoryScreen(
                                     exportChoice = true
                                 },
                                 enabled = selectedIds.isNotEmpty()
-                            ) { Text("導出所選") }
+                            ) { Text(tr("導出所選", lang)) }
                             TextButton(onClick = {
                                 selectMode = false
                                 selectedIds = emptySet()
-                            }) { Text("退出多選") }
+                            }) { Text(tr("退出多選", lang)) }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -456,7 +462,7 @@ fun HistoryScreen(
                                     selectMode = false
                                 },
                                 enabled = selectedIds.isNotEmpty()
-                            ) { Text("批量收藏") }
+                            ) { Text(tr("批量收藏", lang)) }
                             TextButton(
                                 onClick = {
                                     onSetFavoriteMany(selectedIds, false)
@@ -464,7 +470,7 @@ fun HistoryScreen(
                                     selectMode = false
                                 },
                                 enabled = selectedIds.isNotEmpty()
-                            ) { Text("取消收藏") }
+                            ) { Text(tr("取消收藏", lang)) }
                             TextButton(
                                 onClick = {
                                     onSetPinnedMany(selectedIds, true)
@@ -472,7 +478,7 @@ fun HistoryScreen(
                                     selectMode = false
                                 },
                                 enabled = selectedIds.isNotEmpty()
-                            ) { Text("批量置頂") }
+                            ) { Text(tr("批量置頂", lang)) }
                             TextButton(
                                 onClick = {
                                     onSetPinnedMany(selectedIds, false)
@@ -480,7 +486,7 @@ fun HistoryScreen(
                                     selectMode = false
                                 },
                                 enabled = selectedIds.isNotEmpty()
-                            ) { Text("取消置頂") }
+                            ) { Text(tr("取消置頂", lang)) }
                         }
                     }
                 }
@@ -517,9 +523,9 @@ fun HistoryScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatCell("總數", stats.total)
-                        StatCell("收藏", stats.favorites)
-                        StatCell("今日", stats.today)
+                        StatCell(tr("總數", lang), stats.total)
+                        StatCell(tr("收藏", lang), stats.favorites)
+                        StatCell(tr("今日", lang), stats.today)
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -540,7 +546,7 @@ fun HistoryScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("搜索記錄") },
+                label = { Text(tr("搜索記錄", lang)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
@@ -561,7 +567,7 @@ fun HistoryScreen(
                             com.tuxunqr.android.util.Feedback.lightTap(context)
                             filter = item
                         },
-                        label = { Text(item.label) }
+                        label = { Text(item.displayName(lang)) }
                     )
                 }
             }
@@ -581,7 +587,7 @@ fun HistoryScreen(
                                     .lightTap(context)
                                 formatFilter = null
                             },
-                            label = { Text("全部格式") }
+                            label = { Text(tr("全部格式", lang)) }
                         )
                     }
                     items(formatOptions) { format ->
@@ -620,11 +626,11 @@ fun HistoryScreen(
                             Text(
                                 when (range) {
                                     com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL ->
-                                        "全部時間"
+                                        tr("全部時間", lang)
                                     com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY ->
-                                        "今天"
+                                        tr("今天", lang)
                                     com.tuxunqr.android.data.HistoryLogic.TimeRange.LAST_7_DAYS ->
-                                        "近 7 天"
+                                        tr("近 7 天", lang)
                                 }
                             )
                         }
@@ -649,11 +655,11 @@ fun HistoryScreen(
                             Text(
                                 when (order) {
                                     com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST ->
-                                        "最新優先"
+                                        tr("最新優先", lang)
                                     com.tuxunqr.android.data.HistoryLogic.SortOrder.OLDEST ->
-                                        "最早優先"
+                                        tr("最早優先", lang)
                                     com.tuxunqr.android.data.HistoryLogic.SortOrder.FAVORITES_FIRST ->
-                                        "收藏優先"
+                                        tr("收藏優先", lang)
                                 }
                             )
                         }
@@ -677,7 +683,7 @@ fun HistoryScreen(
                     enabled = entries.isNotEmpty()
                 ) {
                     Icon(Icons.Filled.Backup, contentDescription = null)
-                    Text("備份")
+                    Text(tr("備份", lang))
                 }
                 TextButton(onClick = {
                     restoreLauncher.launch(
@@ -685,7 +691,7 @@ fun HistoryScreen(
                     )
                 }) {
                     Icon(Icons.Filled.Restore, contentDescription = null)
-                    Text("恢復")
+                    Text(tr("恢復", lang))
                 }
             }
             }
@@ -707,16 +713,16 @@ fun HistoryScreen(
                         exportChoice = true
                     }) {
                         Icon(Icons.Filled.FileUpload, contentDescription = null)
-                        Text("導出")
+                        Text(tr("導出", lang))
                     }
                     TextButton(onClick = { confirmClear = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
-                        Text("清空全部")
+                        Text(tr("清空全部", lang))
                     }
                     if (!selectMode) {
                         TextButton(onClick = { selectMode = true }) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                            Text("多選")
+                            Text(tr("多選", lang))
                         }
                     }
                 }
@@ -748,7 +754,7 @@ fun HistoryScreen(
                     ) {
                     if (pinnedEntries.isNotEmpty()) {
                         item(key = "group-pinned") {
-                            GroupHeader("置頂", pinnedEntries.size)
+                            GroupHeader(tr("置頂", lang), pinnedEntries.size)
                         }
                         items(pinnedEntries, key = { it.id }) { entry ->
                             HistoryRow(
@@ -781,12 +787,12 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry),
+                                            .textFor(entry, lang),
                                         com.tuxunqr.android.data.HistoryCopyLogic
                                             .isSensitive(entry)
                                     )
                                     scope.launch {
-                                        snackbar.showSnackbar("已複製")
+                                        snackbar.showSnackbar(tr("已複製", lang))
                                     }
                                 },
                                 onShareContent = {
@@ -805,16 +811,18 @@ fun HistoryScreen(
                                                             entry.format
                                                         ),
                                                     entry.format,
-                                                    entry.note
-                                                )
-                                        )
+                                                    entry.note,
+                                                    lang
+                                                ),
+                                                lang
+                                            )
                                 }
                             )
                         }
                     }
                     if (todayEntries.isNotEmpty()) {
                         item(key = "group-today") {
-                            GroupHeader("今天", todayEntries.size)
+                            GroupHeader(tr("今天", lang), todayEntries.size)
                         }
                         items(todayEntries, key = { it.id }) { entry ->
                             HistoryRow(
@@ -847,12 +855,12 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry),
+                                            .textFor(entry, lang),
                                         com.tuxunqr.android.data.HistoryCopyLogic
                                             .isSensitive(entry)
                                     )
                                     scope.launch {
-                                        snackbar.showSnackbar("已複製")
+                                        snackbar.showSnackbar(tr("已複製", lang))
                                     }
                                 },
                                 onShareContent = {
@@ -871,16 +879,18 @@ fun HistoryScreen(
                                                             entry.format
                                                         ),
                                                     entry.format,
-                                                    entry.note
-                                                )
-                                        )
+                                                    entry.note,
+                                                    lang
+                                                ),
+                                                lang
+                                            )
                                 }
                             )
                         }
                     }
                     if (earlierEntries.isNotEmpty()) {
                         item(key = "group-earlier") {
-                            GroupHeader("更早", earlierEntries.size)
+                            GroupHeader(tr("更早", lang), earlierEntries.size)
                         }
                         items(earlierEntries, key = { it.id }) { entry ->
                             HistoryRow(
@@ -913,12 +923,12 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry),
+                                            .textFor(entry, lang),
                                         com.tuxunqr.android.data.HistoryCopyLogic
                                             .isSensitive(entry)
                                     )
                                     scope.launch {
-                                        snackbar.showSnackbar("已複製")
+                                        snackbar.showSnackbar(tr("已複製", lang))
                                     }
                                 },
                                 onShareContent = {
@@ -937,9 +947,11 @@ fun HistoryScreen(
                                                             entry.format
                                                         ),
                                                     entry.format,
-                                                    entry.note
-                                                )
-                                        )
+                                                    entry.note,
+                                                    lang
+                                                ),
+                                                lang
+                                            )
                                 }
                             )
                         }
@@ -976,12 +988,12 @@ fun HistoryScreen(
                                         .copyText(
                                         context,
                                         com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry),
+                                            .textFor(entry, lang),
                                         com.tuxunqr.android.data.HistoryCopyLogic
                                             .isSensitive(entry)
                                     )
                                     scope.launch {
-                                        snackbar.showSnackbar("已複製")
+                                        snackbar.showSnackbar(tr("已複製", lang))
                                     }
                                 },
                                 onShareContent = {
@@ -1000,9 +1012,11 @@ fun HistoryScreen(
                                                             entry.format
                                                         ),
                                                     entry.format,
-                                                    entry.note
-                                                )
-                                        )
+                                                    entry.note,
+                                                    lang
+                                                ),
+                                                lang
+                                            )
                                 }
                             )
                         }
@@ -1021,25 +1035,25 @@ fun HistoryScreen(
         val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
         AlertDialog(
             onDismissRequest = { exportChoice = false },
-            title = { Text("導出歷史記錄") },
+            title = { Text(tr("導出歷史記錄", lang)) },
             text = {
                 Column {
-                    Text("選一種格式，接著挑保存位置。內容包括類型、內容和時間，有備註時也會帶上備註。")
+                    Text(tr("選一種格式，接著挑保存位置。內容包括類型、內容和時間，有備註時也會帶上備註。", lang))
                     Spacer(Modifier.height(12.dp))
                     ExportScopeRow(
-                        label = "全部記錄（${entries.size} 條）",
+                        label = tr("全部記錄（%s 條）", lang).format(entries.size),
                         selected = exportScope == HistoryExport.ExportScope.ALL,
                         enabled = true,
                         onClick = { exportScope = HistoryExport.ExportScope.ALL }
                     )
                     ExportScopeRow(
-                        label = "目前篩選結果（${visible.size} 條）",
+                        label = tr("目前篩選結果（%s 條）", lang).format(visible.size),
                         selected = exportScope == HistoryExport.ExportScope.FILTERED,
                         enabled = visible.isNotEmpty(),
                         onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
                     )
                     ExportScopeRow(
-                        label = "所選記錄（${selectedRowCount} 條）",
+                        label = tr("所選記錄（%s 條）", lang).format(selectedRowCount),
                         selected = exportScope == HistoryExport.ExportScope.SELECTED,
                         enabled = selectedRowCount > 0,
                         onClick = { exportScope = HistoryExport.ExportScope.SELECTED }
@@ -1068,7 +1082,7 @@ fun HistoryScreen(
                         },
                         enabled = chosenRows.isNotEmpty()
                     ) { Text("TXT") }
-                    TextButton(onClick = { exportChoice = false }) { Text("取消") }
+                    TextButton(onClick = { exportChoice = false }) { Text(tr("取消", lang)) }
                 }
             }
         )
@@ -1077,17 +1091,17 @@ fun HistoryScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清空全部記錄？") },
-            text = { Text("掃描和製作的歷史都會刪掉，刪了就找不回來了。") },
+            title = { Text(tr("清空全部記錄？", lang)) },
+            text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
             confirmButton = {
                 Button(onClick = {
                     confirmClear = false
                     pendingDelete = null
                     onClear()
-                }) { Text("清空") }
+                }) { Text(tr("清空", lang)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+                TextButton(onClick = { confirmClear = false }) { Text(tr("取消", lang)) }
             }
         )
     }
@@ -1095,8 +1109,9 @@ fun HistoryScreen(
 
 @Composable
 private fun GroupHeader(label: String, count: Int) {
+    val lang = LocalAppLanguage.current
     Text(
-        "$label · $count 條",
+        tr("%s · %s 條", lang).format(label, count),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
@@ -1150,6 +1165,7 @@ private fun EmptyHistory(
     onClearFilters: () -> Unit = {},
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val filtered =
         kind == com.tuxunqr.android.data.HistoryLogic.EmptyKind.FILTERED
@@ -1167,12 +1183,12 @@ private fun EmptyHistory(
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            if (filtered) "沒有符合條件的記錄" else "還沒有記錄",
+            if (filtered) tr("沒有符合條件的記錄", lang) else tr("還沒有記錄", lang),
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (filtered) "記錄都還在，是被搜索或篩選擋住了。" else "掃過的、做過的都會自動存在這裡。",
+            if (filtered) tr("記錄都還在，是被搜索或篩選擋住了。", lang) else tr("掃過的、做過的都會自動存在這裡。", lang),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1185,7 +1201,7 @@ private fun EmptyHistory(
                 },
                 shape = MaterialTheme.shapes.extraLarge
             ) {
-                Text("清除篩選")
+                Text(tr("清除篩選", lang))
             }
         } else {
             Spacer(Modifier.height(16.dp))
@@ -1196,7 +1212,7 @@ private fun EmptyHistory(
                 },
                 shape = MaterialTheme.shapes.extraLarge
             ) {
-                Text("去掃一個")
+                Text(tr("去掃一個", lang))
             }
         }
     }
@@ -1229,6 +1245,7 @@ private fun ChartBar(value: Int, max: Int, color: Color) {
 private fun WeeklyChart(
     series: List<com.tuxunqr.android.data.HistoryChartLogic.DayCounts>
 ) {
+    val lang = LocalAppLanguage.current
     val max = com.tuxunqr.android.data.HistoryChartLogic.maxValue(series)
     val scanColor = MaterialTheme.colorScheme.primary
     val createColor = MaterialTheme.colorScheme.tertiary
@@ -1237,13 +1254,13 @@ private fun WeeklyChart(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics { contentDescription = "近七天記錄圖表" }
+            .semantics { contentDescription = tr("近七天記錄圖表", lang) }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(scanColor, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(6.dp))
             Text(
-                "掃描",
+                tr("掃描", lang),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1251,13 +1268,13 @@ private fun WeeklyChart(
             Box(Modifier.size(8.dp).background(createColor, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(6.dp))
             Text(
-                "製作",
+                tr("製作", lang),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.weight(1f))
             Text(
-                "近七天",
+                tr("近七天", lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1286,7 +1303,7 @@ private fun WeeklyChart(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (index == series.lastIndex) "今天"
+                        if (index == series.lastIndex) tr("今天", lang)
                         else weekdayFormat.format(Date(day.dayStartMs)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1304,18 +1321,24 @@ private fun WeeklyChart(
 private fun FormatDistribution(
     dist: List<com.tuxunqr.android.data.HistoryLogic.FormatCount>
 ) {
+    val lang = LocalAppLanguage.current
     val max = dist.maxOfOrNull { it.count } ?: 0
     val barColor = MaterialTheme.colorScheme.primary
-    val summary = dist.joinToString("、") { "${it.displayName} ${it.count} 條" }
+    val summary = dist.joinToString(tr("、", lang)) {
+        tr("%s %s 條", lang).format(
+            com.tuxunqr.android.qr.FormatNames.displayName(it.format, lang),
+            it.count
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics { contentDescription = "格式分布：$summary" },
+            .semantics { contentDescription = tr("格式分布：%s", lang).format(summary) },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            "格式分布",
+            tr("格式分布", lang),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1391,6 +1414,7 @@ private fun HistoryRow(
     onCopyContent: () -> Unit = {},
     onShareContent: () -> Unit = {}
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val timeText = remember(entry.timestamp) {
         SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.timestamp))
@@ -1433,32 +1457,32 @@ private fun HistoryRow(
                 },
                 supportingContent = {
                     Column {
-                        val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) "製作" else "掃描"
+                        val kindLabel = if (entry.kind == HistoryEntry.KIND_CREATE) tr("製作", lang) else tr("掃描", lang)
                         // Product barcodes add their GS1 registration
                         // place (v1.0.36); other entries are unchanged.
                         val gs1Suffix = com.tuxunqr.android.qr.Gs1Prefix
-                            .historySuffix(entry.format, entry.content)
+                            .historySuffix(entry.format, entry.content, lang)
                         // A failed check digit is worth row space
                         // even here (v1.0.76); a valid one is not.
                         val checkWarning = com.tuxunqr.android.qr.Gs1CheckDigit
-                            .historyWarning(entry.format, entry.content)
+                            .historyWarning(entry.format, entry.content, lang)
                         // An unencrypted http URL earns a warning
                         // here too (v1.0.78); https rows are unchanged.
                         val urlWarning = com.tuxunqr.android.qr.UrlParts
-                            .historyWarning(entry.format, entry.content)
+                            .historyWarning(entry.format, entry.content, lang)
                         // Payment collection codes say so on the
                         // row too (v1.0.104); other rows unchanged.
                         val paymentSuffix = com.tuxunqr.android.qr
-                            .PaymentCodeLogic.historySuffix(entry.content)
+                            .PaymentCodeLogic.historySuffix(entry.content, lang)
                         // Login-authorisation codes say so too
                         // (v1.0.128), same slot and shape; the two
                         // classifiers are mutually exclusive, so a
                         // row never grows both suffixes.
                         val loginSuffix = com.tuxunqr.android.qr
-                            .LoginAuthLogic.historySuffix(entry.content)
+                            .LoginAuthLogic.historySuffix(entry.content, lang)
                         Text(
                             "$kindLabel · " +
-                                com.tuxunqr.android.qr.FormatNames.displayName(entry.format) +
+                                com.tuxunqr.android.qr.FormatNames.displayName(entry.format, lang) +
                                 (gs1Suffix?.let { " · $it" } ?: "") +
                                 (checkWarning?.let { " · $it" } ?: "") +
                                 (urlWarning?.let { " · $it" } ?: "") +
@@ -1471,7 +1495,7 @@ private fun HistoryRow(
                         // rows render exactly as before.
                         if (com.tuxunqr.android.data.NoteLogic.hasNote(entry.note)) {
                             Text(
-                                "備註：" + com.tuxunqr.android.data.NoteLogic
+                                tr("備註：", lang) + com.tuxunqr.android.data.NoteLogic
                                     .listLine(entry.note),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1489,7 +1513,7 @@ private fun HistoryRow(
                         if (entry.pinned) {
                             Icon(
                                 Icons.Filled.PushPin,
-                                contentDescription = "已置頂",
+                                contentDescription = tr("已置頂", lang),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -1521,7 +1545,7 @@ private fun HistoryRow(
                             }) {
                                 Icon(
                                     Icons.Filled.Replay,
-                                    contentDescription = "再做一個"
+                                    contentDescription = tr("再做一個", lang)
                                 )
                             }
                         }
@@ -1531,7 +1555,7 @@ private fun HistoryRow(
                         }) {
                             Icon(
                                 if (entry.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = if (entry.favorite) "取消收藏" else "收藏",
+                                contentDescription = if (entry.favorite) tr("取消收藏", lang) else tr("收藏", lang),
                                 tint = if (entry.favorite) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1540,7 +1564,7 @@ private fun HistoryRow(
                             com.tuxunqr.android.util.Feedback.lightTap(context)
                             onDelete()
                         }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "刪除")
+                            Icon(Icons.Filled.Delete, contentDescription = tr("刪除", lang))
                         }
                     }
                 }
@@ -1554,7 +1578,7 @@ private fun HistoryRow(
                 when (action) {
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.OPEN ->
                         DropdownMenuItem(
-                            text = { Text("打開") },
+                            text = { Text(tr("打開", lang)) },
                             leadingIcon = {
                                 Icon(Icons.Filled.OpenInNew, contentDescription = null)
                             },
@@ -1562,7 +1586,7 @@ private fun HistoryRow(
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.COPY ->
                         DropdownMenuItem(
-                            text = { Text("複製內容") },
+                            text = { Text(tr("複製內容", lang)) },
                             leadingIcon = {
                                 Icon(Icons.Filled.ContentCopy, contentDescription = null)
                             },
@@ -1570,7 +1594,7 @@ private fun HistoryRow(
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.SHARE ->
                         DropdownMenuItem(
-                            text = { Text("分享內容") },
+                            text = { Text(tr("分享內容", lang)) },
                             leadingIcon = {
                                 Icon(Icons.Filled.Share, contentDescription = null)
                             },
@@ -1579,7 +1603,7 @@ private fun HistoryRow(
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_FAVORITE ->
                         DropdownMenuItem(
                             text = {
-                                Text(if (entry.favorite) "取消收藏" else "收藏")
+                                Text(if (entry.favorite) tr("取消收藏", lang) else tr("收藏", lang))
                             },
                             leadingIcon = {
                                 Icon(
@@ -1593,7 +1617,7 @@ private fun HistoryRow(
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.TOGGLE_PIN ->
                         DropdownMenuItem(
                             text = {
-                                Text(if (entry.pinned) "取消置頂" else "置頂")
+                                Text(if (entry.pinned) tr("取消置頂", lang) else tr("置頂", lang))
                             },
                             leadingIcon = {
                                 Icon(
@@ -1606,7 +1630,7 @@ private fun HistoryRow(
                         )
                     com.tuxunqr.android.data.HistoryMenuLogic.Action.RECREATE ->
                         DropdownMenuItem(
-                            text = { Text("再做一個") },
+                            text = { Text(tr("再做一個", lang)) },
                             leadingIcon = {
                                 Icon(Icons.Filled.Replay, contentDescription = null)
                             },
@@ -1616,7 +1640,7 @@ private fun HistoryRow(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "刪除",
+                                    tr("刪除", lang),
                                     color = MaterialTheme.colorScheme.error
                                 )
                             },

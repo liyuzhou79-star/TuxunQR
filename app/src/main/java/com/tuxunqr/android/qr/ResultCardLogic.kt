@@ -156,9 +156,9 @@ object ResultCardLogic {
         if (content is ScanContent.PlainText) {
             val effectiveFormat =
                 format ?: (content as? ScanContent.PlainText)?.format
-            val place = Gs1Prefix.registrationPlace(effectiveFormat, content.raw)
+            val place = Gs1Prefix.registrationPlace(effectiveFormat, content.raw, language)
             val special = if (place == null) {
-                Gs1Prefix.specialKind(effectiveFormat, content.raw)
+                Gs1Prefix.specialKind(effectiveFormat, content.raw, language)
             } else {
                 null
             }
@@ -166,7 +166,7 @@ object ResultCardLogic {
             special?.let { clampedFields += tr("條碼種類", language) to clamp(it, MAX_FIELD_CHARS) }
             // Same check-digit verdict as the result page
             // (v1.0.76), from the same one implementation.
-            Gs1CheckDigit.cardValue(effectiveFormat, content.raw)?.let {
+            Gs1CheckDigit.cardValue(effectiveFormat, content.raw, language)?.let {
                 clampedFields += tr("校驗位", language) to clamp(it, MAX_FIELD_CHARS)
             }
         }

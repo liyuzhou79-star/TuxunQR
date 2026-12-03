@@ -1,5 +1,9 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.data.LanguageLogic
+
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +72,8 @@ fun SettingsScreen(
     onPermissions: () -> Unit,
     onAbout: () -> Unit
 ) {
-    Scaffold(topBar = { BackTopBar("設置", onBack) }) { padding ->
+    val lang = LocalAppLanguage.current
+    Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -77,13 +82,13 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
         ) {
-            GroupEntry(Icons.Filled.QrCodeScanner, "掃描", "震動、提示音、反色識別、掃描習慣", onScanGroup)
-            GroupEntry(Icons.Filled.QrCode2, "製作", "生成 QR 碼時的預設", onCreateGroup)
-            GroupEntry(Icons.Filled.Tune, "通用", "打開 App 時先到哪一頁", onGeneralGroup)
-            GroupEntry(Icons.Filled.Palette, "外觀", "主題，當前：$themeLabel", onThemes)
-            GroupEntry(Icons.Filled.History, "數據", "歷史記錄、備份、導出、清空", onDataGroup)
-            GroupEntry(Icons.Filled.Lock, "權限", "逐項看授權狀態", onPermissions)
-            GroupEntry(Icons.Filled.Info, "關於", "版本與更新記錄", onAbout)
+            GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup)
+            GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup)
+            GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup)
+            GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes)
+            GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup)
+            GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions)
+            GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
         }
     }
 }
@@ -125,6 +130,7 @@ fun SettingsScanScreen(
     onBack: () -> Unit,
     onHabits: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var vibrate by remember { mutableStateOf(settings.vibrateOnScan) }
     var sound by remember { mutableStateOf(settings.soundOnScan) }
@@ -137,7 +143,7 @@ fun SettingsScanScreen(
             com.tuxunqr.android.qr.ViewfinderLogic.normalize(settings.viewfinderSize)
         )
     }
-    Scaffold(topBar = { BackTopBar("掃描", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("掃描", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -146,8 +152,8 @@ fun SettingsScanScreen(
                 .padding(vertical = 8.dp)
         ) {
             SwitchRow(
-                title = "掃描成功震動",
-                subtitle = "掃到碼時震一下，確認掃到了",
+                title = tr("掃描成功震動", lang),
+                subtitle = tr("掃到碼時震一下，確認掃到了", lang),
                 checked = vibrate,
                 onCheckedChange = {
                     vibrate = it
@@ -155,8 +161,8 @@ fun SettingsScanScreen(
                 }
             )
             SwitchRow(
-                title = "掃描成功提示音",
-                subtitle = "掃到碼時響一聲提示音",
+                title = tr("掃描成功提示音", lang),
+                subtitle = tr("掃到碼時響一聲提示音", lang),
                 checked = sound,
                 onCheckedChange = {
                     sound = it
@@ -164,8 +170,8 @@ fun SettingsScanScreen(
                 }
             )
             SwitchRow(
-                title = "反色碼識別",
-                subtitle = "黑底白字的反色碼也嘗試識別",
+                title = tr("反色碼識別", lang),
+                subtitle = tr("黑底白字的反色碼也嘗試識別", lang),
                 checked = invert,
                 onCheckedChange = {
                     invert = it
@@ -173,8 +179,8 @@ fun SettingsScanScreen(
                 }
             )
             SwitchRow(
-                title = "暗光自動開手電筒",
-                subtitle = "太暗時自動開手電筒，變亮後自動關；手動開關的優先",
+                title = tr("暗光自動開手電筒", lang),
+                subtitle = tr("太暗時自動開手電筒，變亮後自動關；手動開關的優先", lang),
                 checked = autoTorch,
                 onCheckedChange = {
                     autoTorch = it
@@ -182,8 +188,8 @@ fun SettingsScanScreen(
                 }
             )
             SwitchRow(
-                title = "掃描時保持屏幕常亮",
-                subtitle = "在掃描頁時屏幕不會自動熄滅，離開掃描頁就恢復",
+                title = tr("掃描時保持屏幕常亮", lang),
+                subtitle = tr("在掃描頁時屏幕不會自動熄滅，離開掃描頁就恢復", lang),
                 checked = keepScreenOn,
                 onCheckedChange = {
                     keepScreenOn = it
@@ -191,8 +197,8 @@ fun SettingsScanScreen(
                 }
             )
             SwitchRow(
-                title = "節能掃描",
-                subtitle = "長時間沒掃到碼時自動降低掃描頻率省電，掃到立刻恢復全速",
+                title = tr("節能掃描", lang),
+                subtitle = tr("長時間沒掃到碼時自動降低掃描頻率省電，掃到立刻恢復全速", lang),
                 checked = powerSave,
                 onCheckedChange = {
                     powerSave = it
@@ -200,7 +206,7 @@ fun SettingsScanScreen(
                 }
             )
             Text(
-                "取景框大小",
+                tr("取景框大小", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -208,16 +214,16 @@ fun SettingsScanScreen(
             com.tuxunqr.android.qr.ViewfinderLogic.STEPS.forEach { step ->
                 ListItem(
                     headlineContent = {
-                        Text("取景框 · " + com.tuxunqr.android.qr.ViewfinderLogic.label(step))
+                        Text(tr("取景框 · ", lang) + com.tuxunqr.android.qr.ViewfinderLogic.label(step, lang))
                     },
                     supportingContent = {
                         Text(
                             when (step) {
                                 com.tuxunqr.android.qr.ViewfinderLogic.SMALL ->
-                                    "框更小，近距離掃小碼更順手"
+                                    tr("框更小，近距離掃小碼更順手", lang)
                                 com.tuxunqr.android.qr.ViewfinderLogic.LARGE ->
-                                    "框更大，大碼和遠一點的碼更好對準"
-                                else -> "不大不小，平時用這個就好"
+                                    tr("框更大，大碼和遠一點的碼更好對準", lang)
+                                else -> tr("不大不小，平時用這個就好", lang)
                             }
                         )
                     },
@@ -239,8 +245,8 @@ fun SettingsScanScreen(
                 )
             }
             ListItem(
-                headlineContent = { Text("掃描習慣") },
-                supportingContent = { Text("自動複製、自動打開網址、支付碼自動打開、連續掃描保存與去重") },
+                headlineContent = { Text(tr("掃描習慣", lang)) },
+                supportingContent = { Text(tr("自動複製、自動打開網址、支付碼自動打開、連續掃描保存與去重", lang)) },
                 leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -261,12 +267,13 @@ fun SettingsScanHabitsScreen(
     settings: SettingsStore,
     onBack: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var autoCopy by remember { mutableStateOf(settings.autoCopyOnScan) }
     var autoOpen by remember { mutableStateOf(settings.autoOpenUrlOnScan) }
     var autoOpenPayment by remember { mutableStateOf(settings.autoOpenPaymentCode) }
     var contSave by remember { mutableStateOf(settings.continuousAutoSave) }
     var dedupeOnce by remember { mutableStateOf(settings.continuousDedupeOnce) }
-    Scaffold(topBar = { BackTopBar("掃描習慣", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("掃描習慣", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -275,8 +282,8 @@ fun SettingsScanHabitsScreen(
                 .padding(vertical = 8.dp)
         ) {
             SwitchRow(
-                title = "掃到自動複製",
-                subtitle = "掃到內容後自動放進剪貼板",
+                title = tr("掃到自動複製", lang),
+                subtitle = tr("掃到內容後自動放進剪貼板", lang),
                 checked = autoCopy,
                 onCheckedChange = {
                     autoCopy = it
@@ -284,8 +291,8 @@ fun SettingsScanHabitsScreen(
                 }
             )
             SwitchRow(
-                title = "掃到網址自動打開",
-                subtitle = "掃到網址直接用瀏覽器打開，不進結果頁",
+                title = tr("掃到網址自動打開", lang),
+                subtitle = tr("掃到網址直接用瀏覽器打開，不進結果頁", lang),
                 checked = autoOpen,
                 onCheckedChange = {
                     autoOpen = it
@@ -293,8 +300,8 @@ fun SettingsScanHabitsScreen(
                 }
             )
             SwitchRow(
-                title = "掃到支付碼自動打開",
-                subtitle = "識別到微信、支付寶或雲閃付收款碼後，自動打開對應的 App 去付款；默認關，免得被假碼誘導自動跳到付款頁",
+                title = tr("掃到支付碼自動打開", lang),
+                subtitle = tr("識別到微信、支付寶或雲閃付收款碼後，自動打開對應的 App 去付款；默認關，免得被假碼誘導自動跳到付款頁", lang),
                 checked = autoOpenPayment,
                 onCheckedChange = {
                     autoOpenPayment = it
@@ -302,8 +309,8 @@ fun SettingsScanHabitsScreen(
                 }
             )
             SwitchRow(
-                title = "連續模式自動保存",
-                subtitle = "連續掃描時，每掃到一個就存進歷史",
+                title = tr("連續模式自動保存", lang),
+                subtitle = tr("連續掃描時，每掃到一個就存進歷史", lang),
                 checked = contSave,
                 onCheckedChange = {
                     contSave = it
@@ -311,8 +318,8 @@ fun SettingsScanHabitsScreen(
                 }
             )
             SwitchRow(
-                title = "同一條碼只記一次",
-                subtitle = "連續掃描時，同一個碼在這一批裡只記第一條",
+                title = tr("同一條碼只記一次", lang),
+                subtitle = tr("連續掃描時，同一個碼在這一批裡只記第一條", lang),
                 checked = dedupeOnce,
                 onCheckedChange = {
                     dedupeOnce = it
@@ -330,9 +337,10 @@ fun SettingsCreateScreen(
     settings: SettingsStore,
     onBack: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var ecLevel by remember { mutableStateOf(settings.defaultEcLevel) }
-    Scaffold(topBar = { BackTopBar("製作", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("製作", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -341,13 +349,13 @@ fun SettingsCreateScreen(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                "預設糾錯等級",
+                tr("預設糾錯等級", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             Text(
-                "製作 QR 碼時默認用這個等級，製作頁裡也能臨時改。等級越高越耐遮擋，碼也越密。",
+                tr("製作 QR 碼時默認用這個等級，製作頁裡也能臨時改。等級越高越耐遮擋，碼也越密。", lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -355,14 +363,14 @@ fun SettingsCreateScreen(
             Spacer(Modifier.height(8.dp))
             listOf("L", "M", "Q", "H").forEach { level ->
                 ListItem(
-                    headlineContent = { Text("等級 $level") },
+                    headlineContent = { Text(tr("等級 %s", lang).format(level)) },
                     supportingContent = {
                         Text(
                             when (level) {
-                                "L" -> "約能修復 7% 損壞，碼最疏"
-                                "M" -> "約能修復 15% 損壞，常用默認"
-                                "Q" -> "約能修復 25% 損壞"
-                                else -> "約能修復 30% 損壞，碼最密"
+                                "L" -> tr("約能修復 7% 損壞，碼最疏", lang)
+                                "M" -> tr("約能修復 15% 損壞，常用默認", lang)
+                                "Q" -> tr("約能修復 25% 損壞", lang)
+                                else -> tr("約能修復 30% 損壞，碼最密", lang)
                             }
                         )
                     },
@@ -396,6 +404,7 @@ fun SettingsGeneralScreen(
     onLanguageChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val lang = com.tuxunqr.android.ui.LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var startDestination by remember {
@@ -411,7 +420,7 @@ fun SettingsGeneralScreen(
             com.tuxunqr.android.data.LanguageLogic.normalize(language)
         )
     }
-    Scaffold(topBar = { BackTopBar("通用", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("通用", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -420,13 +429,13 @@ fun SettingsGeneralScreen(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                "打開 App 時",
+                tr("打開 App 時", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             Text(
-                "下次打開 TuxunQR 先到哪一頁。第一次使用時的主題和權限步驟還是會先走完。",
+                tr("下次打開 TuxunQR 先到哪一頁。第一次使用時的主題和權限步驟還是會先走完。", lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -434,9 +443,9 @@ fun SettingsGeneralScreen(
             Spacer(Modifier.height(8.dp))
             listOf(
                 com.tuxunqr.android.data.StartDestinationLogic.HOME to
-                    ("主頁" to "先到主頁"),
+                    (tr("主頁", lang) to tr("先到主頁", lang)),
                 com.tuxunqr.android.data.StartDestinationLogic.SCAN to
-                    ("直接掃描" to "打開就進掃描頁")
+                    (tr("直接掃描", lang) to tr("打開就進掃描頁", lang))
             ).forEach { (value, texts) ->
                 ListItem(
                     headlineContent = { Text(texts.first) },
@@ -492,12 +501,12 @@ fun SettingsGeneralScreen(
             ).forEach { value ->
                 val label = when (value) {
                     com.tuxunqr.android.data.LanguageLogic.SIMPLIFIED ->
-                        "簡體中文"
+                        tr("簡體中文", lang)
                     com.tuxunqr.android.data.LanguageLogic.TRADITIONAL ->
-                        "繁體中文"
+                        tr("繁體中文", lang)
                     com.tuxunqr.android.data.LanguageLogic.ENGLISH ->
                         "English"
-                    else -> "跟隨系統"
+                    else -> tr("跟隨系統", lang)
                 }
                 ListItem(
                     headlineContent = {
@@ -538,6 +547,7 @@ fun SettingsDataScreen(
     onClearShareCache: () -> Long = { 0L },
     usageSummary: com.tuxunqr.android.data.UsageSummaryLogic.Summary? = null
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
@@ -558,7 +568,7 @@ fun SettingsDataScreen(
         }
     }
     Scaffold(
-        topBar = { BackTopBar("數據", onBack) },
+        topBar = { BackTopBar(tr("數據", lang), onBack) },
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }
     ) { padding ->
         Column(
@@ -569,7 +579,7 @@ fun SettingsDataScreen(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                "使用小結",
+                tr("使用小結", lang),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -579,41 +589,41 @@ fun SettingsDataScreen(
             val summary = usageSummary
             if (summary != null) {
                 ListItem(
-                    headlineContent = { Text("累計掃描") },
-                    supportingContent = { Text("${summary.scans} 條") },
+                    headlineContent = { Text(tr("累計掃描", lang)) },
+                    supportingContent = { Text(tr("%s 條", lang).format(summary.scans)) },
                     leadingContent = {
                         Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("累計製作") },
-                    supportingContent = { Text("${summary.creates} 條") },
+                    headlineContent = { Text(tr("累計製作", lang)) },
+                    supportingContent = { Text(tr("%s 條", lang).format(summary.creates)) },
                     leadingContent = {
                         Icon(Icons.Filled.QrCode2, contentDescription = null)
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("收藏") },
-                    supportingContent = { Text("${summary.favorites} 條") },
+                    headlineContent = { Text(tr("收藏", lang)) },
+                    supportingContent = { Text(tr("%s 條", lang).format(summary.favorites)) },
                     leadingContent = {
                         Icon(Icons.Filled.Star, contentDescription = null)
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("使用天數") },
-                    supportingContent = { Text("第 ${summary.daysUsed} 天") },
+                    headlineContent = { Text(tr("使用天數", lang)) },
+                    supportingContent = { Text(tr("第 %s 天", lang).format(summary.daysUsed)) },
                     leadingContent = {
                         Icon(Icons.Filled.DateRange, contentDescription = null)
                     }
                 )
                 if (summary.topScanFormat != null) {
                     ListItem(
-                        headlineContent = { Text("最常掃的格式") },
+                        headlineContent = { Text(tr("最常掃的格式", lang)) },
                         supportingContent = {
                             Text(
                                 com.tuxunqr.android.qr.FormatNames
                                     .displayName(summary.topScanFormat) +
-                                    " · ${summary.topScanFormatCount} 條"
+                                    tr(" · %s 條", lang).format(summary.topScanFormatCount)
                             )
                         },
                         leadingContent = {
@@ -623,9 +633,9 @@ fun SettingsDataScreen(
                 }
             } else {
                 ListItem(
-                    headlineContent = { Text("還沒有記錄") },
+                    headlineContent = { Text(tr("還沒有記錄", lang)) },
                     supportingContent = {
-                        Text("掃過或做過之後，這裡會統計你的使用情況")
+                        Text(tr("掃過或做過之後，這裡會統計你的使用情況", lang))
                     },
                     leadingContent = {
                         Icon(Icons.Filled.History, contentDescription = null)
@@ -634,17 +644,17 @@ fun SettingsDataScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "本機數據",
+                tr("本機數據", lang),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             val currentUsage = usage
             if (currentUsage != null) {
                 ListItem(
-                    headlineContent = { Text("歷史記錄") },
+                    headlineContent = { Text(tr("歷史記錄", lang)) },
                     supportingContent = {
                         Text(
-                            "${currentUsage.historyCount} 條 · " +
+                            tr("%s 條 · ", lang).format(currentUsage.historyCount) +
                                 com.tuxunqr.android.data.StorageLogic
                                     .formatBytes(currentUsage.historyBytes)
                         )
@@ -652,12 +662,12 @@ fun SettingsDataScreen(
                     leadingContent = { Icon(Icons.Filled.History, contentDescription = null) }
                 )
                 ListItem(
-                    headlineContent = { Text("製作模板") },
-                    supportingContent = { Text("${currentUsage.templateCount} 個") },
+                    headlineContent = { Text(tr("製作模板", lang)) },
+                    supportingContent = { Text(tr("%s 個", lang).format(currentUsage.templateCount)) },
                     leadingContent = { Icon(Icons.Filled.QrCode2, contentDescription = null) }
                 )
                 ListItem(
-                    headlineContent = { Text("製作草稿") },
+                    headlineContent = { Text(tr("製作草稿", lang)) },
                     supportingContent = {
                         Text(
                             com.tuxunqr.android.data.StorageLogic
@@ -667,18 +677,18 @@ fun SettingsDataScreen(
                     leadingContent = { Icon(Icons.Filled.EditNote, contentDescription = null) }
                 )
                 ListItem(
-                    headlineContent = { Text("分享緩存") },
+                    headlineContent = { Text(tr("分享緩存", lang)) },
                     supportingContent = {
                         Text(
                             com.tuxunqr.android.data.StorageLogic
                                 .formatBytes(currentUsage.shareCacheBytes) +
-                                "（分享圖片時留下的副本）"
+                                tr("（分享圖片時留下的副本）", lang)
                         )
                     },
                     leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) }
                 )
                 ListItem(
-                    headlineContent = { Text("合計") },
+                    headlineContent = { Text(tr("合計", lang)) },
                     supportingContent = {
                         Text(
                             com.tuxunqr.android.data.StorageLogic
@@ -688,8 +698,8 @@ fun SettingsDataScreen(
                     leadingContent = { Icon(Icons.Filled.Storage, contentDescription = null) }
                 )
                 ListItem(
-                    headlineContent = { Text("清理分享緩存") },
-                    supportingContent = { Text("只清分享留下的圖片副本，歷史、設置、模板都不動") },
+                    headlineContent = { Text(tr("清理分享緩存", lang)) },
+                    supportingContent = { Text(tr("只清分享留下的圖片副本，歷史、設置、模板都不動", lang)) },
                     leadingContent = {
                         Icon(Icons.Filled.CleaningServices, contentDescription = null)
                     },
@@ -708,7 +718,7 @@ fun SettingsDataScreen(
                             }
                             refreshTick++
                             snackbar.showSnackbar(
-                                "已清理分享緩存，騰出了 " +
+                                tr("已清理分享緩存，騰出了 ", lang) +
                                     com.tuxunqr.android.data.StorageLogic
                                         .formatBytes(freed)
                             )
@@ -718,8 +728,8 @@ fun SettingsDataScreen(
             }
             Spacer(Modifier.height(16.dp))
             ListItem(
-                headlineContent = { Text("歷史記錄") },
-                supportingContent = { Text("現在有 $historyCount 條，備份、恢復、導出都在歷史頁裡") },
+                headlineContent = { Text(tr("歷史記錄", lang)) },
+                supportingContent = { Text(tr("現在有 %s 條，備份、恢復、導出都在歷史頁裡", lang).format(historyCount)) },
                 leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -730,8 +740,8 @@ fun SettingsDataScreen(
                 }
             )
             ListItem(
-                headlineContent = { Text("清空歷史") },
-                supportingContent = { Text("把掃描和製作的記錄全刪掉，刪了找不回來") },
+                headlineContent = { Text(tr("清空歷史", lang)) },
+                supportingContent = { Text(tr("把掃描和製作的記錄全刪掉，刪了找不回來", lang)) },
                 leadingContent = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
                 modifier = Modifier.clickable(enabled = historyCount > 0) {
                     com.tuxunqr.android.util.Feedback.lightTap(context)
@@ -744,17 +754,17 @@ fun SettingsDataScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清空全部記錄？") },
-            text = { Text("掃描和製作的歷史都會刪掉，刪了就找不回來了。") },
+            title = { Text(tr("清空全部記錄？", lang)) },
+            text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
             confirmButton = {
                 Button(onClick = {
                     confirmClear = false
                     onClearHistory()
                     refreshTick++
-                }) { Text("清空") }
+                }) { Text(tr("清空", lang)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+                TextButton(onClick = { confirmClear = false }) { Text(tr("取消", lang)) }
             }
         )
     }

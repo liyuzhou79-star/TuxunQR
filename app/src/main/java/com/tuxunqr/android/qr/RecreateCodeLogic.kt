@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * "生成同款码" on the result page: decide whether a scanned payload
  * can be re-rendered as the same kind of code, and how. Pure logic;
@@ -28,9 +31,13 @@ object RecreateCodeLogic {
         data class Blocked(val reason: String) : Plan
     }
 
-    fun plan(format: String?, raw: String): Plan {
+    fun plan(
+        format: String?,
+        raw: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Plan {
         if (raw.isBlank()) {
-            return Plan.Blocked("內容是空的，沒法生成碼")
+            return Plan.Blocked(tr("內容是空的，沒法生成碼", language))
         }
         // History entries from before formats were recorded carry a
         // null format; those were QR codes.
@@ -38,13 +45,13 @@ object RecreateCodeLogic {
         return when {
             fmt == "QR_CODE" ->
                 if (raw.length > MAX_QR_CHARS) {
-                    Plan.Blocked("內容太長了，裝不進一張 QR 碼")
+                    Plan.Blocked(tr("內容太長了，裝不進一張 QR 碼", language))
                 } else {
                     Plan.Render("QR_CODE", wide = false)
                 }
             fmt in TWO_D_FORMATS -> Plan.Render(fmt, wide = fmt == "PDF_417")
             fmt in ONE_D_FORMATS -> Plan.Render(fmt, wide = true)
-            else -> Plan.Blocked("這種碼暫時沒法原樣重新生成")
+            else -> Plan.Blocked(tr("這種碼暫時沒法原樣重新生成", language))
         }
     }
 }

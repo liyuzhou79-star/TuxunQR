@@ -98,7 +98,7 @@ private fun ClipboardEntry(
         )
         Spacer(Modifier.size(6.dp))
         Text(
-            com.tuxunqr.android.qr.ClipboardLogic.labelFor(kind),
+            com.tuxunqr.android.qr.ClipboardLogic.labelFor(kind, lang),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -120,13 +120,13 @@ private fun TodayCard(
     onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val latestSummary = remember(summary.latest) {
+    val latestSummary = remember(summary.latest, lang) {
         com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
             summary.latest,
             java.text.SimpleDateFormat(
                 "MM-dd HH:mm", java.util.Locale.getDefault()
             ).format(java.util.Date(summary.latest.timestamp))
-        )
+        , lang)
     }
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -309,7 +309,7 @@ fun HomeScreen(
                 outcome == null -> {
                     com.tuxunqr.android.util.Feedback.error(context)
                     snackbar.showSnackbar(
-                        com.tuxunqr.android.qr.ClipboardLogic.MSG_UNREADABLE
+                        com.tuxunqr.android.qr.ClipboardLogic.unreadableMessage(lang)
                     )
                 }
                 com.tuxunqr.android.qr.MultiPickLogic.route(
@@ -323,7 +323,7 @@ fun HomeScreen(
                 else -> {
                     com.tuxunqr.android.util.Feedback.error(context)
                     snackbar.showSnackbar(
-                        com.tuxunqr.android.qr.ClipboardLogic.MSG_NO_CODE
+                        com.tuxunqr.android.qr.ClipboardLogic.noCodeMessage(lang)
                     )
                 }
             }

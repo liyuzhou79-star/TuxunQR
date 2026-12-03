@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -11,6 +12,8 @@ enum class ThemeChoice(val label: String) {
     PURPLE("紫色"),
     PINK("粉色"),
     BLUE("藍色");
+
+    fun displayName(language: String): String = tr(label, language);
 
     companion object {
         fun fromName(name: String?): ThemeChoice =

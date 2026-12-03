@@ -159,10 +159,10 @@ fun ResultScreen(
     // the product was made. Null for everything else.
     val effectiveFormat = format ?: (content as? ScanContent.PlainText)?.format
     val gs1Place = com.tuxunqr.android.qr.Gs1Prefix.registrationPlace(
-        effectiveFormat, content.raw
+        effectiveFormat, content.raw, lang
     )
     val gs1Special = if (gs1Place == null) {
-        com.tuxunqr.android.qr.Gs1Prefix.specialKind(effectiveFormat, content.raw)
+        com.tuxunqr.android.qr.Gs1Prefix.specialKind(effectiveFormat, content.raw, lang)
     } else {
         null
     }
@@ -171,7 +171,7 @@ fun ResultScreen(
     // lines — see Gs1CheckDigit for the honest basis (the
     // decoder already enforces the same check).
     val gs1Check = com.tuxunqr.android.qr.Gs1CheckDigit.cardValue(
-        effectiveFormat, content.raw
+        effectiveFormat, content.raw, lang
     )
 
     // Payment collection code, if this content is one (v1.0.104).
@@ -290,7 +290,7 @@ fun ResultScreen(
                             Text(
                                 tr("這是", lang) + com.tuxunqr.android.qr
                                     .PaymentCodeLogic
-                                    .kindLabel(paymentKind),
+                                    .kindLabel(paymentKind, lang),
                                 style = MaterialTheme.typography
                                     .titleMedium
                             )
@@ -513,7 +513,7 @@ fun ResultScreen(
                     // single UrlParts implementation; an
                     // unparseable URL keeps just the raw card.
                     val urlLines =
-                        com.tuxunqr.android.qr.UrlParts.cardLines(content.url)
+                        com.tuxunqr.android.qr.UrlParts.cardLines(content.url, lang)
                     if (urlLines != null) {
                         Spacer(Modifier.height(16.dp))
                         InfoCard(lines = urlLines)
@@ -531,7 +531,7 @@ fun ResultScreen(
             // reopened from history has none and the whole
             // section stays out, like it was never there.
             val scanInfoLines = com.tuxunqr.android.qr.ScanInfoLogic
-                .displayLines(effectiveFormat, metadata)
+                .displayLines(effectiveFormat, metadata, lang)
             if (scanInfoLines.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))
                 Text(tr("掃描資訊", lang), style = MaterialTheme.typography.titleMedium)
@@ -830,7 +830,7 @@ fun ResultScreen(
                     com.tuxunqr.android.qr.ShareTextLogic.textFor(
                         content, format, note ?: "", lang
                     )
-                )
+                , lang)
             }
             // Plain text / URL results can be carried into the
             // create page's text form for a quick edit before
@@ -858,7 +858,7 @@ fun ResultScreen(
                                 format
                                     ?: (content as? ScanContent.PlainText)?.format,
                                 content.raw
-                            )
+                            , lang)
                         ) {
                             is com.tuxunqr.android.qr.RecreateCodeLogic.Plan.Blocked ->
                                 scope.launch { snackbar.showSnackbar(plan.reason) }
@@ -897,7 +897,7 @@ fun ResultScreen(
                                     entryNote = note ?: "",
                                     language = lang
                                 )
-                            )
+                            , lang)
                         }
                         if (bitmap == null) {
                             com.tuxunqr.android.util.Feedback.error(context)
@@ -908,7 +908,7 @@ fun ResultScreen(
                             when (
                                 val result = Actions.saveBitmapToDownloads(
                                     context, bitmap, fileName
-                                )
+                                , lang)
                             ) {
                                 is Actions.SaveImageResult.Ok ->
                                     snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
@@ -932,12 +932,12 @@ fun ResultScreen(
                                     entryNote = note ?: "",
                                     language = lang
                                 )
-                            )
+                            , lang)
                         }
                         if (bitmap == null) {
                             com.tuxunqr.android.util.Feedback.error(context)
                             snackbar.showSnackbar(tr("圖片卡生成失敗，請再試一次", lang))
-                        } else if (!Actions.shareBitmap(context, bitmap)) {
+                        } else if (!Actions.shareBitmap(context, bitmap, lang)) {
                             com.tuxunqr.android.util.Feedback.error(context)
                             snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                         }
@@ -995,7 +995,7 @@ fun ResultScreen(
                                             barcodeHeight
                                         ),
                                     fileName
-                                )
+                                , lang)
                             ) {
                                 is Actions.SaveImageResult.Ok ->
                                     scope.launch {
@@ -1028,7 +1028,7 @@ fun ResultScreen(
                                                 .ImageSizeLogic.DEFAULT_SIZE,
                                             barcodeHeight
                                         )
-                                )
+                                , lang)
                             ) {
                                 scope.launch {
                                     snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
@@ -1052,7 +1052,7 @@ fun ResultScreen(
                                             .ImageSizeLogic.DEFAULT_SIZE,
                                         barcodeHeight
                                     )
-                            )
+                            , lang)
                         ) {
                             scope.launch {
                                 snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))

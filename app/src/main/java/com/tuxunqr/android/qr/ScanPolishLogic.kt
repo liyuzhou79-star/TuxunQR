@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Pure-JVM scan-page polish logic for v1.0.11: the three-step
  * viewfinder size and the automatic-torch state machine. No
@@ -28,11 +31,17 @@ object ViewfinderLogic {
     fun normalize(name: String?): String =
         if (name in STEPS) name!! else DEFAULT
 
-    fun label(name: String): String = when (name) {
-        SMALL -> "小"
-        LARGE -> "大"
-        else -> "中"
-    }
+    fun label(
+        name: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String = tr(
+        when (name) {
+            SMALL -> "小"
+            LARGE -> "大"
+            else -> "中"
+        },
+        language
+    )
 }
 
 /**

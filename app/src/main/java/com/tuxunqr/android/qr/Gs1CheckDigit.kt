@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * GS1 check-digit verdict for product barcodes (v1.0.76): the
  * last digit of an EAN-13 / EAN-8 / UPC-A number is a check
@@ -78,11 +81,17 @@ object Gs1CheckDigit {
      * result image card (one wording for both), or null when the
      * check does not apply and no row is shown.
      */
-    fun cardValue(format: String?, content: String): String? =
+    fun cardValue(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? =
         when (val v = verdict(format, content)) {
             null -> null
-            Verdict.Valid -> "已核對"
-            is Verdict.Invalid -> "對不上，可能是誤讀（正確應為 ${v.expectedDigit}）"
+            Verdict.Valid -> tr("已核對", language)
+            is Verdict.Invalid ->
+                tr("對不上，可能是誤讀（正確應為 %s）", language)
+                    .format(v.expectedDigit)
         }
 
     /**
@@ -91,6 +100,14 @@ object Gs1CheckDigit {
      * row already carries the registration place — but the
      * wording comes from the same verdict as everywhere else.
      */
-    fun historyWarning(format: String?, content: String): String? =
-        if (verdict(format, content) is Verdict.Invalid) "校驗位對不上" else null
+    fun historyWarning(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? =
+        if (verdict(format, content) is Verdict.Invalid) {
+            tr("校驗位對不上", language)
+        } else {
+            null
+        }
 }

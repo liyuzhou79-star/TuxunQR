@@ -1,5 +1,6 @@
 package com.tuxunqr.android.data
 
+import com.tuxunqr.android.data.tr
 import org.json.JSONObject
 
 /**
@@ -40,23 +41,26 @@ object HistoryBackup {
      * backup is an error; individual broken entries are skipped and
      * counted instead of failing the whole restore.
      */
-    fun parseBackup(text: String): ParseResult {
+    fun parseBackup(
+        text: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): ParseResult {
         if (text.length > MAX_FILE_CHARS) {
-            return ParseResult.Error("這個文件太大了，不像一份歷史備份")
+            return ParseResult.Error(tr("這個文件太大了，不像一份歷史備份", language))
         }
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
-            return ParseResult.Error("這個文件不是 TuxunQR 的歷史備份")
+            return ParseResult.Error(tr("這個文件不是 TuxunQR 的歷史備份", language))
         }
         if (root.optString("app") != APP_TAG || root.optString("kind") != KIND_TAG) {
-            return ParseResult.Error("這個文件不是 TuxunQR 的歷史備份")
+            return ParseResult.Error(tr("這個文件不是 TuxunQR 的歷史備份", language))
         }
         if (root.optInt("version", VERSION) > VERSION) {
-            return ParseResult.Error("這份備份來自更新的版本，請先升級 App 再恢復")
+            return ParseResult.Error(tr("這份備份來自更新的版本，請先升級 App 再恢復", language))
         }
         val array = root.optJSONArray("entries")
-            ?: return ParseResult.Error("備份裡沒有歷史記錄")
+            ?: return ParseResult.Error(tr("備份裡沒有歷史記錄", language))
         val entries = mutableListOf<HistoryEntry>()
         var skipped = 0
         val seen = HashSet<String>()

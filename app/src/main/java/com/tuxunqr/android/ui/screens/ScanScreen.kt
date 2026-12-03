@@ -659,11 +659,11 @@ fun ScanScreen(
             val ok = withContext(Dispatchers.IO) {
                 try {
                     val text = if (ext == "csv") {
-                        com.tuxunqr.android.data.HistoryExport.formatCsvRows(rows)
+                        com.tuxunqr.android.data.HistoryExport.formatCsvRows(rows, lang)
                     } else {
                         com.tuxunqr.android.data.HistoryExport.formatTxtRows(
                             rows, tr("TuxunQR 連續掃描本批（共 %s 條）", lang).format(rows.size)
-                        )
+                        , lang)
                     }
                     // A null stream means nothing was written; it
                     // must not be reported as a successful export.
@@ -1114,13 +1114,13 @@ fun ScanScreen(
             // No history yet means no strip at all.
             val latest = latestEntry
             if (latest != null) {
-                val summary = remember(latest) {
+                val summary = remember(latest, lang) {
                     com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
                         latest,
                         java.text.SimpleDateFormat(
                             "MM-dd HH:mm", java.util.Locale.getDefault()
                         ).format(java.util.Date(latest.timestamp))
-                    )
+                    , lang)
                 }
                 if (summary != null) {
                     Card(
@@ -1555,9 +1555,9 @@ private fun FrozenLayer(
                                     index,
                                     frozen.codes.size,
                                     com.tuxunqr.android.qr.FormatNames
-                                        .displayName(code.format),
+                                        .displayName(code.format, lang),
                                     selected
-                                )
+                                , lang)
                         this.selected = selected
                     },
                 contentAlignment = Alignment.Center

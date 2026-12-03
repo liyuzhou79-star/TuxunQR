@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * GS1 prefix lookup for product barcodes (v1.0.36): the first
  * three digits of an EAN-13 / EAN-8 / UPC-A number say which GS1
@@ -24,29 +27,44 @@ package com.tuxunqr.android.qr
 object Gs1Prefix {
 
     /** Registration place name for a product barcode, or null. */
-    fun registrationPlace(format: String?, content: String): String? {
+    fun registrationPlace(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? {
         val prefix = prefixOf(format, content) ?: return null
         if (prefix in 977..979) return null // special kinds, not places
-        return placeFor(prefix)
+        return placeFor(prefix)?.let { tr(it, language) }
     }
 
     /** Book / serial kind label for the 977–979 ranges, or null. */
-    fun specialKind(format: String?, content: String): String? {
+    fun specialKind(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? {
         val digits = normalizedDigits(format, content) ?: return null
         val prefix = digits.substring(0, 3).toInt()
-        return when {
+        val kind = when {
             prefix == 977 -> "期刊（ISSN）"
             prefix == 978 -> "圖書（ISBN）"
             prefix == 979 && digits.startsWith("9790") -> "樂譜（ISMN）"
             prefix == 979 -> "圖書（ISBN）"
             else -> null
         }
+        return kind?.let { tr(it, language) }
     }
 
     /** History-row suffix: "註冊地 中國" / "圖書（ISBN）", or null. */
-    fun historySuffix(format: String?, content: String): String? {
-        registrationPlace(format, content)?.let { return "註冊地 $it" }
-        return specialKind(format, content)
+    fun historySuffix(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? {
+        registrationPlace(format, content, language)?.let {
+            return tr("註冊地 %s", language).format(it)
+        }
+        return specialKind(format, content, language)
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -93,7 +95,9 @@ private enum class CreateType(val label: String) {
     LOCATION("位置"),
     BARCODE("條碼"),
     EVENT("日曆事件"),
-    SECRET("加密文字")
+    SECRET("加密文字");
+
+    fun displayName(language: String): String = tr(label, language)
 }
 
 private val FG_CHOICES = listOf("THEME", "BLACK", "PURPLE", "PINK", "BLUE")
@@ -131,6 +135,7 @@ fun CreateScreen(
     onCreated: (String, String) -> Unit,
     onCreatedBatch: (List<Pair<String, String>>) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -251,7 +256,7 @@ fun CreateScreen(
                 }
             }
             if (outcome == null) {
-                snackbar.showSnackbar("讀不到這個文件，換一個試試")
+                snackbar.showSnackbar(tr("讀不到這個文件，換一個試試", lang))
             } else {
                 if (type == CreateType.TEXT) {
                     text = outcome.text
@@ -262,12 +267,12 @@ fun CreateScreen(
                 snackbar.showSnackbar(
                     when {
                         outcome.addedLines == 0 && outcome.truncated ->
-                            "批量框已經滿了（一次最多 50 行），先清掉一些再導入"
+                            tr("批量框已經滿了（一次最多 50 行），先清掉一些再導入", lang)
                         outcome.addedLines == 0 ->
-                            "這個文件裡沒有可用的內容"
+                            tr("這個文件裡沒有可用的內容", lang)
                         outcome.truncated ->
-                            "已導入 ${outcome.addedLines} 行，一次最多 50 行，多出的沒有收"
-                        else -> "已導入 ${outcome.addedLines} 行"
+                            tr("已導入 %s 行，一次最多 50 行，多出的沒有收", lang).format(outcome.addedLines)
+                        else -> tr("已導入 %s 行", lang).format(outcome.addedLines)
                     }
                 )
             }
@@ -385,15 +390,15 @@ fun CreateScreen(
     }
 
     val barcodeValidation = remember(barcodeFormat, barcodeInput) {
-        if (barcodeInput.isBlank()) null else BarcodeLogic.validate(barcodeFormat, barcodeInput)
+        if (barcodeInput.isBlank()) null else BarcodeLogic.validate(barcodeFormat, barcodeInput, lang)
     }
     val latValue = latitude.toDoubleOrNull()
     val lngValue = longitude.toDoubleOrNull()
     val locationError = when {
         latitude.isBlank() && longitude.isBlank() -> null
-        latValue == null || lngValue == null -> "經緯度要填數字，例如 31.2304 和 121.4737"
-        latValue !in -90.0..90.0 -> "緯度要在 -90 到 90 之間"
-        lngValue !in -180.0..180.0 -> "經度要在 -180 到 180 之間"
+        latValue == null || lngValue == null -> tr("經緯度要填數字，例如 31.2304 和 121.4737", lang)
+        latValue !in -90.0..90.0 -> tr("緯度要在 -90 到 90 之間", lang)
+        lngValue !in -180.0..180.0 -> tr("經度要在 -180 到 180 之間", lang)
         else -> null
     }
 
@@ -409,19 +414,19 @@ fun CreateScreen(
     val eventError = when {
         type != CreateType.EVENT -> null
         eventStart.isNotBlank() && eventStartMs == null ->
-            "開始時間格式不對，按 2026-12-01 10:00 這樣填（年月日 + 時間）"
+            tr("開始時間格式不對，按 2026-12-01 10:00 這樣填（年月日 + 時間）", lang)
         eventEnd.isNotBlank() && eventEndMs == null ->
-            "結束時間格式不對，按 2026-12-01 11:00 這樣填（年月日 + 時間）"
+            tr("結束時間格式不對，按 2026-12-01 11:00 這樣填（年月日 + 時間）", lang)
         // All-day events compare by calendar date: the end date
         // IS the last day, so ending on the start date is a
         // valid single-day event; only an earlier date is wrong.
         eventAllDay && eventStartMs != null && eventEndMs != null &&
             com.tuxunqr.android.qr.EventTimeLogic.localDateOf(eventEndMs) <
             com.tuxunqr.android.qr.EventTimeLogic.localDateOf(eventStartMs) ->
-            "結束日期不能早於開始日期"
+            tr("結束日期不能早於開始日期", lang)
         !eventAllDay && eventStartMs != null && eventEndMs != null &&
             eventEndMs <= eventStartMs ->
-            "結束時間要晚於開始時間"
+            tr("結束時間要晚於開始時間", lang)
         else -> null
     }
 
@@ -440,7 +445,7 @@ fun CreateScreen(
             "email" to email,
             "phone" to phone
         )
-    )
+    , lang)
 
     /**
      * The payload the current form would generate as a QR code, or
@@ -628,11 +633,11 @@ fun CreateScreen(
         val format = if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
         val lines = com.tuxunqr.android.qr.BatchGenerateLogic.splitLines(raw)
         if (lines.size > com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES) {
-            formError = "一次最多生成 ${com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES} 個，你這次有 ${lines.size} 行，分兩批來吧"
+            formError = tr("一次最多生成 %s 個，你這次有 %s 行，分兩批來吧", lang).format(com.tuxunqr.android.qr.BatchGenerateLogic.MAX_LINES, lines.size)
             clearBatchResults()
             return
         }
-        val planned = com.tuxunqr.android.qr.BatchGenerateLogic.plan(lines, format)
+        val planned = com.tuxunqr.android.qr.BatchGenerateLogic.plan(lines, format, lang)
         batchResults = planned
         batchResultFormat = format
         if (planned.any {
@@ -693,14 +698,14 @@ fun CreateScreen(
             CreateType.LOCATION -> {
                 val la = latValue; val lo = lngValue
                 if (la == null || lo == null) {
-                    formError = locationError ?: "經緯度要填數字"
+                    formError = locationError ?: tr("經緯度要填數字", lang)
                     return
                 }
                 payload = QrBuilders.buildGeo(la, lo, geoQuery.ifBlank { null })
                 format = "QR_CODE"
             }
             CreateType.BARCODE -> {
-                when (val v = BarcodeLogic.validate(barcodeFormat, barcodeInput)) {
+                when (val v = BarcodeLogic.validate(barcodeFormat, barcodeInput, lang)) {
                     is BarcodeValidation.Ok -> { payload = v.value; format = barcodeFormat }
                     is BarcodeValidation.Error -> {
                         formError = v.message
@@ -731,7 +736,7 @@ fun CreateScreen(
             CreateType.EVENT -> {
                 val begin = eventStartMs
                 if (begin == null || eventError != null) {
-                    formError = eventError ?: "先把開始時間填對"
+                    formError = eventError ?: tr("先把開始時間填對", lang)
                     return
                 }
                 payload = QrBuilders.buildCalendarEvent(
@@ -769,7 +774,7 @@ fun CreateScreen(
                 ) ?: throw IllegalStateException("render")
             }
         } catch (e: Exception) {
-            formError = "內容太長或格式不支持，這張碼生成不了"
+            formError = tr("內容太長或格式不支持，這張碼生成不了", lang)
             return
         }
         generatedPayload = payload
@@ -782,7 +787,7 @@ fun CreateScreen(
     }
 
     Scaffold(
-        topBar = { BackTopBar("製作QR", onBack) },
+        topBar = { BackTopBar(tr("製作QR", lang), onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         // The page body is built as two sections so wide windows
@@ -811,7 +816,7 @@ fun CreateScreen(
                             formError = null
                             clearBatchResults()
                         },
-                        label = { Text(item.label) }
+                        label = { Text(item.displayName(lang)) }
                     )
                 }
             }
@@ -822,9 +827,9 @@ fun CreateScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("批量生成", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "每行一個內容，一次生成多個",
+                            tr("每行一個內容，一次生成多個", lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -848,14 +853,14 @@ fun CreateScreen(
                         batchImportLauncher.launch(arrayOf("text/plain"))
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("從文件導入") }
+                ) { Text(tr("從文件導入", lang)) }
             }
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("常用模板", style = MaterialTheme.typography.titleSmall)
+                Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
                 androidx.compose.material3.TextButton(
                     onClick = {
@@ -866,21 +871,21 @@ fun CreateScreen(
                         if (type == CreateType.SECRET) {
                             scope.launch {
                                 snackbar.showSnackbar(
-                                    "加密文字不存模板：內容和密碼都不落盤"
+                                    tr("加密文字不存模板：內容和密碼都不落盤", lang)
                                 )
                             }
                         } else {
                             onSaveTemplate(snapshotDraft())
                             scope.launch {
-                                snackbar.showSnackbar("已存為模板")
+                                snackbar.showSnackbar(tr("已存為模板", lang))
                             }
                         }
                     }
-                ) { Text("存為模板") }
+                ) { Text(tr("存為模板", lang)) }
             }
             if (templates.isEmpty()) {
                 Text(
-                    "把常做的內容存成模板，下次點一下就填好整張表單。",
+                    tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -892,7 +897,7 @@ fun CreateScreen(
                                 com.tuxunqr.android.util.Feedback.lightTap(context)
                                 applyDraft(template.draft)
                                 scope.launch {
-                                    snackbar.showSnackbar("已套用模板「${template.name}」")
+                                    snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
                                 }
                             },
                             shape = MaterialTheme.shapes.large,
@@ -918,7 +923,7 @@ fun CreateScreen(
                                 ) {
                                     androidx.compose.material3.Icon(
                                         Icons.Filled.Close,
-                                        contentDescription = "刪除模板「${template.name}」",
+                                        contentDescription = tr("刪除模板「%s」", lang).format(template.name),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -940,71 +945,71 @@ fun CreateScreen(
                             Field(
                                 value = text,
                                 onValueChange = { text = it; clearBatchResults() },
-                                label = if (batchMode) "文字內容（一行一個）" else "文字內容",
+                                label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
                                 multiLine = true
                             )
                         }
                         CreateType.URL -> {
-                            Field(value = url, onValueChange = { url = it }, label = "網址（可不寫 https://）")
+                            Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
                             formHints.filter { it.field == "url" }.forEach {
                                 ValidationHintLine(it)
                             }
                         }
                         CreateType.WIFI -> {
-                            Field(value = ssid, onValueChange = { ssid = it }, label = "WiFi 名稱（SSID）")
-                            Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = "WiFi 密碼")
+                            Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
+                            Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
                             SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
                             formHints.filter { it.field == "wifiPassword" }.forEach {
                                 ValidationHintLine(it)
                             }
                             FormSwitchRow(
-                                label = "隱藏網絡",
-                                description = "這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上",
+                                label = tr("隱藏網絡", lang),
+                                description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
                                 checked = wifiHidden,
                                 onCheckedChange = { wifiHidden = it }
                             )
                         }
                         CreateType.CONTACT -> {
-                            Field(value = name, onValueChange = { name = it }, label = "姓名")
-                            Field(value = phone, onValueChange = { phone = it }, label = "電話（可選）")
+                            Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
+                            Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
                             formHints.filter { it.field == "phone" }.forEach {
                                 ValidationHintLine(it)
                             }
-                            Field(value = phone2, onValueChange = { phone2 = it }, label = "第二個電話（可選）")
-                            Field(value = email, onValueChange = { email = it }, label = "郵箱（可選）")
+                            Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
+                            Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
                             formHints.filter { it.field == "email" }.forEach {
                                 ValidationHintLine(it)
                             }
-                            Field(value = org, onValueChange = { org = it }, label = "公司（可選）")
-                            Field(value = contactAddress, onValueChange = { contactAddress = it }, label = "地址（可選）")
-                            Field(value = contactUrl, onValueChange = { contactUrl = it }, label = "網址（可選）")
-                            Field(value = contactNote, onValueChange = { contactNote = it }, label = "備註（可選）", multiLine = true)
+                            Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
+                            Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
+                            Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
+                            Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
                         }
                         CreateType.PHONE -> {
-                            Field(value = telNumber, onValueChange = { telNumber = it }, label = "電話號碼")
+                            Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
                             formHints.filter { it.field == "telNumber" }.forEach {
                                 ValidationHintLine(it)
                             }
                         }
                         CreateType.EMAIL -> {
-                            Field(value = mailAddress, onValueChange = { mailAddress = it }, label = "郵箱地址")
+                            Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
                             formHints.filter { it.field == "mailAddress" }.forEach {
                                 ValidationHintLine(it)
                             }
-                            Field(value = mailSubject, onValueChange = { mailSubject = it }, label = "主題（可選）")
-                            Field(value = mailBody, onValueChange = { mailBody = it }, label = "正文（可選）", multiLine = true)
+                            Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
+                            Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
                         }
                         CreateType.SMS -> {
-                            Field(value = smsNumber, onValueChange = { smsNumber = it }, label = "手機號碼")
+                            Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
                             formHints.filter { it.field == "smsNumber" }.forEach {
                                 ValidationHintLine(it)
                             }
-                            Field(value = smsBody, onValueChange = { smsBody = it }, label = "短信內容（可選）", multiLine = true)
+                            Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
                         }
                         CreateType.LOCATION -> {
-                            Field(value = latitude, onValueChange = { latitude = it }, label = "緯度（例如 31.2304）")
-                            Field(value = longitude, onValueChange = { longitude = it }, label = "經度（例如 121.4737）")
-                            Field(value = geoQuery, onValueChange = { geoQuery = it }, label = "地點名稱（可選）")
+                            Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
+                            Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
+                            Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
                             if (locationError != null) {
                                 Text(
                                     locationError!!,
@@ -1014,17 +1019,17 @@ fun CreateScreen(
                             }
                         }
                         CreateType.EVENT -> {
-                            Field(value = eventTitle, onValueChange = { eventTitle = it }, label = "標題")
+                            Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
                             FormSwitchRow(
-                                label = "全天事件",
-                                description = "只按日期算，不帶具體時間；結束日期就是最後一天",
+                                label = tr("全天事件", lang),
+                                description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
                                 checked = eventAllDay,
                                 onCheckedChange = { eventAllDay = it }
                             )
-                            Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) "開始日期（2026-12-01 00:00）" else "開始時間（2026-12-01 10:00）")
-                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) "結束日期（可選，不填就是當天一天）" else "結束時間（可選，不填按 1 小時算）")
-                            Field(value = eventLocation, onValueChange = { eventLocation = it }, label = "地點（可選）")
-                            Field(value = eventDescription, onValueChange = { eventDescription = it }, label = "備註（可選）", multiLine = true)
+                            Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
+                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
+                            Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
+                            Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
                             if (eventError != null) {
                                 Text(
                                     eventError!!,
@@ -1040,9 +1045,9 @@ fun CreateScreen(
                                 label = if (secretFormNoise &&
                                     !secretNoiseEncrypt
                                 ) {
-                                    "要藏起來的內容"
+                                    tr("要藏起來的內容", lang)
                                 } else {
-                                    "要加密的內容"
+                                    tr("要加密的內容", lang)
                                 },
                                 multiLine = true
                             )
@@ -1057,7 +1062,7 @@ fun CreateScreen(
                                             .Feedback.lightTap(context)
                                         secretFormNoise = false
                                     },
-                                    label = { Text("普通 QR") }
+                                    label = { Text(tr("普通 QR", lang)) }
                                 )
                                 FilterChip(
                                     selected = secretFormNoise,
@@ -1066,7 +1071,7 @@ fun CreateScreen(
                                             .Feedback.lightTap(context)
                                         secretFormNoise = true
                                     },
-                                    label = { Text("噪點碼") }
+                                    label = { Text(tr("噪點碼", lang)) }
                                 )
                             }
                             if (secretFormNoise) {
@@ -1083,12 +1088,12 @@ fun CreateScreen(
                                         },
                                         modifier = Modifier.semantics {
                                             contentDescription =
-                                                "加密（需要密碼）"
+                                                tr("加密（需要密碼）", lang)
                                         }
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "加密（需要密碼）",
+                                        tr("加密（需要密碼）", lang),
                                         style = MaterialTheme.typography
                                             .bodyMedium
                                     )
@@ -1100,30 +1105,30 @@ fun CreateScreen(
                                     onValueChange = {
                                         secretPassword = it
                                     },
-                                    label = "密碼"
+                                    label = tr("密碼", lang)
                                 )
                             }
                             Text(
                                 when {
                                     !secretFormNoise ->
-                                        "生成的是普通 QR：任何 App " +
-                                            "都能掃，但看到的只是" +
-                                            "一串密文，只有知道密碼" +
-                                            "的人能解開。密碼和內容" +
-                                            "不會存進草稿或模板。"
+                                        tr("生成的是普通 QR：任何 App ", lang) +
+                                            tr("都能掃，但看到的只是", lang) +
+                                            tr("一串密文，只有知道密碼", lang) +
+                                            tr("的人能解開。密碼和內容", lang) +
+                                            tr("不會存進草稿或模板。", lang)
                                     secretNoiseEncrypt ->
-                                        "噪點碼沒有定位角，整幅是" +
-                                            "噪點樣方塊：別的掃碼 " +
-                                            "App 認不出這是碼，只有" +
-                                            "本 App 能讀，讀出後一樣" +
-                                            "要輸密碼。噪點碼裝得下" +
-                                            "的內容不多（最多約 " +
-                                            "244 個英文字節的明文）。"
+                                        tr("噪點碼沒有定位角，整幅是", lang) +
+                                            tr("噪點樣方塊：別的掃碼 ", lang) +
+                                            tr("App 認不出這是碼，只有", lang) +
+                                            tr("本 App 能讀，讀出後一樣", lang) +
+                                            tr("要輸密碼。噪點碼裝得下", lang) +
+                                            tr("的內容不多（最多約 ", lang) +
+                                            tr("244 個英文字節的明文）。", lang)
                                     else ->
-                                        "噪點碼不加密只有偽裝、" +
-                                            "沒有真加密：拿到本 " +
-                                            "App 的人掃了就能直接" +
-                                            "看內容，別拿它當保險箱。"
+                                        tr("噪點碼不加密只有偽裝、", lang) +
+                                            tr("沒有真加密：拿到本 ", lang) +
+                                            tr("App 的人掃了就能直接", lang) +
+                                            tr("看內容，別拿它當保險箱。", lang)
                                 },
                                 color = MaterialTheme.colorScheme
                                     .onSurfaceVariant,
@@ -1144,7 +1149,7 @@ fun CreateScreen(
                             Field(
                                 value = barcodeInput,
                                 onValueChange = { barcodeInput = it; clearBatchResults() },
-                                label = if (batchMode) "條碼內容（一行一個）" else "條碼內容",
+                                label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
                                 multiLine = batchMode
                             )
                             if (!batchMode) {
@@ -1157,9 +1162,9 @@ fun CreateScreen(
                                     is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
                                         Text(
                                             if (barcodeFormat == "CODABAR") {
-                                                "將按 ${v.value} 生成（已自動補上起止符或轉大寫）"
+                                                tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
                                             } else {
-                                                "將按 ${v.value} 生成（已自動補校驗位或轉大寫）"
+                                                tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
                                             },
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodyMedium
@@ -1188,15 +1193,15 @@ fun CreateScreen(
                 Text(
                     when (estimate.status) {
                         com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
-                            "內容超出這張碼的容量上限（最多約 " +
+                            tr("內容超出這張碼的容量上限（最多約 ", lang) +
                                 "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
-                                " 字節），刪短一點再試"
+                                tr(" 字節），刪短一點再試", lang)
                         com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
-                            "內容約佔這張碼容量的 ${estimate.usagePercent}%" +
-                                "（$ecChoice 級糾錯），快到上限了"
+                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
                         else ->
-                            "內容約佔這張碼容量的 ${estimate.usagePercent}%" +
-                                "（$ecChoice 級糾錯）"
+                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                tr("（%s 級糾錯）", lang).format(ecChoice)
                     },
                     color = when (estimate.status) {
                         com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
@@ -1216,8 +1221,8 @@ fun CreateScreen(
                 if (limit != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "已填 ${com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)}" +
-                            " 字，這種條碼上限 $limit 字",
+                        tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
+                            tr(" 字，這種條碼上限 %s 字", lang).format(limit),
                         color = if (barcodeOverLimit) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -1256,7 +1261,8 @@ fun CreateScreen(
                                         startMs +
                                             com.tuxunqr.android.qr
                                                 .EventTimeLogic.ONE_HOUR_MS
-                                    )
+                                    ),
+                                lang
                             )
                         applyDraft(
                             example.copy(
@@ -1269,8 +1275,8 @@ fun CreateScreen(
                         )
                         scope.launch {
                             val result = snackbar.showSnackbar(
-                                message = "已填入範例，可以改成你自己的內容",
-                                actionLabel = "撤銷",
+                                message = tr("已填入範例，可以改成你自己的內容", lang),
+                                actionLabel = tr("撤銷", lang),
                                 duration = SnackbarDuration.Short
                             )
                             if (result == SnackbarResult.ActionPerformed) {
@@ -1280,7 +1286,7 @@ fun CreateScreen(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("填入範例") }
+                ) { Text(tr("填入範例", lang)) }
             }
 
             Spacer(Modifier.height(20.dp))
@@ -1302,9 +1308,9 @@ fun CreateScreen(
             ) {
                 Text(
                     when {
-                        batchMode && batchSupported -> "批量生成"
-                        type == CreateType.BARCODE -> "生成條碼"
-                        else -> "生成 QR 碼"
+                        batchMode && batchSupported -> tr("批量生成", lang)
+                        type == CreateType.BARCODE -> tr("生成條碼", lang)
+                        else -> tr("生成 QR 碼", lang)
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -1350,8 +1356,8 @@ fun CreateScreen(
                     OutlinedTextField(
                         value = caption,
                         onValueChange = { caption = it },
-                        label = { Text("圖片標題（可選）") },
-                        supportingText = { Text("保存或分享時印在碼圖下方，留空就是純碼圖") },
+                        label = { Text(tr("圖片標題（可選）", lang)) },
+                        supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth()
@@ -1370,10 +1376,10 @@ fun CreateScreen(
                                         barcodeHeight, caption
                                     ),
                                     fileName
-                                )) {
+                                , lang)) {
                                     is Actions.SaveImageResult.Ok ->
                                         scope.launch {
-                                            snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                            snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
                                         }
                                     is Actions.SaveImageResult.Failed ->
                                         scope.launch {
@@ -1384,7 +1390,7 @@ fun CreateScreen(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("保存到下載") }
+                        ) { Text(tr("保存到下載", lang)) }
                         FilledTonalButton(
                             onClick = {
                                 com.tuxunqr.android.util.Feedback.lightTap(context)
@@ -1397,16 +1403,16 @@ fun CreateScreen(
                                                 bmp, generatedFormat, saveSize,
                                                 barcodeHeight, caption
                                             )
-                                    )
+                                    , lang)
                                 ) {
                                     scope.launch {
-                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                        snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                                     }
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("分享") }
+                        ) { Text(tr("分享", lang)) }
                     }
                     Spacer(Modifier.height(12.dp))
                     FilledTonalButton(
@@ -1417,15 +1423,15 @@ fun CreateScreen(
                                 .exitBitmap(
                                     bmp, generatedFormat, saveSize, barcodeHeight
                                 )
-                            if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
+                            if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
                                 scope.launch {
-                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                    snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
-                    ) { Text("打印") }
+                    ) { Text(tr("打印", lang)) }
                 }
             }
 
@@ -1470,8 +1476,8 @@ fun CreateScreen(
                     }
                 }
                 Text(
-                    "生成了 $okCount 個" +
-                        if (okCount < planned.size) "，${planned.size - okCount} 行沒生成" else "",
+                    tr("生成了 %s 個", lang).format(okCount) +
+                        if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.height(12.dp))
@@ -1516,14 +1522,14 @@ fun CreateScreen(
                                                     barcodeHeight
                                                 ),
                                             FileNames.codeImageFileName(now, index)
-                                        ) is Actions.SaveImageResult.Ok
+                                        , lang) is Actions.SaveImageResult.Ok
                                     if (ok) saved++ else failed++
                                     index++
                                 }
                                 if (failed == 0) {
-                                    "已全部保存到下載目錄，共 $saved 張"
+                                    tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
                                 } else {
-                                    "保存完成：成功 $saved 張，失敗 $failed 張"
+                                    tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
                                 }
                             }
                             savingAll = false
@@ -1534,7 +1540,7 @@ fun CreateScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Text(if (savingAll) "正在保存…" else "全部保存到下載")
+                    Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(
@@ -1571,11 +1577,11 @@ fun CreateScreen(
                                                     barcodeHeight
                                                 )
                                         }
-                                    )
+                                    , lang)
                             }
                             sharingAll = false
                             if (!shared) {
-                                snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                             }
                         }
                     },
@@ -1584,7 +1590,7 @@ fun CreateScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Text(if (sharingAll) "正在準備…" else "分享全部")
+                    Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
                 }
                 Spacer(Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1647,9 +1653,10 @@ private fun renderCodeBitmap(
 /** Save-size chip row shared by the single and batch result areas. */
 @Composable
 private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("保存尺寸（像素）", style = MaterialTheme.typography.titleSmall)
+        Text(tr("保存尺寸（像素）", lang), style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(com.tuxunqr.android.qr.ImageSizeLogic.CHOICES) { choice ->
                 FilterChip(
@@ -1672,14 +1679,15 @@ private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
  */
 @Composable
 internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val labels = listOf(
-        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_SHORT to "矮",
-        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_STANDARD to "標準",
-        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_TALL to "高"
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_SHORT to tr("矮", lang),
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_STANDARD to tr("標準", lang),
+        com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_TALL to tr("高", lang)
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("條碼高度", style = MaterialTheme.typography.titleSmall)
+        Text(tr("條碼高度", lang), style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(labels) { (value, label) ->
                 FilterChip(
@@ -1707,6 +1715,7 @@ private fun BatchResultCard(
     barcodeHeight: String =
         com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -1761,11 +1770,11 @@ private fun BatchResultCard(
                                                 barcodeHeight
                                             ),
                                         fileName
-                                    )
+                                    , lang)
                                 ) {
                                     is Actions.SaveImageResult.Ok ->
                                         scope.launch {
-                                            snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                            snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
                                         }
                                     is Actions.SaveImageResult.Failed ->
                                         scope.launch {
@@ -1776,7 +1785,7 @@ private fun BatchResultCard(
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("保存到下載") }
+                        ) { Text(tr("保存到下載", lang)) }
                         FilledTonalButton(
                             onClick = {
                                 com.tuxunqr.android.util.Feedback.lightTap(context)
@@ -1788,16 +1797,16 @@ private fun BatchResultCard(
                                                 bmp, format, saveSize,
                                                 barcodeHeight
                                             )
-                                    )
+                                    , lang)
                                 ) {
                                     scope.launch {
-                                        snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                        snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                                     }
                                 }
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.extraLarge
-                        ) { Text("分享") }
+                        ) { Text(tr("分享", lang)) }
                     }
                     Spacer(Modifier.height(8.dp))
                     FilledTonalButton(
@@ -1811,16 +1820,16 @@ private fun BatchResultCard(
                                             bmp, format, saveSize,
                                             barcodeHeight
                                         )
-                                )
+                                , lang)
                             ) {
                                 scope.launch {
-                                    snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                    snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = MaterialTheme.shapes.extraLarge
-                    ) { Text("打印") }
+                    ) { Text(tr("打印", lang)) }
                     SnackbarHost(snackbar)
                 }
             }
@@ -1846,9 +1855,10 @@ private fun QrAppearanceOptions(
     centerIcon: Boolean,
     onCenterIcon: (Boolean) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("顏色", style = MaterialTheme.typography.titleSmall)
+        Text(tr("顏色", lang), style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FG_CHOICES) { choice ->
                 FilterChip(
@@ -1860,18 +1870,18 @@ private fun QrAppearanceOptions(
                     label = {
                         Text(
                             when (choice) {
-                                "THEME" -> "跟隨主題"
-                                "BLACK" -> "黑"
-                                "PURPLE" -> "紫"
-                                "PINK" -> "粉"
-                                else -> "藍"
+                                "THEME" -> tr("跟隨主題", lang)
+                                "BLACK" -> tr("黑", lang)
+                                "PURPLE" -> tr("紫", lang)
+                                "PINK" -> tr("粉", lang)
+                                else -> tr("藍", lang)
                             }
                         )
                     }
                 )
             }
         }
-        Text("糾錯等級（越高越耐遮擋，碼也越密）", style = MaterialTheme.typography.titleSmall)
+        Text(tr("糾錯等級（越高越耐遮擋，碼也越密）", lang), style = MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(EC_CHOICES) { choice ->
                 FilterChip(
@@ -1889,9 +1899,9 @@ private fun QrAppearanceOptions(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("中心放 App 圖標", style = MaterialTheme.typography.bodyLarge)
+                Text(tr("中心放 App 圖標", lang), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "好看，但會蓋住中間一塊，建議糾錯選 Q 或 H",
+                    tr("好看，但會蓋住中間一塊，建議糾錯選 Q 或 H", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1974,10 +1984,11 @@ private fun Field(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val options = listOf("WPA", "WEP", "nopass")
-    val labels = mapOf("WPA" to "WPA/WPA2（最常用）", "WEP" to "WEP（老舊）", "nopass" to "無密碼")
+    val labels = mapOf("WPA" to tr("WPA/WPA2（最常用）", lang), "WEP" to tr("WEP（老舊）", lang), "nopass" to tr("無密碼", lang))
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -1986,7 +1997,7 @@ private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
             value = labels[selected] ?: selected,
             onValueChange = { },
             readOnly = true,
-            label = { Text("加密方式") },
+            label = { Text(tr("加密方式", lang)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -2011,6 +2022,7 @@ private fun SecurityDropdown(selected: String, onSelect: (String) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -2021,7 +2033,7 @@ private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) 
             value = BarcodeLogic.label(selected),
             onValueChange = { },
             readOnly = true,
-            label = { Text("條碼格式") },
+            label = { Text(tr("條碼格式", lang)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -2046,6 +2058,7 @@ private fun BarcodeFormatDropdown(selected: String, onSelect: (String) -> Unit) 
 /** White rounded card holding a generated code bitmap (QR or 1D barcode). */
 @Composable
 fun CodeBitmapCard(bitmap: Bitmap?, wide: Boolean = false) {
+    val lang = LocalAppLanguage.current
     if (bitmap == null) return
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2059,13 +2072,13 @@ fun CodeBitmapCard(bitmap: Bitmap?, wide: Boolean = false) {
             if (wide) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "生成的條碼",
+                    contentDescription = tr("生成的條碼", lang),
                     modifier = Modifier.fillMaxWidth().height(110.dp)
                 )
             } else {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "生成的 QR 碼",
+                    contentDescription = tr("生成的 QR 碼", lang),
                     modifier = Modifier.size(240.dp)
                 )
             }
@@ -2095,6 +2108,7 @@ fun QrViewScreen(
     barcodeHeightTier: String =
         com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -2118,9 +2132,9 @@ fun QrViewScreen(
         topBar = {
             BackTopBar(
                 when {
-                    format == "NOISE" -> "查看噪點碼"
-                    isBarcode -> "查看條碼"
-                    else -> "查看 QR 碼"
+                    format == "NOISE" -> tr("查看噪點碼", lang)
+                    isBarcode -> tr("查看條碼", lang)
+                    else -> tr("查看 QR 碼", lang)
                 },
                 onBack
             )
@@ -2171,7 +2185,7 @@ fun QrViewScreen(
                         onPinnedChange(now)
                         scope.launch {
                             snackbar.showSnackbar(
-                                if (now) "已置頂" else "已取消置頂"
+                                if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
                             )
                         }
                     }
@@ -2187,7 +2201,7 @@ fun QrViewScreen(
                         onNoteChange(saved)
                         scope.launch {
                             snackbar.showSnackbar(
-                                if (saved.isBlank()) "備註已清除" else "備註已保存"
+                                if (saved.isBlank()) tr("備註已清除", lang) else tr("備註已保存", lang)
                             )
                         }
                     }
@@ -2197,8 +2211,8 @@ fun QrViewScreen(
             OutlinedTextField(
                 value = caption,
                 onValueChange = { caption = it },
-                label = { Text("圖片標題（可選）") },
-                supportingText = { Text("保存或分享時印在碼圖下方，留空就是純碼圖") },
+                label = { Text(tr("圖片標題（可選）", lang)) },
+                supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
@@ -2220,10 +2234,10 @@ fun QrViewScreen(
                                 caption
                             ),
                             fileName
-                        )) {
+                        , lang)) {
                             is Actions.SaveImageResult.Ok ->
                                 scope.launch {
-                                    snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                    snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
                                 }
                             is Actions.SaveImageResult.Failed ->
                                 scope.launch {
@@ -2234,7 +2248,7 @@ fun QrViewScreen(
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("保存到下載") }
+                ) { Text(tr("保存到下載", lang)) }
                 FilledTonalButton(
                     onClick = {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
@@ -2249,16 +2263,16 @@ fun QrViewScreen(
                                     barcodeHeight,
                                     caption
                                 )
-                            )
+                            , lang)
                         ) {
                             scope.launch {
-                                snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                             }
                         }
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("分享") }
+                ) { Text(tr("分享", lang)) }
             }
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
@@ -2272,15 +2286,15 @@ fun QrViewScreen(
                             com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
                             barcodeHeight
                         )
-                    if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint)) {
+                    if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
                         scope.launch {
-                            snackbar.showSnackbar("打印沒能打開，請再試一次")
+                            snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.extraLarge
-            ) { Text("打印") }
+            ) { Text(tr("打印", lang)) }
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
                 onClick = {
@@ -2314,11 +2328,11 @@ fun QrViewScreen(
                                 .isSensitive(it)
                         } ?: false
                     )
-                    scope.launch { snackbar.showSnackbar("已複製") }
+                    scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = MaterialTheme.shapes.extraLarge
-            ) { Text("複製全部") }
+            ) { Text(tr("複製全部", lang)) }
             Spacer(Modifier.height(24.dp))
         }
     }

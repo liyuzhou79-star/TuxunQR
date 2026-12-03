@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,7 +49,8 @@ import com.tuxunqr.android.ui.components.BackTopBar
  */
 @Composable
 fun FaqScreen(onBack: () -> Unit) {
-    Scaffold(topBar = { BackTopBar("常見問題", onBack) }) { padding ->
+    val lang = LocalAppLanguage.current
+    Scaffold(topBar = { BackTopBar(tr("常見問題", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -57,7 +60,7 @@ fun FaqScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "都是離線內容，不用聯網就能看。點問題展開答案。",
+                tr("都是離線內容，不用聯網就能看。點問題展開答案。", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -71,6 +74,7 @@ fun FaqScreen(onBack: () -> Unit) {
 
 @Composable
 private fun FaqCard(question: String, answer: String) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var expanded by remember(question) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
@@ -105,7 +109,7 @@ private fun FaqCard(question: String, answer: String) {
                     .semantics(mergeDescendants = true) {
                         contentDescription =
                             question +
-                                if (expanded) "，已展開" else "，已收起"
+                                if (expanded) tr("，已展開", lang) else tr("，已收起", lang)
                     },
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {

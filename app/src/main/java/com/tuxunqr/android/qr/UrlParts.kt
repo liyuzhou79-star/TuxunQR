@@ -1,5 +1,8 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
+
 /**
  * Splits a classified URL into the two parts the result page
  * shows — scheme and host — and decides the "unencrypted
@@ -48,13 +51,19 @@ object UrlParts {
      * 提醒 line for unencrypted http. Null when [url] does not
      * parse — the page then shows the raw text card alone.
      */
-    fun cardLines(url: String): List<Pair<String, String>>? {
+    fun cardLines(
+        url: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<Pair<String, String>>? {
         val parts = parse(url) ?: return null
         return buildList {
-            add("協議" to parts.scheme)
-            add("域名" to parts.host)
+            add(tr("協議", language) to parts.scheme)
+            add(tr("域名", language) to parts.host)
             if (parts.scheme == "http") {
-                add("提醒" to "未加密連接（http），內容在傳輸途中可能被別人看到")
+                add(
+                    tr("提醒", language) to
+                        tr("未加密連接（http），內容在傳輸途中可能被別人看到", language)
+                )
             }
         }
     }
@@ -65,9 +74,17 @@ object UrlParts {
      * when the entry classifies as a URL and that URL is
      * unencrypted http.
      */
-    fun historyWarning(format: String?, content: String): String? {
+    fun historyWarning(
+        format: String?,
+        content: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? {
         val classified = classifyContent(content, format)
         if (classified !is ScanContent.Url) return null
-        return if (isUnencryptedHttp(classified.url)) "未加密連接" else null
+        return if (isUnencryptedHttp(classified.url)) {
+            tr("未加密連接", language)
+        } else {
+            null
+        }
     }
 }

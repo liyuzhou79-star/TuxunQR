@@ -1,5 +1,7 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.LanguageLogic
 import java.net.URI
 
 /**
@@ -171,8 +173,16 @@ object LoginAuthLogic {
      * row — the classifiers are structurally exclusive (pinned
      * in the v1.0.126 chain audit).
      */
-    fun historySuffix(raw: String): String? =
-        detect(raw)?.let { "$TYPE_LABEL · $it" }
+    fun historySuffix(
+        raw: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? =
+        detect(raw)?.let { tr(TYPE_LABEL, language) + " · " + tr(it, language) }
+
+    /** Platform names in the display language (search gate). */
+    fun platformNames(
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<String> = PLATFORM_NAMES.map { tr(it, language) }
 
     /**
      * History search by platform or type name (v1.0.128): the
@@ -183,12 +193,16 @@ object LoginAuthLogic {
      * non-login content never match here (the caller's own
      * content/note matching covers those).
      */
-    fun matchesQuery(raw: String, query: String): Boolean {
+    fun matchesQuery(
+        raw: String,
+        query: String,
+        language: String = LanguageLogic.TRADITIONAL
+    ): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return false
         val platform = detect(raw) ?: return false
-        return platform.contains(q, ignoreCase = true) ||
-            TYPE_LABEL.contains(q, ignoreCase = true)
+        return tr(platform, language).contains(q, ignoreCase = true) ||
+            tr(TYPE_LABEL, language).contains(q, ignoreCase = true)
     }
 
     /**
