@@ -207,20 +207,20 @@ class Batch68AuditTest {
     }
 
     @Test
-    fun changelog209Continuous() {
-        assertEquals(209, Changelog.ENTRIES.size)
-        assertEquals("1.0.208", Changelog.ENTRIES.first().version)
+    fun changelog210Continuous() {
+        assertEquals(210, Changelog.ENTRIES.size)
+        assertEquals("1.0.209", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..208).map { "1.0.$it" }.toSet(),
+            (0..209).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.207", Changelog.previous().first().version)
+        assertEquals("1.0.208", Changelog.previous().first().version)
     }
 
     @Test
     fun changelog208RendersInAllThreeLanguages() {
-        val current = Changelog.current()
+        val current = Changelog.ENTRIES.first { it.version == "1.0.208" }
         assertEquals("1.0.208", current.version)
         assertTrue(Changelog.supportsLanguages(current))
         val sections = Changelog.displaySections(current, en)
@@ -266,12 +266,12 @@ class Batch68AuditTest {
     }
 
     @Test
-    fun tableHas929Keys() {
-        // 925 (v1.0.207) + 4 new v1.0.208 changelog lines. The
+    fun tableHas933Keys() {
+        // 929 (v1.0.208) + 4 new v1.0.209 changelog lines. The
         // signature line and the "語言" title reuse old keys; the
         // two wording fixes swap keys one-for-one; the 13 着 fixes
         // touch values only.
-        assertEquals(929, AppStrings.TABLE.size)
+        assertEquals(933, AppStrings.TABLE.size)
     }
 
     @Test
