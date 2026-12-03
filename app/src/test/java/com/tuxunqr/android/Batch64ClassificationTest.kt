@@ -167,9 +167,10 @@ class Batch64ClassificationTest {
     fun dataBarElementStringGetsNoMedicalCardAndNoGs1Rows() {
         // The batch 55–63 acceptance item: a DataBar (01)(17)
         // code must show neither a UDI card nor the GS1 rows.
-        // The content below IS a valid UDI element string —
-        // only the format gate keeps the card away.
-        val raw = "016971234567890717260131"
+        // The content below IS a valid UDI element string
+        // (GTIN + expiry + lot) — only the format gate keeps
+        // the card away.
+        val raw = "01697123456789071726013110LOT123"
         for (format in listOf(
             "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED"
         )) {
