@@ -190,6 +190,17 @@ class SettingsStore(context: Context) {
             prefs.edit().putString(KEY_APPEARANCE_MODE, value).apply()
         }
 
+    /**
+     * App language (v1.0.203, see LanguageLogic): the raw stored
+     * preference; readers normalise, so anything unexpected
+     * behaves as SYSTEM (follow the system language).
+     */
+    var language: String
+        get() = prefs.getString(KEY_LANGUAGE, "SYSTEM") ?: "SYSTEM"
+        set(value) {
+            prefs.edit().putString(KEY_LANGUAGE, value).apply()
+        }
+
     /** Create-page form draft JSON (see CreateDraft); null when empty. */
     var createDraftJson: String?
         get() = prefs.getString(KEY_CREATE_DRAFT, null)
@@ -235,7 +246,8 @@ class SettingsStore(context: Context) {
         keepScreenOnScan = keepScreenOnScan,
         powerSaveScan = powerSaveScan,
         startDestination = startDestination,
-        appearanceMode = appearanceMode
+        appearanceMode = appearanceMode,
+        language = language
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -256,6 +268,7 @@ class SettingsStore(context: Context) {
         powerSaveScan = snapshot.powerSaveScan
         startDestination = snapshot.startDestination
         appearanceMode = snapshot.appearanceMode
+        language = snapshot.language
     }
 
     companion object {
@@ -275,7 +288,7 @@ class SettingsStore(context: Context) {
             KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
             KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION,
             KEY_APPEARANCE_MODE, KEY_CONT_DEDUPE_ONCE,
-            KEY_AUTO_OPEN_PAYMENT
+            KEY_AUTO_OPEN_PAYMENT, KEY_LANGUAGE
         )
 
         const val KEY_THEME = "theme"
@@ -301,6 +314,7 @@ class SettingsStore(context: Context) {
         const val KEY_APPEARANCE_MODE = "appearance_mode"
         const val KEY_CONT_DEDUPE_ONCE = "continuous_dedupe_once"
         const val KEY_AUTO_OPEN_PAYMENT = "auto_open_payment_code"
+        const val KEY_LANGUAGE = "language"
     }
 }
 

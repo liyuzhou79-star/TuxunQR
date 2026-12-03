@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TuxunQR</string>
+    <string name="shortcut_scan">Scan QR</string>
+    <string name="shortcut_create">Make QR</string>
+    <string name="widget_scan_name">TuxunQR Scan QR</string>
+    <string name="widget_scan_desc">Tap to open the scanner</string>
+    <string name="widget_create_name">TuxunQR Make QR</string>
+    <string name="widget_create_desc">Tap to open the create page</string>
+    <string name="widget_dual_name">TuxunQR shortcuts</string>
+    <string name="widget_dual_desc">One button each for scanning and creating — tap to jump straight in</string>
+</resources>

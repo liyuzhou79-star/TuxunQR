@@ -25,7 +25,7 @@ import org.junit.Test
  */
 class Batch63BackupExportTest {
 
-    // ---------- settings: all sixteen non-default ----------
+    // ---------- settings: all seventeen non-default ----------
 
     private val allNonDefaultSettings = SettingsSnapshot(
         theme = "PINK",
@@ -43,7 +43,8 @@ class Batch63BackupExportTest {
         startDestination = "SCAN",
         appearanceMode = "DARK",
         continuousDedupeOnce = true,
-        autoOpenPaymentCode = true
+        autoOpenPaymentCode = true,
+        language = "ENGLISH"
     )
 
     private val templates = listOf(

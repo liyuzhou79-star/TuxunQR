@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TuxunQR</string>
+    <string name="shortcut_scan">识别QR</string>
+    <string name="shortcut_create">制作QR</string>
+    <string name="widget_scan_name">TuxunQR 识别QR</string>
+    <string name="widget_scan_desc">点一下直接打开扫描</string>
+    <string name="widget_create_name">TuxunQR 制作QR</string>
+    <string name="widget_create_desc">点一下直接打开制作页</string>
+    <string name="widget_dual_name">TuxunQR 快捷入口</string>
+    <string name="widget_dual_desc">扫描和制作各一个按钮，点一下直达</string>
+</resources>

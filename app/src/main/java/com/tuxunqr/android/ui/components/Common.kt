@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.components
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -54,9 +56,10 @@ import com.tuxunqr.android.data.ThemeChoice
 /** The app icon as a bitmap (never the adaptive mipmap: that crashes painterResource). */
 @Composable
 fun AppIconImage(size: Dp, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
     Image(
         painter = painterResource(R.drawable.app_icon),
-        contentDescription = "TuxunQR 圖標",
+        contentDescription = tr("TuxunQR 圖標", lang),
         modifier = modifier
             .size(size)
             .clip(MaterialTheme.shapes.large)
@@ -66,6 +69,7 @@ fun AppIconImage(size: Dp, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackTopBar(title: String, onBack: () -> Unit) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     TopAppBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
@@ -76,7 +80,7 @@ fun BackTopBar(title: String, onBack: () -> Unit) {
                 com.tuxunqr.android.util.Feedback.lightTap(context)
                 onBack()
             }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("返回", lang))
             }
         }
     )
@@ -117,6 +121,7 @@ fun ThemeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.outlineVariant
     val interactionSource = remember { MutableInteractionSource() }
@@ -178,7 +183,7 @@ fun ThemeCard(
                 if (selected) {
                     Icon(
                         Icons.Filled.CheckCircle,
-                        contentDescription = "已選",
+                        contentDescription = tr("已選", lang),
                         tint = Color.White,
                         modifier = Modifier.size(30.dp)
                     )
@@ -192,7 +197,7 @@ fun ThemeCard(
                 Text(choice.label, style = MaterialTheme.typography.titleMedium)
                 if (choice == ThemeChoice.PURPLE) {
                     Text(
-                        "（默認）",
+                        tr("（默認）", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -215,6 +220,7 @@ fun PinSection(
     onToggle: (Boolean) -> Unit,
     bare: Boolean = false
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     // bare (v1.0.102): render the row without its own card, for
     // hosts that group this section into a shared card (the
@@ -233,11 +239,11 @@ fun PinSection(
             Spacer(Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "置頂這條記錄",
+                    tr("置頂這條記錄", lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    "置頂後一直排在歷史列表最前面",
+                    tr("置頂後一直排在歷史列表最前面", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -249,7 +255,7 @@ fun PinSection(
                     onToggle(now)
                 },
                 modifier = Modifier.semantics {
-                    contentDescription = "置頂這條記錄"
+                    contentDescription = tr("置頂這條記錄", lang)
                 }
             )
         }
@@ -283,6 +289,7 @@ fun NoteSection(
     onSave: (String) -> Unit,
     bare: Boolean = false
 ) {
+    val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var editing by remember { mutableStateOf(false) }
     // bare (v1.0.102): the same column without its own card; the
@@ -304,14 +311,14 @@ fun NoteSection(
                 .padding(16.dp)
         ) {
             Text(
-                "備註",
+                tr("備註", lang),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(6.dp))
             if (note.isBlank()) {
                 Text(
-                    "加一條備註，寫清這條記錄是幹嘛的",
+                    tr("加一條備註，寫清這條記錄是幹嘛的", lang),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -341,13 +348,13 @@ fun NoteSection(
         var draft by remember { mutableStateOf(note) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("備註") },
+            title = { Text(tr("備註", lang)) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        placeholder = { Text("寫一句這條記錄是幹嘛的") },
+                        placeholder = { Text(tr("寫一句這條記錄是幹嘛的", lang)) },
                         minLines = 3,
                         maxLines = 6,
                         shape = MaterialTheme.shapes.medium,
@@ -370,7 +377,7 @@ fun NoteSection(
                             com.tuxunqr.android.data.NoteLogic.normalize(draft)
                         )
                     }
-                ) { Text("保存") }
+                ) { Text(tr("保存", lang)) }
             },
             dismissButton = {
                 Row {
@@ -380,11 +387,11 @@ fun NoteSection(
                                 editing = false
                                 onSave("")
                             }
-                        ) { Text("清除備註") }
+                        ) { Text(tr("清除備註", lang)) }
                     }
                     androidx.compose.material3.TextButton(
                         onClick = { editing = false }
-                    ) { Text("取消") }
+                    ) { Text(tr("取消", lang)) }
                 }
             }
         )

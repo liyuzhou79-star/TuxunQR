@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -117,6 +119,7 @@ private fun TodayCard(
     summary: com.tuxunqr.android.data.TodayCardLogic.TodaySummary,
     onClick: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val latestSummary = remember(summary.latest) {
         com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
             summary.latest,
@@ -157,7 +160,7 @@ private fun TodayCard(
                 )
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    "今日",
+                    tr("今日", lang),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -171,20 +174,20 @@ private fun TodayCard(
             Spacer(Modifier.height(6.dp))
             if (summary.scansToday == 0 && summary.createsToday == 0) {
                 Text(
-                    "今天還沒有記錄",
+                    tr("今天還沒有記錄", lang),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
-                    "已掃 ${summary.scansToday} 條 · 已做 ${summary.createsToday} 條",
+                    tr("已掃 %s 條 · 已做 %s 條", lang).format(summary.scansToday, summary.createsToday),
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
             if (latestSummary != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "最近一條：${latestSummary.contentPreview}",
+                    tr("最近一條：%s", lang).format(latestSummary.contentPreview),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -220,6 +223,7 @@ fun HomeScreen(
     todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary? = null,
     onTodayCard: () -> Unit = {}
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
@@ -351,8 +355,8 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "免費開源的本地掃碼工具，識別都在本機完成。\n" +
-                "無廣告、無追蹤，掃完就能用。",
+            tr("免費開源的本地掃碼工具，識別都在本機完成。\n", lang) +
+                tr("無廣告、無追蹤，掃完就能用。", lang),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -360,8 +364,8 @@ fun HomeScreen(
         Spacer(Modifier.height(28.dp))
         HomeEntryCard(
             icon = Icons.Filled.QrCodeScanner,
-            title = "識別QR",
-            subtitle = "相機掃描、相冊導入",
+            title = tr("識別QR", lang),
+            subtitle = tr("相機掃描、相冊導入", lang),
             onClick = onScan
         )
         Spacer(Modifier.height(10.dp))
@@ -386,15 +390,15 @@ fun HomeScreen(
         Spacer(Modifier.height(16.dp))
         HomeEntryCard(
             icon = Icons.Filled.QrCode2,
-            title = "製作QR",
-            subtitle = "文字、網址、WiFi、名片",
+            title = tr("製作QR", lang),
+            subtitle = tr("文字、網址、WiFi、名片", lang),
             onClick = onCreate
         )
         Spacer(Modifier.height(16.dp))
         HomeEntryCard(
             icon = Icons.Filled.Apps,
-            title = "更多功能",
-            subtitle = "歷史記錄、主題、設置、關於",
+            title = tr("更多功能", lang),
+            subtitle = tr("歷史記錄、主題、設置、關於", lang),
             onClick = onMore
         )
         if (todayCard != null) {
@@ -403,7 +407,7 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(28.dp))
         Text(
-            "開源軟件 · 本地識別 · 不收集任何數據",
+            tr("開源軟件 · 本地識別 · 不收集任何數據", lang),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

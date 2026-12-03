@@ -140,7 +140,7 @@ class UpgradeMigrationDrill2Test {
         assertFalse(reExported.has("notificationsEnabled"))
         assertFalse(reExported.has("postNotifications"))
         assertFalse(reExported.has("someFutureKey"))
-        assertEquals(16, reExported.length())
+        assertEquals(17, reExported.length())
     }
 
     @Test

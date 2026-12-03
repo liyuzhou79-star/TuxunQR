@@ -213,6 +213,7 @@ class UpgradeMigrationDrillTest {
                 "create_templates_json", "permissions_intro_done",
                 "permissions_declined", "recent_create_types",
                 "scan_continuous", "scan_front_camera",
+                "language",
                 "start_destination", "appearance_mode",
                 "continuous_dedupe_once",
                 "auto_open_payment_code"

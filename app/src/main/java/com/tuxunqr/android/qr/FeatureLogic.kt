@@ -376,6 +376,14 @@ object FormatNames {
         "NOISE" -> "噪點碼"
         else -> format
     }
+
+    /**
+     * The display name in [language] (v1.0.203): the Traditional
+     * name is the table key, so an unknown format passes through
+     * unchanged in every language.
+     */
+    fun displayName(format: String?, language: String): String =
+        com.tuxunqr.android.data.tr(displayName(format), language)
 }
 
 /** Mean luminance (0–255) of a Y plane, sampling every [step]-th byte. */

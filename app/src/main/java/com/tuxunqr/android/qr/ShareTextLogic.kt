@@ -17,20 +17,23 @@ object ShareTextLogic {
     fun textFor(
         content: ScanContent,
         format: String? = null,
-        entryNote: String = ""
+        entryNote: String = "",
+        /** Render language (v1.0.203); Traditional when omitted. */
+        language: String = com.tuxunqr.android.data.LanguageLogic.TRADITIONAL
     ): String = when (content) {
         is ScanContent.Url, is ScanContent.PlainText,
         is ScanContent.LoginAuth -> content.raw
-        else -> humanText(content, format, entryNote)
+        else -> humanText(content, format, entryNote, language)
     }
 
     private fun humanText(
         content: ScanContent,
         format: String?,
-        entryNote: String
+        entryNote: String,
+        language: String
     ): String {
-        val model = ResultCardLogic.build(content, format, 0L, entryNote)
-        val lines = mutableListOf(ResultCardLogic.typeLabel(content))
+        val model = ResultCardLogic.build(content, format, 0L, entryNote, language)
+        val lines = mutableListOf(ResultCardLogic.typeLabel(content, language))
         model.fields.forEach { (label, value) -> lines += "$label：$value" }
         model.body?.takeIf { it.isNotBlank() }?.let { lines += it }
         return lines.joinToString("\n")

@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,6 +68,7 @@ fun MultiCodePickLayer(
     onPick: (DecodedCode) -> Unit,
     onCancel: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color.Black)
@@ -74,7 +77,7 @@ fun MultiCodePickLayer(
         val containerH = maxHeight.value
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "導入的圖片",
+            contentDescription = tr("導入的圖片", lang),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
@@ -149,7 +152,7 @@ fun MultiCodePickLayer(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "這張圖裡找到 ${codes.size} 個碼，點一個標記看它的結果",
+                tr("這張圖裡找到 %s 個碼，點一個標記看它的結果", lang).format(codes.size),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
@@ -161,7 +164,7 @@ fun MultiCodePickLayer(
             )
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = onCancel) {
-                Text("取消", color = Color.White)
+                Text(tr("取消", lang), color = Color.White)
             }
         }
     }

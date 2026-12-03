@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -92,6 +94,7 @@ fun ResultScreen(
      *  decode; the jump then happens once, on entry. */
     autoOpenPayment: Boolean = false
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -121,7 +124,7 @@ fun ResultScreen(
                 // not block or ask again.
                 scope.launch {
                     snackbar.showSnackbar(
-                        "已解開：下面是明文，複製或分享出去就不再受密碼保護"
+                        tr("已解開：下面是明文，複製或分享出去就不再受密碼保護", lang)
                     )
                 }
             }
@@ -131,22 +134,25 @@ fun ResultScreen(
     val content: ScanContent = unlockedContent ?: content
 
     val typeLabel = when (content) {
-        is ScanContent.Url -> "網址"
+        is ScanContent.Url -> tr("網址", lang)
         is ScanContent.Wifi -> "WiFi"
-        is ScanContent.Contact -> "名片"
-        is ScanContent.Phone -> "電話"
-        is ScanContent.Email -> "郵箱"
-        is ScanContent.Sms -> "短信"
-        is ScanContent.Geo -> "位置"
-        is ScanContent.CalendarEvent -> "日曆事件"
-        is ScanContent.PlainText -> "文字"
-        is ScanContent.Encrypted -> "加密內容"
-        is ScanContent.LoginAuth -> "登錄授權碼 · ${content.platform}"
+        is ScanContent.Contact -> tr("名片", lang)
+        is ScanContent.Phone -> tr("電話", lang)
+        is ScanContent.Email -> tr("郵箱", lang)
+        is ScanContent.Sms -> tr("短信", lang)
+        is ScanContent.Geo -> tr("位置", lang)
+        is ScanContent.CalendarEvent -> tr("日曆事件", lang)
+        is ScanContent.PlainText -> tr("文字", lang)
+        is ScanContent.Encrypted -> tr("加密內容", lang)
+        is ScanContent.LoginAuth -> tr("登錄授權碼 · %s", lang).format(content.platform)
     }
     // The real symbology that was scanned (QR, Data Matrix, PDF417,
     // ...), shown in human words — never a hardcoded "QR_CODE".
-    val formatLabel = com.tuxunqr.android.qr.FormatNames.displayName(
-        format ?: (content as? ScanContent.PlainText)?.format
+    val formatLabel = tr(
+        com.tuxunqr.android.qr.FormatNames.displayName(
+            format ?: (content as? ScanContent.PlainText)?.format
+        ),
+        lang
     )
     // Product barcodes also get a GS1 registration-place line
     // (v1.0.36): where the barcode number was issued — not where
@@ -204,11 +210,11 @@ fun ResultScreen(
                     when (kind) {
                         com.tuxunqr.android.qr.PaymentCodeLogic
                             .Kind.ALIPAY ->
-                            "沒有裝支付寶，或這個版本不支持這樣打開"
+                            tr("沒有裝支付寶，或這個版本不支持這樣打開", lang)
                         com.tuxunqr.android.qr.PaymentCodeLogic
-                            .Kind.WECHAT -> "沒有裝微信"
+                            .Kind.WECHAT -> tr("沒有裝微信", lang)
                         com.tuxunqr.android.qr.PaymentCodeLogic
-                            .Kind.UNIONPAY -> "沒有裝雲閃付"
+                            .Kind.UNIONPAY -> tr("沒有裝雲閃付", lang)
                     }
                 )
             }
@@ -233,7 +239,7 @@ fun ResultScreen(
     }
 
     Scaffold(
-        topBar = { BackTopBar("掃描結果", onBack) },
+        topBar = { BackTopBar(tr("掃描結果", lang), onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
@@ -282,7 +288,7 @@ fun ResultScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                "這是" + com.tuxunqr.android.qr
+                                tr("這是", lang) + com.tuxunqr.android.qr
                                     .PaymentCodeLogic
                                     .kindLabel(paymentKind),
                                 style = MaterialTheme.typography
@@ -293,16 +299,16 @@ fun ResultScreen(
                         Text(
                             when {
                                 isAlipay ->
-                                    "用支付寶付款會直接跳到這個碼的" +
-                                        "付款頁；沒有裝支付寶會如實" +
-                                        "告訴你。"
+                                    tr("用支付寶付款會直接跳到這個碼的", lang) +
+                                        tr("付款頁；沒有裝支付寶會如實", lang) +
+                                        tr("告訴你。", lang)
                                 isWechat ->
-                                    "微信沒有開放直達付款的入口，" +
-                                        "只能幫你打開微信，付款請在" +
-                                        "微信裡對著這個碼完成。"
+                                    tr("微信沒有開放直達付款的入口，", lang) +
+                                        tr("只能幫你打開微信，付款請在", lang) +
+                                        tr("微信裡對著這個碼完成。", lang)
                                 else ->
-                                    "點按鈕打開雲閃付付款；沒有裝" +
-                                        "雲閃付會如實告訴你。"
+                                    tr("點按鈕打開雲閃付付款；沒有裝", lang) +
+                                        tr("雲閃付會如實告訴你。", lang)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme
@@ -319,9 +325,9 @@ fun ResultScreen(
                         ) {
                             Text(
                                 when {
-                                    isAlipay -> "用支付寶付款"
-                                    isWechat -> "打開微信"
-                                    else -> "打開雲閃付"
+                                    isAlipay -> tr("用支付寶付款", lang)
+                                    isWechat -> tr("打開微信", lang)
+                                    else -> tr("打開雲閃付", lang)
                                 }
                             )
                         }
@@ -348,10 +354,10 @@ fun ResultScreen(
                             when (medicalHit) {
                                 is com.tuxunqr.android.qr
                                     .MedicalCodeLogic.Hit.DrugTrace ->
-                                    "這是藥品追溯碼"
+                                    tr("這是藥品追溯碼", lang)
                                 is com.tuxunqr.android.qr
                                     .MedicalCodeLogic.Hit.Udi ->
-                                    "這是醫療器械 UDI（GS1）"
+                                    tr("這是醫療器械 UDI（GS1）", lang)
                             },
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -361,15 +367,15 @@ fun ResultScreen(
                             val fields = medicalHit.fields
                             Spacer(Modifier.height(10.dp))
                             listOfNotNull(
-                                "產品編號（GTIN）" to fields.gtin,
-                                fields.lot?.let { "批號" to it },
-                                fields.serial?.let { "序列號" to it },
+                                tr("產品編號（GTIN）", lang) to fields.gtin,
+                                fields.lot?.let { tr("批號", lang) to it },
+                                fields.serial?.let { tr("序列號", lang) to it },
                                 com.tuxunqr.android.qr.MedicalCodeLogic
                                     .gs1DateDisplay(fields.expiry)
-                                    ?.let { "有效期" to it },
+                                    ?.let { tr("有效期", lang) to it },
                                 com.tuxunqr.android.qr.MedicalCodeLogic
                                     .gs1DateDisplay(fields.productionDate)
-                                    ?.let { "生產日期" to it }
+                                    ?.let { tr("生產日期", lang) to it }
                             ).forEach { (label, value) ->
                                 Text(
                                     label,
@@ -391,14 +397,14 @@ fun ResultScreen(
                             when (medicalHit) {
                                 is com.tuxunqr.android.qr
                                     .MedicalCodeLogic.Hit.DrugTrace ->
-                                    "這是印在藥品包裝上的追溯碼（電子監管碼），" +
-                                        "一盒一碼。本 App 只能辨識格式，查不了" +
-                                        "真偽和流向；要查請用「碼上放心」等官方渠道。"
+                                    tr("這是印在藥品包裝上的追溯碼（電子監管碼），", lang) +
+                                        tr("一盒一碼。本 App 只能辨識格式，查不了", lang) +
+                                        tr("真偽和流向；要查請用「碼上放心」等官方渠道。", lang)
                                 is com.tuxunqr.android.qr
                                     .MedicalCodeLogic.Hit.Udi ->
-                                    "這是按 GS1 標準編的唯一標識，醫療器械的 " +
-                                        "UDI 和部分藥品追溯碼都用這個格式。" +
-                                        "本 App 只拆解字段，不聯網核驗。"
+                                    tr("這是按 GS1 標準編的唯一標識，醫療器械的 ", lang) +
+                                        tr("UDI 和部分藥品追溯碼都用這個格式。", lang) +
+                                        tr("本 App 只拆解字段，不聯網核驗。", lang)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme
@@ -412,9 +418,9 @@ fun ResultScreen(
             if (gs1Place != null || gs1Special != null || gs1Check != null) {
                 InfoCard(
                     lines = listOfNotNull(
-                        gs1Place?.let { "條碼註冊地" to it },
-                        gs1Special?.let { "條碼種類" to it },
-                        gs1Check?.let { "校驗位" to it }
+                        gs1Place?.let { tr("條碼註冊地", lang) to it },
+                        gs1Special?.let { tr("條碼種類", lang) to it },
+                        gs1Check?.let { tr("校驗位", lang) to it }
                     )
                 )
                 Spacer(Modifier.height(16.dp))
@@ -424,51 +430,51 @@ fun ResultScreen(
                 is ScanContent.Wifi -> {
                     InfoCard(
                         lines = listOf(
-                            "名稱" to content.ssid,
-                            "密碼" to (content.password ?: "（無密碼）"),
-                            "加密" to content.security
+                            tr("名稱", lang) to content.ssid,
+                            tr("密碼", lang) to (content.password ?: tr("（無密碼）", lang)),
+                            tr("加密", lang) to content.security
                         )
                     )
                 }
                 is ScanContent.Contact -> {
                     InfoCard(
                         lines = buildList {
-                            add("姓名" to content.name)
-                            content.phones.forEach { add("電話" to it) }
-                            content.emails.forEach { add("郵箱" to it) }
-                            content.org?.takeIf { it.isNotBlank() }?.let { add("公司" to it) }
-                            content.address?.takeIf { it.isNotBlank() }?.let { add("地址" to it) }
-                            content.url?.takeIf { it.isNotBlank() }?.let { add("網址" to it) }
-                            content.note?.takeIf { it.isNotBlank() }?.let { add("備註" to it) }
+                            add(tr("姓名", lang) to content.name)
+                            content.phones.forEach { add(tr("電話", lang) to it) }
+                            content.emails.forEach { add(tr("郵箱", lang) to it) }
+                            content.org?.takeIf { it.isNotBlank() }?.let { add(tr("公司", lang) to it) }
+                            content.address?.takeIf { it.isNotBlank() }?.let { add(tr("地址", lang) to it) }
+                            content.url?.takeIf { it.isNotBlank() }?.let { add(tr("網址", lang) to it) }
+                            content.note?.takeIf { it.isNotBlank() }?.let { add(tr("備註", lang) to it) }
                         }
                     )
                 }
                 is ScanContent.Phone -> {
-                    InfoCard(lines = listOf("號碼" to content.number))
+                    InfoCard(lines = listOf(tr("號碼", lang) to content.number))
                 }
                 is ScanContent.Email -> {
                     InfoCard(
                         lines = buildList {
-                            add("郵箱" to content.address)
-                            content.subject?.takeIf { it.isNotBlank() }?.let { add("主題" to it) }
-                            content.body?.takeIf { it.isNotBlank() }?.let { add("正文" to it) }
+                            add(tr("郵箱", lang) to content.address)
+                            content.subject?.takeIf { it.isNotBlank() }?.let { add(tr("主題", lang) to it) }
+                            content.body?.takeIf { it.isNotBlank() }?.let { add(tr("正文", lang) to it) }
                         }
                     )
                 }
                 is ScanContent.Sms -> {
                     InfoCard(
                         lines = buildList {
-                            add("號碼" to content.number)
-                            content.body?.takeIf { it.isNotBlank() }?.let { add("內容" to it) }
+                            add(tr("號碼", lang) to content.number)
+                            content.body?.takeIf { it.isNotBlank() }?.let { add(tr("內容", lang) to it) }
                         }
                     )
                 }
                 is ScanContent.Geo -> {
                     InfoCard(
                         lines = buildList {
-                            add("緯度" to content.latitude.toString())
-                            add("經度" to content.longitude.toString())
-                            content.query?.takeIf { it.isNotBlank() }?.let { add("地點" to it) }
+                            add(tr("緯度", lang) to content.latitude.toString())
+                            add(tr("經度", lang) to content.longitude.toString())
+                            content.query?.takeIf { it.isNotBlank() }?.let { add(tr("地點", lang) to it) }
                         }
                     )
                 }
@@ -481,23 +487,23 @@ fun ResultScreen(
                         com.tuxunqr.android.qr.CalendarInsertLogic.fieldsFor(content)
                     InfoCard(
                         lines = buildList {
-                            add("標題" to content.title)
+                            add(tr("標題", lang) to content.title)
                             if (insertFields.allDay) {
-                                add("時間" to "全天")
+                                add(tr("時間", lang) to tr("全天", lang))
                                 insertFields.beginMs?.let {
-                                    add("開始日期" to formatDate(it))
+                                    add(tr("開始日期", lang) to formatDate(it))
                                 }
                                 com.tuxunqr.android.qr.CalendarInsertLogic
                                     .lastDayMs(insertFields)?.let {
-                                        add("結束日期" to formatDate(it))
+                                        add(tr("結束日期", lang) to formatDate(it))
                                     }
                             } else {
-                                content.beginMs?.let { add("開始" to formatTime(it)) }
-                                content.endMs?.let { add("結束" to formatTime(it)) }
+                                content.beginMs?.let { add(tr("開始", lang) to formatTime(it)) }
+                                content.endMs?.let { add(tr("結束", lang) to formatTime(it)) }
                             }
-                            content.location?.takeIf { it.isNotBlank() }?.let { add("地點" to it) }
+                            content.location?.takeIf { it.isNotBlank() }?.let { add(tr("地點", lang) to it) }
                             content.description?.takeIf { it.isNotBlank() }
-                                ?.let { add("備註" to it) }
+                                ?.let { add(tr("備註", lang) to it) }
                         }
                     )
                 }
@@ -528,7 +534,7 @@ fun ResultScreen(
                 .displayLines(effectiveFormat, metadata)
             if (scanInfoLines.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))
-                Text("掃描資訊", style = MaterialTheme.typography.titleMedium)
+                Text(tr("掃描資訊", lang), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 InfoCard(lines = scanInfoLines)
             }
@@ -543,10 +549,10 @@ fun ResultScreen(
                     val overflow =
                         com.tuxunqr.android.qr.LineCopyLogic.overflowCount(content.raw)
                     Spacer(Modifier.height(20.dp))
-                    Text("分行複製", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("分行複製", lang), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "點一行就複製那一行",
+                        tr("點一行就複製那一行", lang),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -563,7 +569,7 @@ fun ResultScreen(
                                             .isSensitive(content)
                                     )
                                     scope.launch {
-                                        snackbar.showSnackbar("已複製第 ${line.number} 行")
+                                        snackbar.showSnackbar(tr("已複製第 %s 行", lang).format(line.number))
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -580,7 +586,7 @@ fun ResultScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        "第 ${line.number} 行",
+                                        tr("第 %s 行", lang).format(line.number),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -596,7 +602,7 @@ fun ResultScreen(
                         }
                         if (overflow > 0) {
                             Text(
-                                "還有 $overflow 行沒有列出，整段複製可以一次複製全部",
+                                tr("還有 %s 行沒有列出，整段複製可以一次複製全部", lang).format(overflow),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -624,7 +630,7 @@ fun ResultScreen(
                 ) {
                     Column {
                         Text(
-                            "這條記錄",
+                            tr("這條記錄", lang),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(
@@ -639,7 +645,7 @@ fun ResultScreen(
                                     onPinnedChange(now)
                                     scope.launch {
                                         snackbar.showSnackbar(
-                                            if (now) "已置頂" else "已取消置頂"
+                                            if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
                                         )
                                     }
                                 }
@@ -659,9 +665,9 @@ fun ResultScreen(
                                     scope.launch {
                                         snackbar.showSnackbar(
                                             if (saved.isBlank()) {
-                                                "備註已清除"
+                                                tr("備註已清除", lang)
                                             } else {
-                                                "備註已保存"
+                                                tr("備註已保存", lang)
                                             }
                                         )
                                     }
@@ -676,68 +682,68 @@ fun ResultScreen(
 
             // Primary action per type
             when (content) {
-                is ScanContent.Url -> BigAction("打開網址") {
+                is ScanContent.Url -> BigAction(tr("打開網址", lang)) {
                     if (com.tuxunqr.android.qr.UrlParts
                             .isUnencryptedHttp(content.url)
                     ) {
                         confirmHttpOpen = true
                     } else if (!Actions.openUrl(context, content.url)) {
-                        scope.launch { snackbar.showSnackbar("沒有能打開這個網址的 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有能打開這個網址的 App", lang)) }
                     }
                 }
-                is ScanContent.Wifi -> BigAction("連接這個 WiFi") {
+                is ScanContent.Wifi -> BigAction(tr("連接這個 WiFi", lang)) {
                     Actions.connectWifi(context, content) { ok ->
                         scope.launch {
                             if (ok) {
-                                snackbar.showSnackbar("已連接 ${content.ssid}")
+                                snackbar.showSnackbar(tr("已連接 %s", lang).format(content.ssid))
                             } else {
-                                snackbar.showSnackbar("系統沒能連上，可以複製密碼後到系統設置裡手動連接")
+                                snackbar.showSnackbar(tr("系統沒能連上，可以複製密碼後到系統設置裡手動連接", lang))
                             }
                         }
                     }
                 }
-                is ScanContent.Contact -> BigAction("存到聯繫人") {
+                is ScanContent.Contact -> BigAction(tr("存到聯繫人", lang)) {
                     if (!Actions.saveContact(context, content)) {
-                        scope.launch { snackbar.showSnackbar("沒有找到聯繫人 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有找到聯繫人 App", lang)) }
                     }
                 }
-                is ScanContent.Phone -> BigAction("撥打電話") {
+                is ScanContent.Phone -> BigAction(tr("撥打電話", lang)) {
                     if (!Actions.dial(context, content.number)) {
-                        scope.launch { snackbar.showSnackbar("沒有能撥號的 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有能撥號的 App", lang)) }
                     }
                 }
-                is ScanContent.Email -> BigAction("寫郵件") {
+                is ScanContent.Email -> BigAction(tr("寫郵件", lang)) {
                     if (!Actions.sendEmail(context, content)) {
-                        scope.launch { snackbar.showSnackbar("沒有找到郵件 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有找到郵件 App", lang)) }
                     }
                 }
-                is ScanContent.Sms -> BigAction("發短信") {
+                is ScanContent.Sms -> BigAction(tr("發短信", lang)) {
                     if (!Actions.sendSms(context, content)) {
-                        scope.launch { snackbar.showSnackbar("沒有找到短信 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有找到短信 App", lang)) }
                     }
                 }
-                is ScanContent.Geo -> BigAction("在地圖打開") {
+                is ScanContent.Geo -> BigAction(tr("在地圖打開", lang)) {
                     if (!Actions.openGeo(context, content)) {
-                        scope.launch { snackbar.showSnackbar("沒有找到地圖 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有找到地圖 App", lang)) }
                     }
                 }
-                is ScanContent.CalendarEvent -> BigAction("加入日曆") {
+                is ScanContent.CalendarEvent -> BigAction(tr("加入日曆", lang)) {
                     if (!Actions.addCalendarEvent(context, content)) {
-                        scope.launch { snackbar.showSnackbar("沒有找到日曆 App") }
+                        scope.launch { snackbar.showSnackbar(tr("沒有找到日曆 App", lang)) }
                     }
                 }
-                is ScanContent.Encrypted -> BigAction("已加密") { }
+                is ScanContent.Encrypted -> BigAction(tr("已加密", lang)) { }
                 // Never rendered: login-authorisation content is
                 // intercepted by the app dispatch (v1.0.121) and
                 // gets its own explain page instead of this one.
-                is ScanContent.LoginAuth -> BigAction("登錄授權碼") { }
-                is ScanContent.PlainText -> BigAction("複製") {
+                is ScanContent.LoginAuth -> BigAction(tr("登錄授權碼", lang)) { }
+                is ScanContent.PlainText -> BigAction(tr("複製", lang)) {
                     Actions.copyText(
                         context, content.raw,
                         com.tuxunqr.android.qr.ClipboardLogic
                             .isSensitive(content)
                     )
-                    scope.launch { snackbar.showSnackbar("已複製") }
+                    scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
                 }
             }
 
@@ -765,7 +771,7 @@ fun ResultScreen(
                 )
             }
             val tiles = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
-            tiles += Triple(Icons.Filled.QrCodeScanner, "再掃一個") {
+            tiles += Triple(Icons.Filled.QrCodeScanner, tr("再掃一個", lang)) {
                 onScanAgain()
             }
             // A bare phone number or email address can also be
@@ -775,10 +781,10 @@ fun ResultScreen(
             val contactPrefill =
                 com.tuxunqr.android.qr.ContactSaveLogic.prefillFor(content)
             if (contactPrefill != null) {
-                tiles += Triple(Icons.Filled.PersonAdd, "存為聯繫人") {
+                tiles += Triple(Icons.Filled.PersonAdd, tr("存為聯繫人", lang)) {
                     if (!Actions.saveContactPrefill(context, contactPrefill)) {
                         scope.launch {
-                            snackbar.showSnackbar("沒有找到聯繫人 App")
+                            snackbar.showSnackbar(tr("沒有找到聯繫人 App", lang))
                         }
                     }
                 }
@@ -788,12 +794,12 @@ fun ResultScreen(
                 // password: on an open network it would copy an
                 // empty string and still claim success.
                 content.password?.takeIf { it.isNotBlank() }?.let { password ->
-                    tiles += Triple(Icons.Filled.Key, "複製密碼") {
+                    tiles += Triple(Icons.Filled.Key, tr("複製密碼", lang)) {
                         Actions.copyText(context, password, sensitive = true)
-                        scope.launch { snackbar.showSnackbar("密碼已複製") }
+                        scope.launch { snackbar.showSnackbar(tr("密碼已複製", lang)) }
                     }
                 }
-                tiles += Triple(Icons.Filled.Settings, "打開系統 WiFi 設置") {
+                tiles += Triple(Icons.Filled.Settings, tr("打開系統 WiFi 設置", lang)) {
                     Actions.openWifiSettings(context)
                 }
             }
@@ -803,26 +809,26 @@ fun ResultScreen(
                 // the one assembly), not the raw machine payload
                 // (v1.0.94). URLs pass through textFor verbatim,
                 // so they still copy the raw address as before.
-                tiles += Triple(Icons.Filled.ContentCopy, "複製全部") {
+                tiles += Triple(Icons.Filled.ContentCopy, tr("複製全部", lang)) {
                     Actions.copyText(
                         context,
                         com.tuxunqr.android.qr.ShareTextLogic.textFor(
-                            content, format, note ?: ""
+                            content, format, note ?: "", lang
                         ),
                         com.tuxunqr.android.qr.ClipboardLogic
                             .isSensitive(content)
                     )
-                    scope.launch { snackbar.showSnackbar("已複製") }
+                    scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
                 }
             }
-            tiles += Triple(Icons.Filled.Share, "分享") {
+            tiles += Triple(Icons.Filled.Share, tr("分享", lang)) {
                 // Structured results share human-readable lines
                 // (ShareTextLogic, same fields as the card image);
                 // text/URL keep sharing the raw payload verbatim.
                 Actions.shareText(
                     context,
                     com.tuxunqr.android.qr.ShareTextLogic.textFor(
-                        content, format, note ?: ""
+                        content, format, note ?: "", lang
                     )
                 )
             }
@@ -834,7 +840,7 @@ fun ResultScreen(
             val editableText =
                 com.tuxunqr.android.qr.EditAsTextLogic.editableText(content)
             if (editableText != null) {
-                tiles += Triple(Icons.Filled.Edit, "改一改再做一個") {
+                tiles += Triple(Icons.Filled.Edit, tr("改一改再做一個", lang)) {
                     onEditAsText(editableText)
                 }
             }
@@ -842,7 +848,7 @@ fun ResultScreen(
             // user can show or forward the very code they scanned.
             tiles += Triple(
                 Icons.Filled.QrCode,
-                if (showRecreate) "收起同款碼" else "生成同款碼"
+                if (showRecreate) tr("收起同款碼", lang) else tr("生成同款碼", lang)
             ) {
                     if (showRecreate) {
                         showRecreate = false
@@ -868,7 +874,7 @@ fun ResultScreen(
                                     }
                                     if (bmp == null) {
                                         snackbar.showSnackbar(
-                                            "這個條碼的內容沒法原樣重新生成"
+                                            tr("這個條碼的內容沒法原樣重新生成", lang)
                                         )
                                     } else {
                                         recreateBitmap = bmp
@@ -880,7 +886,7 @@ fun ResultScreen(
                         }
                     }
                 }
-            tiles += Triple(Icons.Filled.Download, "存成圖片卡") {
+            tiles += Triple(Icons.Filled.Download, tr("存成圖片卡", lang)) {
                     scope.launch {
                         val bitmap = kotlinx.coroutines.withContext(
                             kotlinx.coroutines.Dispatchers.IO
@@ -888,13 +894,14 @@ fun ResultScreen(
                             com.tuxunqr.android.util.ResultCardRenderer.render(
                                 com.tuxunqr.android.qr.ResultCardLogic.build(
                                     content, format, System.currentTimeMillis(),
-                                    entryNote = note ?: ""
+                                    entryNote = note ?: "",
+                                    language = lang
                                 )
                             )
                         }
                         if (bitmap == null) {
                             com.tuxunqr.android.util.Feedback.error(context)
-                            snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
+                            snackbar.showSnackbar(tr("圖片卡生成失敗，請再試一次", lang))
                         } else {
                             val fileName = com.tuxunqr.android.util.FileNames
                                 .codeImageFileName(System.currentTimeMillis())
@@ -904,7 +911,7 @@ fun ResultScreen(
                                 )
                             ) {
                                 is Actions.SaveImageResult.Ok ->
-                                    snackbar.showSnackbar("已保存到下載目錄：${result.fileName}")
+                                    snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
                                 is Actions.SaveImageResult.Failed -> {
                                     com.tuxunqr.android.util.Feedback
                                         .error(context)
@@ -914,7 +921,7 @@ fun ResultScreen(
                         }
                     }
                 }
-            tiles += Triple(Icons.Filled.Image, "分享圖片卡") {
+            tiles += Triple(Icons.Filled.Image, tr("分享圖片卡", lang)) {
                     scope.launch {
                         val bitmap = kotlinx.coroutines.withContext(
                             kotlinx.coroutines.Dispatchers.IO
@@ -922,16 +929,17 @@ fun ResultScreen(
                             com.tuxunqr.android.util.ResultCardRenderer.render(
                                 com.tuxunqr.android.qr.ResultCardLogic.build(
                                     content, format, System.currentTimeMillis(),
-                                    entryNote = note ?: ""
+                                    entryNote = note ?: "",
+                                    language = lang
                                 )
                             )
                         }
                         if (bitmap == null) {
                             com.tuxunqr.android.util.Feedback.error(context)
-                            snackbar.showSnackbar("圖片卡生成失敗，請再試一次")
+                            snackbar.showSnackbar(tr("圖片卡生成失敗，請再試一次", lang))
                         } else if (!Actions.shareBitmap(context, bitmap)) {
                             com.tuxunqr.android.util.Feedback.error(context)
-                            snackbar.showSnackbar("分享沒能打開，請再試一次")
+                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                         }
                     }
                 }
@@ -992,7 +1000,7 @@ fun ResultScreen(
                                 is Actions.SaveImageResult.Ok ->
                                     scope.launch {
                                         snackbar.showSnackbar(
-                                            "已保存到下載目錄：${result.fileName}"
+                                            tr("已保存到下載目錄：%s", lang).format(result.fileName)
                                         )
                                     }
                                 is Actions.SaveImageResult.Failed ->
@@ -1005,7 +1013,7 @@ fun ResultScreen(
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         shape = MaterialTheme.shapes.extraLarge
-                    ) { Text("保存同款碼") }
+                    ) { Text(tr("保存同款碼", lang)) }
                     FilledTonalButton(
                         onClick = {
                             val bmp = recreateBitmap
@@ -1023,13 +1031,13 @@ fun ResultScreen(
                                 )
                             ) {
                                 scope.launch {
-                                    snackbar.showSnackbar("分享沒能打開，請再試一次")
+                                    snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                                 }
                             }
                         },
                         modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         shape = MaterialTheme.shapes.extraLarge
-                    ) { Text("分享同款碼") }
+                    ) { Text(tr("分享同款碼", lang)) }
                 }
                 FilledTonalButton(
                     onClick = {
@@ -1047,13 +1055,13 @@ fun ResultScreen(
                             )
                         ) {
                             scope.launch {
-                                snackbar.showSnackbar("打印沒能打開，請再試一次")
+                                snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("打印同款碼") }
+                ) { Text(tr("打印同款碼", lang)) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1062,11 +1070,11 @@ fun ResultScreen(
                 .parse(content.url)?.host ?: content.url
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { confirmHttpOpen = false },
-                title = { Text("打開這個網址？") },
+                title = { Text(tr("打開這個網址？", lang)) },
                 text = {
                     Text(
                         "$host\n\n" +
-                            "這是未加密連接（http），內容在傳輸途中可能被別人看到。"
+                            tr("這是未加密連接（http），內容在傳輸途中可能被別人看到。", lang)
                     )
                 },
                 confirmButton = {
@@ -1075,16 +1083,16 @@ fun ResultScreen(
                             confirmHttpOpen = false
                             if (!Actions.openUrl(context, content.url)) {
                                 scope.launch {
-                                    snackbar.showSnackbar("沒有能打開這個網址的 App")
+                                    snackbar.showSnackbar(tr("沒有能打開這個網址的 App", lang))
                                 }
                             }
                         }
-                    ) { Text("照樣打開") }
+                    ) { Text(tr("照樣打開", lang)) }
                 },
                 dismissButton = {
                     androidx.compose.material3.TextButton(
                         onClick = { confirmHttpOpen = false }
-                    ) { Text("取消") }
+                    ) { Text(tr("取消", lang)) }
                 }
             )
         }
@@ -1127,6 +1135,7 @@ private fun RawTextCard(raw: String) {
 
 @Composable
 private fun InfoCard(lines: List<Pair<String, String>>) {
+    val lang = LocalAppLanguage.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -1145,7 +1154,7 @@ private fun InfoCard(lines: List<Pair<String, String>>) {
                 // same long-press selection as the raw card.
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     Text(
-                        value.ifBlank { "（空）" },
+                        value.ifBlank { tr("（空）", lang) },
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -1229,11 +1238,12 @@ private fun UnlockPane(
     onBack: () -> Unit,
     onUnlocked: (String) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    Scaffold(topBar = { BackTopBar("加密內容", onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("加密內容", lang), onBack) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1254,16 +1264,16 @@ private fun UnlockPane(
                         Icon(Icons.Filled.Lock, contentDescription = null)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "這段內容加了密",
+                            tr("這段內容加了密", lang),
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "任何掃碼 App 掃到它都只能看到一串密文，" +
-                            "只有知道密碼的人能解開。密碼是這段" +
-                            "內容自帶的門檻，加密格式本身是公開" +
-                            "的——安全只靠密碼，不靠格式保密。",
+                        tr("任何掃碼 App 掃到它都只能看到一串密文，", lang) +
+                            tr("只有知道密碼的人能解開。密碼是這段", lang) +
+                            tr("內容自帶的門檻，加密格式本身是公開", lang) +
+                            tr("的——安全只靠密碼，不靠格式保密。", lang),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme
                             .onPrimaryContainer
@@ -1277,7 +1287,7 @@ private fun UnlockPane(
                     password = it
                     failed = false
                 },
-                label = { Text("密碼") },
+                label = { Text(tr("密碼", lang)) },
                 singleLine = true,
                 isError = failed,
                 visualTransformation = if (showPassword) {
@@ -1289,7 +1299,7 @@ private fun UnlockPane(
                     androidx.compose.material3.TextButton(
                         onClick = { showPassword = !showPassword }
                     ) {
-                        Text(if (showPassword) "隱藏" else "顯示")
+                        Text(if (showPassword) tr("隱藏", lang) else tr("顯示", lang))
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -1297,8 +1307,8 @@ private fun UnlockPane(
             if (failed) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "解不開：密碼不對，或者內容不完整、被改過" +
-                        "——這兩種情況看起來一樣，沒法分辨。",
+                    tr("解不開：密碼不對，或者內容不完整、被改過", lang) +
+                        tr("——這兩種情況看起來一樣，沒法分辨。", lang),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -1323,12 +1333,12 @@ private fun UnlockPane(
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                Text("解開")
+                Text(tr("解開", lang))
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                "密碼不會被保存：關掉這個頁面，下次打開這條" +
-                    "記錄還要再輸一次。",
+                tr("密碼不會被保存：關掉這個頁面，下次打開這條", lang) +
+                    tr("記錄還要再輸一次。", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

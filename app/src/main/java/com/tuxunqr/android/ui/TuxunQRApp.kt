@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +74,19 @@ fun TuxunQRApp() {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val darkTheme = com.tuxunqr.android.data.AppearanceLogic
         .isDark(appearanceMode, systemDark)
+    // App language (v1.0.203): a manual choice wins, otherwise the
+    // system language decides (see LanguageLogic). The effective
+    // language is provided down the whole tree, so every screen
+    // reads it from LocalAppLanguage and re-composes on change —
+    // switching takes effect immediately, no restart.
+    var language by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.LanguageLogic
+                .normalize(settings.language)
+        )
+    }
+    val effectiveLanguage = com.tuxunqr.android.data.LanguageLogic
+        .resolve(language, java.util.Locale.getDefault())
     // v1.0.68 audit: edge-to-edge styles the system bars from the
     // SYSTEM ui mode, so a manually pinned appearance left the
     // status / navigation icons the wrong shade for the app's own
@@ -322,6 +337,7 @@ fun TuxunQRApp() {
     BackHandler(enabled = stack.size > 1) { back() }
 
     TuxunQRTheme(choice = theme, darkTheme = darkTheme) {
+        CompositionLocalProvider(LocalAppLanguage provides effectiveLanguage) {
         Surface(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = current,
@@ -703,6 +719,9 @@ fun TuxunQRApp() {
                             appearanceMode =
                                 com.tuxunqr.android.data.AppearanceLogic
                                     .normalize(snapshot.appearanceMode)
+                            language =
+                                com.tuxunqr.android.data.LanguageLogic
+                                    .normalize(snapshot.language)
                         },
                         onRestoreTemplates = { imported ->
                             val (merged, added) =
@@ -798,6 +817,11 @@ fun TuxunQRApp() {
                     )
                     Screen.SettingsGeneral -> SettingsGeneralScreen(
                         settings = settings,
+                        language = language,
+                        onLanguageChange = {
+                            language = it
+                            settings.language = it
+                        },
                         onBack = { back() }
                     )
                     Screen.SettingsData -> {
@@ -899,18 +923,33 @@ fun TuxunQRApp() {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { shareError = false },
                     title = {
-                        androidx.compose.material3.Text("沒找到碼")
+                        androidx.compose.material3.Text(
+                            com.tuxunqr.android.data.tr(
+                                "沒找到碼", effectiveLanguage
+                            )
+                        )
                     },
                     text = {
                         androidx.compose.material3.Text(
-                            "這張分享來的圖片裡沒找到 QR 碼或條碼。" +
-                                "可以換一張更清楚的圖，或者從相冊導入試試。"
+                            com.tuxunqr.android.data.tr(
+                                "這張分享來的圖片裡沒找到 QR 碼或條碼。",
+                                effectiveLanguage
+                            ) + com.tuxunqr.android.data.tr(
+                                "可以換一張更清楚的圖，或者從相冊導入試試。",
+                                effectiveLanguage
+                            )
                         )
                     },
                     confirmButton = {
                         androidx.compose.material3.TextButton(
                             onClick = { shareError = false }
-                        ) { androidx.compose.material3.Text("好") }
+                        ) {
+                            androidx.compose.material3.Text(
+                                com.tuxunqr.android.data.tr(
+                                    "好", effectiveLanguage
+                                )
+                            )
+                        }
                     }
                 )
             }
@@ -927,7 +966,13 @@ fun TuxunQRApp() {
             }
             BackHandler(enabled = sharePick != null) { sharePick = null }
         }
+        }
     }
+}
+
+/** The effective app language for the whole tree (v1.0.203). */
+val LocalAppLanguage = compositionLocalOf {
+    com.tuxunqr.android.data.LanguageLogic.TRADITIONAL
 }
 
 /** The hosting Activity behind a (possibly wrapped) context. */

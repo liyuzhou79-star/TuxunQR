@@ -29,7 +29,8 @@ class ConsistencyAuditRound4Test {
         "auto_torch_on_low_light", "default_ec_level",
         "keep_screen_on_scan", "power_save_scan",
         "start_destination", "appearance_mode",
-        "continuous_dedupe_once", "auto_open_payment_code"
+        "continuous_dedupe_once", "auto_open_payment_code",
+        "language"
     )
 
     /**
@@ -55,7 +56,7 @@ class ConsistencyAuditRound4Test {
     @Test
     fun everyStoreKeyIsClassifiedExactlyOnce() {
         assertTrue(carried.intersect(excluded).isEmpty())
-        assertEquals(16, carried.size)
+        assertEquals(17, carried.size)
         assertEquals(7, excluded.size)
         assertEquals(SettingsStore.KNOWN_KEYS, carried union excluded)
     }

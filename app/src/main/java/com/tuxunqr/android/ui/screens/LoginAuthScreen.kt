@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -75,6 +77,7 @@ fun LoginAuthScreen(
     pinned: Boolean? = null,
     onPinnedChange: (Boolean) -> Unit = {}
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -97,7 +100,7 @@ fun LoginAuthScreen(
         } == true
     }
     Scaffold(
-        topBar = { BackTopBar("登錄授權碼", onBack) },
+        topBar = { BackTopBar(tr("登錄授權碼", lang), onBack) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
@@ -109,11 +112,11 @@ fun LoginAuthScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "這是${platform}的登錄授權碼",
+                tr("這是%s的登錄授權碼", lang).format(platform),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                "這個我們辦不了。",
+                tr("這個我們辦不了。", lang),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -123,17 +126,17 @@ fun LoginAuthScreen(
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        "為什麼辦不了",
+                        tr("為什麼辦不了", lang),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，" +
-                            "最後點「確認登錄」那一下，還要刷你的身份證——" +
-                            "你的身份證只存在${platform}的 App 裡面。" +
-                            "別的 App 拿不到它，也變不出一張來，" +
-                            "所以不管用哪個 App 掃，都會卡在最後這一步。" +
-                            "這不是碼壞了，是規矩就這樣。",
+                        tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
+                            tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
+                            tr("你的身份證只存在%s的 App 裡面。", lang).format(platform) +
+                            tr("別的 App 拿不到它，也變不出一張來，", lang) +
+                            tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
+                            tr("這不是碼壞了，是規矩就這樣。", lang),
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -144,18 +147,18 @@ fun LoginAuthScreen(
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        "該怎麼辦",
+                        tr("該怎麼辦", lang),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "打開${platform}，用它裡面的掃一掃，" +
-                            "對著原來的碼、用攝像頭掃一次，就能確認登錄。",
+                        tr("打開%s，用它裡面的掃一掃，", lang).format(platform) +
+                            tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。",
+                        tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -169,7 +172,7 @@ fun LoginAuthScreen(
                     com.tuxunqr.android.qr.ClipboardLogic
                         .isSensitive(content)
                 )
-                scope.launch { snackbar.showSnackbar("已複製") }
+                scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
             }
             if (appInstalled && appPackage != null) {
                 Button(
@@ -178,7 +181,7 @@ fun LoginAuthScreen(
                         if (!Actions.openApp(context, appPackage)) {
                             scope.launch {
                                 snackbar.showSnackbar(
-                                    "打開失敗，請手動打開${platform}"
+                                    tr("打開失敗，請手動打開%s", lang).format(platform)
                                 )
                             }
                         }
@@ -190,7 +193,7 @@ fun LoginAuthScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text(
-                        "打開${platform}",
+                        tr("打開%s", lang).format(platform),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -203,7 +206,7 @@ fun LoginAuthScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text(
-                        "複製內容",
+                        tr("複製內容", lang),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -217,7 +220,7 @@ fun LoginAuthScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text(
-                        "複製內容",
+                        tr("複製內容", lang),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -240,7 +243,7 @@ fun LoginAuthScreen(
                 ) {
                     Column {
                         Text(
-                            "這條記錄",
+                            tr("這條記錄", lang),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme
                                 .onSurfaceVariant,
@@ -256,7 +259,7 @@ fun LoginAuthScreen(
                                     onPinnedChange(now)
                                     scope.launch {
                                         snackbar.showSnackbar(
-                                            if (now) "已置頂" else "已取消置頂"
+                                            if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
                                         )
                                     }
                                 }
@@ -276,9 +279,9 @@ fun LoginAuthScreen(
                                     scope.launch {
                                         snackbar.showSnackbar(
                                             if (saved.isBlank()) {
-                                                "備註已清除"
+                                                tr("備註已清除", lang)
                                             } else {
-                                                "備註已保存"
+                                                tr("備註已保存", lang)
                                             }
                                         )
                                     }
@@ -299,7 +302,7 @@ fun LoginAuthScreen(
                     .padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.extraLarge
             ) {
-                Text("返回掃描", style = MaterialTheme.typography.titleMedium)
+                Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -311,6 +314,7 @@ fun LoginAuthScreen(
  *  the FAQ and changelog cards. */
 @Composable
 private fun RawContentCard(raw: String) {
+    val lang = LocalAppLanguage.current
     var expanded by remember { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -334,13 +338,13 @@ private fun RawContentCard(raw: String) {
                     // decorative now.
                     .semantics(mergeDescendants = true) {
                         contentDescription =
-                            "原始內容" +
-                                if (expanded) "，已展開" else "，已收起"
+                            tr("原始內容", lang) +
+                                if (expanded) tr("，已展開", lang) else tr("，已收起", lang)
                     },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "原始內容",
+                    tr("原始內容", lang),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )

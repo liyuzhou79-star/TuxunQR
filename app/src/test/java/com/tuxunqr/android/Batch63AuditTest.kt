@@ -107,13 +107,14 @@ class Batch63AuditTest {
             autoOpenPaymentCode = true
         )
         val json = snapshot.toJson()
-        assertEquals(16, json.length())
+        assertEquals(17, json.length())
         for (key in listOf(
             "theme", "vibrateOnScan", "soundOnScan", "invertScan",
             "autoCopyOnScan", "autoOpenUrlOnScan", "continuousAutoSave",
             "viewfinderSize", "autoTorchOnLowLight", "defaultEcLevel",
             "keepScreenOnScan", "powerSaveScan", "startDestination",
-            "appearanceMode", "continuousDedupeOnce", "autoOpenPaymentCode"
+            "appearanceMode", "continuousDedupeOnce", "autoOpenPaymentCode",
+            "language"
         )) {
             assertTrue("missing settings key $key", json.has(key))
         }

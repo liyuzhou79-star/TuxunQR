@@ -1,5 +1,7 @@
 package com.tuxunqr.android.qr
 
+import com.tuxunqr.android.data.LanguageLogic
+import com.tuxunqr.android.data.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,18 +31,23 @@ object ResultCardLogic {
         if (text.length <= maxChars) text else text.substring(0, maxChars) + "…"
 
     /** Same type words the result page uses. */
-    fun typeLabel(content: ScanContent): String = when (content) {
-        is ScanContent.Url -> "網址"
+    fun typeLabel(content: ScanContent): String =
+        typeLabel(content, LanguageLogic.TRADITIONAL)
+
+    /** The type words in [language]; the no-arg form stays Traditional. */
+    fun typeLabel(content: ScanContent, language: String): String = when (content) {
+        is ScanContent.Url -> tr("網址", language)
         is ScanContent.Wifi -> "WiFi"
-        is ScanContent.Contact -> "名片"
-        is ScanContent.Phone -> "電話"
-        is ScanContent.Email -> "郵箱"
-        is ScanContent.Sms -> "短信"
-        is ScanContent.Geo -> "位置"
-        is ScanContent.CalendarEvent -> "日曆事件"
-        is ScanContent.PlainText -> "文字"
-        is ScanContent.Encrypted -> "加密內容"
-        is ScanContent.LoginAuth -> "登錄授權碼 · ${content.platform}"
+        is ScanContent.Contact -> tr("名片", language)
+        is ScanContent.Phone -> tr("電話", language)
+        is ScanContent.Email -> tr("郵箱", language)
+        is ScanContent.Sms -> tr("短信", language)
+        is ScanContent.Geo -> tr("位置", language)
+        is ScanContent.CalendarEvent -> tr("日曆事件", language)
+        is ScanContent.PlainText -> tr("文字", language)
+        is ScanContent.Encrypted -> tr("加密內容", language)
+        is ScanContent.LoginAuth ->
+            tr("登錄授權碼 · %s", language).format(content.platform)
     }
 
     private fun timeText(ms: Long): String =
@@ -57,61 +64,65 @@ object ResultCardLogic {
         format: String?,
         generatedAtMs: Long,
         /** The history entry's own note (v1.0.52); blank = no row. */
-        entryNote: String = ""
+        entryNote: String = "",
+        /** Render language (v1.0.203); Traditional when omitted. */
+        language: String = LanguageLogic.TRADITIONAL
     ): ResultCardModel {
-        val badge = typeLabel(content) + " · " + FormatNames.displayName(
-            format ?: (content as? ScanContent.PlainText)?.format
-        )
+        val badge = typeLabel(content, language) + " · " +
+            FormatNames.displayName(
+                format ?: (content as? ScanContent.PlainText)?.format,
+                language
+            )
         val fields = mutableListOf<Pair<String, String>>()
         var body: String? = null
         when (content) {
             is ScanContent.Wifi -> {
-                fields += "名稱" to content.ssid
-                fields += "密碼" to (content.password ?: "（無密碼）")
-                fields += "加密" to content.security
+                fields += tr("名稱", language) to content.ssid
+                fields += tr("密碼", language) to (content.password ?: tr("（無密碼）", language))
+                fields += tr("加密", language) to content.security
             }
             is ScanContent.Contact -> {
-                fields += "姓名" to content.name
-                content.phones.forEach { fields += "電話" to it }
-                content.emails.forEach { fields += "郵箱" to it }
-                content.org?.takeIf { it.isNotBlank() }?.let { fields += "公司" to it }
-                content.address?.takeIf { it.isNotBlank() }?.let { fields += "地址" to it }
-                content.url?.takeIf { it.isNotBlank() }?.let { fields += "網址" to it }
-                content.note?.takeIf { it.isNotBlank() }?.let { fields += "備註" to it }
+                fields += tr("姓名", language) to content.name
+                content.phones.forEach { fields += tr("電話", language) to it }
+                content.emails.forEach { fields += tr("郵箱", language) to it }
+                content.org?.takeIf { it.isNotBlank() }?.let { fields += tr("公司", language) to it }
+                content.address?.takeIf { it.isNotBlank() }?.let { fields += tr("地址", language) to it }
+                content.url?.takeIf { it.isNotBlank() }?.let { fields += tr("網址", language) to it }
+                content.note?.takeIf { it.isNotBlank() }?.let { fields += tr("備註", language) to it }
             }
-            is ScanContent.Phone -> fields += "號碼" to content.number
+            is ScanContent.Phone -> fields += tr("號碼", language) to content.number
             is ScanContent.Email -> {
-                fields += "郵箱" to content.address
-                content.subject?.takeIf { it.isNotBlank() }?.let { fields += "主題" to it }
-                content.body?.takeIf { it.isNotBlank() }?.let { fields += "正文" to it }
+                fields += tr("郵箱", language) to content.address
+                content.subject?.takeIf { it.isNotBlank() }?.let { fields += tr("主題", language) to it }
+                content.body?.takeIf { it.isNotBlank() }?.let { fields += tr("正文", language) to it }
             }
             is ScanContent.Sms -> {
-                fields += "號碼" to content.number
-                content.body?.takeIf { it.isNotBlank() }?.let { fields += "內容" to it }
+                fields += tr("號碼", language) to content.number
+                content.body?.takeIf { it.isNotBlank() }?.let { fields += tr("內容", language) to it }
             }
             is ScanContent.Geo -> {
-                fields += "緯度" to content.latitude.toString()
-                fields += "經度" to content.longitude.toString()
-                content.query?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
+                fields += tr("緯度", language) to content.latitude.toString()
+                fields += tr("經度", language) to content.longitude.toString()
+                content.query?.takeIf { it.isNotBlank() }?.let { fields += tr("地點", language) to it }
             }
             is ScanContent.CalendarEvent -> {
                 // Same all-day treatment as the result page: an
                 // all-day event shows dates and its last covered
                 // day, not the exclusive stored end.
                 val insertFields = CalendarInsertLogic.fieldsFor(content)
-                fields += "標題" to content.title
+                fields += tr("標題", language) to content.title
                 if (insertFields.allDay) {
-                    fields += "時間" to "全天"
-                    insertFields.beginMs?.let { fields += "開始日期" to dateText(it) }
+                    fields += tr("時間", language) to tr("全天", language)
+                    insertFields.beginMs?.let { fields += tr("開始日期", language) to dateText(it) }
                     CalendarInsertLogic.lastDayMs(insertFields)?.let {
-                        fields += "結束日期" to dateText(it)
+                        fields += tr("結束日期", language) to dateText(it)
                     }
                 } else {
-                    content.beginMs?.let { fields += "開始" to timeText(it) }
-                    content.endMs?.let { fields += "結束" to timeText(it) }
+                    content.beginMs?.let { fields += tr("開始", language) to timeText(it) }
+                    content.endMs?.let { fields += tr("結束", language) to timeText(it) }
                 }
-                content.location?.takeIf { it.isNotBlank() }?.let { fields += "地點" to it }
-                content.description?.takeIf { it.isNotBlank() }?.let { fields += "備註" to it }
+                content.location?.takeIf { it.isNotBlank() }?.let { fields += tr("地點", language) to it }
+                content.description?.takeIf { it.isNotBlank() }?.let { fields += tr("備註", language) to it }
             }
             is ScanContent.Url -> body = content.url
             is ScanContent.PlainText -> body = content.raw
@@ -119,11 +130,11 @@ object ResultCardLogic {
                 // The card shows the lock state, never a guess at
                 // the content; the ciphertext itself rides along
                 // as the raw text below, as any scanner would see.
-                fields += "狀態" to "已加密，解開後才能看內容"
+                fields += tr("狀態", language) to tr("已加密，解開後才能看內容", language)
             }
             is ScanContent.LoginAuth -> {
-                fields += "平台" to content.platform
-                fields += "說明" to "登錄授權碼，要在${content.platform}裡確認"
+                fields += tr("平台", language) to content.platform
+                fields += tr("說明", language) to tr("登錄授權碼，要在%s裡確認", language).format(content.platform)
             }
         }
         val clampedFields = fields.map { (label, value) ->
@@ -151,17 +162,17 @@ object ResultCardLogic {
             } else {
                 null
             }
-            place?.let { clampedFields += "條碼註冊地" to clamp(it, MAX_FIELD_CHARS) }
-            special?.let { clampedFields += "條碼種類" to clamp(it, MAX_FIELD_CHARS) }
+            place?.let { clampedFields += tr("條碼註冊地", language) to clamp(it, MAX_FIELD_CHARS) }
+            special?.let { clampedFields += tr("條碼種類", language) to clamp(it, MAX_FIELD_CHARS) }
             // Same check-digit verdict as the result page
             // (v1.0.76), from the same one implementation.
             Gs1CheckDigit.cardValue(effectiveFormat, content.raw)?.let {
-                clampedFields += "校驗位" to clamp(it, MAX_FIELD_CHARS)
+                clampedFields += tr("校驗位", language) to clamp(it, MAX_FIELD_CHARS)
             }
         }
         // The entry's note is the last field row (v1.0.52).
         if (entryNote.isNotBlank()) {
-            clampedFields += "備註" to clamp(entryNote, MAX_FIELD_CHARS)
+            clampedFields += tr("備註", language) to clamp(entryNote, MAX_FIELD_CHARS)
         }
         return ResultCardModel(
             badge = badge,

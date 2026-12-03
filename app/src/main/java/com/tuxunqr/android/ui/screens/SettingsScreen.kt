@@ -392,13 +392,23 @@ fun SettingsCreateScreen(
 @Composable
 fun SettingsGeneralScreen(
     settings: SettingsStore,
+    language: String,
+    onLanguageChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val lang = com.tuxunqr.android.ui.LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var startDestination by remember {
         mutableStateOf(
             com.tuxunqr.android.data.StartDestinationLogic
                 .preference(settings.startDestination)
+        )
+    }
+    // Language (v1.0.203): follows the same radio-row shape as the
+    // start-page group above; picking one applies at once.
+    var languageChoice by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.LanguageLogic.normalize(language)
         )
     }
     Scaffold(topBar = { BackTopBar("通用", onBack) }) { padding ->
@@ -445,6 +455,70 @@ fun SettingsGeneralScreen(
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         startDestination = value
                         settings.startDestination = value
+                    }
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                com.tuxunqr.android.data.tr("語言", lang),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Text(
+                com.tuxunqr.android.data.tr(
+                    "語言會跟著系統走，也可以自己選一種，馬上生效。",
+                    lang
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Text(
+                com.tuxunqr.android.data.tr(
+                    "下次打開 App 也會記住你選的語言。",
+                    lang
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                com.tuxunqr.android.data.LanguageLogic.SYSTEM,
+                com.tuxunqr.android.data.LanguageLogic.SIMPLIFIED,
+                com.tuxunqr.android.data.LanguageLogic.TRADITIONAL,
+                com.tuxunqr.android.data.LanguageLogic.ENGLISH
+            ).forEach { value ->
+                val label = when (value) {
+                    com.tuxunqr.android.data.LanguageLogic.SIMPLIFIED ->
+                        "簡體中文"
+                    com.tuxunqr.android.data.LanguageLogic.TRADITIONAL ->
+                        "繁體中文"
+                    com.tuxunqr.android.data.LanguageLogic.ENGLISH ->
+                        "English"
+                    else -> "跟隨系統"
+                }
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            com.tuxunqr.android.data.tr(label, lang)
+                        )
+                    },
+                    leadingContent = {
+                        RadioButton(
+                            selected = languageChoice == value,
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                languageChoice = value
+                                onLanguageChange(value)
+                            }
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        languageChoice = value
+                        onLanguageChange(value)
                     }
                 )
             }

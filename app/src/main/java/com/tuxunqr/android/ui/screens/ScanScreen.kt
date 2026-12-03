@@ -1,5 +1,7 @@
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.tr
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -214,6 +216,7 @@ fun ScanScreen(
     onScanMemoryChange: (continuous: Boolean, frontCamera: Boolean) -> Unit =
         { _, _ -> }
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -377,7 +380,7 @@ fun ScanScreen(
             onRecord(decoded)
             successCode = decoded
             scope.launch {
-                snackbar.showSnackbar("已自動打開網址，並存進歷史")
+                snackbar.showSnackbar(tr("已自動打開網址，並存進歷史", lang))
                 delay(600)
                 successCode = null
             }
@@ -474,7 +477,7 @@ fun ScanScreen(
             Feedback.scanSuccess(context, vibrateOnScan, soundOnScan)
             successCode = decoded
             scope.launch {
-                snackbar.showSnackbar("已自動打開網址，並存進歷史")
+                snackbar.showSnackbar(tr("已自動打開網址，並存進歷史", lang))
                 delay(600)
                 successCode = null
             }
@@ -577,11 +580,11 @@ fun ScanScreen(
                         com.tuxunqr.android.qr.GalleryImportLogic
                             .looksLikeSquashedSave(dims.first, dims.second)
                     ) {
-                        "；如果這張是舊版存的噪點碼圖（存的時候被壓變形了），可以改用相機對著這張圖掃，或者用新版重新生成一張"
+                        tr("；如果這張是舊版存的噪點碼圖（存的時候被壓變形了），可以改用相機對著這張圖掃，或者用新版重新生成一張", lang)
                     } else {
                         ""
                     }
-                    snackbar.showSnackbar("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）；有時效的碼請截圖後立刻導入$squashLine")
+                    snackbar.showSnackbar(tr("這張圖裡沒找到 QR 碼或條碼（鏡像已自動翻正試過）；有時效的碼請截圖後立刻導入%s", lang).format(squashLine))
                 }
                 return@launch
             }
@@ -621,7 +624,7 @@ fun ScanScreen(
             }
             if (summary.kept.isEmpty()) {
                 Feedback.error(context)
-                snackbar.showSnackbar("這批圖裡沒找到 QR 碼或條碼")
+                snackbar.showSnackbar(tr("這批圖裡沒找到 QR 碼或條碼", lang))
             } else {
                 if (continuous) batchExpanded = true
                 gallerySummary = summary
@@ -659,7 +662,7 @@ fun ScanScreen(
                         com.tuxunqr.android.data.HistoryExport.formatCsvRows(rows)
                     } else {
                         com.tuxunqr.android.data.HistoryExport.formatTxtRows(
-                            rows, "TuxunQR 連續掃描本批（共 ${rows.size} 條）"
+                            rows, tr("TuxunQR 連續掃描本批（共 %s 條）", lang).format(rows.size)
                         )
                     }
                     // A null stream means nothing was written; it
@@ -678,7 +681,7 @@ fun ScanScreen(
                 }
             }
             snackbar.showSnackbar(
-                if (ok) "已導出本批 ${rows.size} 條" else "導出失敗，請再試一次"
+                if (ok) tr("已導出本批 %s 條", lang).format(rows.size) else tr("導出失敗，請再試一次", lang)
             )
         }
     }
@@ -966,7 +969,7 @@ fun ScanScreen(
                 ) { hint ->
                     if (hint != null) {
                         Text(
-                            com.tuxunqr.android.qr.ScanHintLogic.text(hint),
+                            tr(com.tuxunqr.android.qr.ScanHintLogic.text(hint), lang),
                             color = Color.White,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier
@@ -1025,22 +1028,22 @@ fun ScanScreen(
                 }) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
+                        contentDescription = tr("返回", lang),
                         tint = Color.White
                     )
                 }
                 Text(
-                    "識別QR",
+                    tr("識別QR", lang),
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
                 Spacer(Modifier.weight(1f))
-                Text("連續掃描", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.width(6.dp))
                 Switch(
                     checked = continuous,
                     modifier = Modifier.semantics {
-                        contentDescription = "連續掃描"
+                        contentDescription = tr("連續掃描", lang)
                     },
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = scanAccent
@@ -1096,11 +1099,11 @@ fun ScanScreen(
                         Icon(Icons.Filled.FlashlightOff, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "太暗了，開手電筒看得更清",
+                            tr("太暗了，開手電筒看得更清", lang),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { manualTorch(true) }) { Text("開啟") }
+                        TextButton(onClick = { manualTorch(true) }) { Text(tr("開啟", lang)) }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -1162,7 +1165,7 @@ fun ScanScreen(
                             }
                             Icon(
                                 Icons.Filled.ChevronRight,
-                                contentDescription = "打開最近一條"
+                                contentDescription = tr("打開最近一條", lang)
                             )
                         }
                     }
@@ -1196,7 +1199,7 @@ fun ScanScreen(
                             thumbColor = scanAccent
                         ),
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            .semantics { contentDescription = "掃描縮放" }
+                            .semantics { contentDescription = tr("掃描縮放", lang) }
                     )
                     // The readout is the CURRENT zoom (v1.0.102);
                     // it used to show the maximum, which read as
@@ -1219,7 +1222,7 @@ fun ScanScreen(
             ) {
                 ScanControlButton(
                     icon = Icons.Filled.PhotoLibrary,
-                    label = "相冊導入",
+                    label = tr("相冊導入", lang),
                     onClick = openGallery
                 )
                 if (hasPermission) {
@@ -1227,13 +1230,13 @@ fun ScanScreen(
                         ScanControlButton(
                             icon = if (torchOn) Icons.Filled.FlashlightOn
                             else Icons.Filled.FlashlightOff,
-                            label = if (torchOn) "關手電筒" else "手電筒",
+                            label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
                             onClick = { manualTorch(!torchOn) }
                         )
                     }
                     ScanControlButton(
                         icon = Icons.Filled.Cameraswitch,
-                        label = "切換",
+                        label = tr("切換", lang),
                         onClick = {
                             val nextFront = !useFrontCamera
                             useFrontCamera = nextFront
@@ -1245,7 +1248,7 @@ fun ScanScreen(
                 }
                 ScanControlButton(
                     icon = Icons.Filled.History,
-                    label = "歷史",
+                    label = tr("歷史", lang),
                     onClick = onOpenHistory
                 )
             }
@@ -1287,28 +1290,28 @@ fun ScanScreen(
     gallerySummary?.let { summary ->
         AlertDialog(
             onDismissRequest = { gallerySummary = null },
-            title = { Text("導入結果") },
+            title = { Text(tr("導入結果", lang)) },
             text = {
                 Column {
                     Text(
                         buildString {
-                            append("共 ${summary.total} 張圖，識別到 ${summary.kept.size} 條")
+                            append(tr("共 %s 張圖，識別到 %s 條", lang).format(summary.total, summary.kept.size))
                             if (summary.duplicates > 0) {
-                                append("，重複 ${summary.duplicates} 張已跳過")
+                                append(tr("，重複 %s 張已跳過", lang).format(summary.duplicates))
                             }
                             if (summary.notFound > 0) {
-                                append("，${summary.notFound} 張沒找到碼")
+                                append(tr("，%s 張沒找到碼", lang).format(summary.notFound))
                             }
                             if (galleryGateSkipped > 0) {
                                 append(
-                                    "，其中 ${galleryGateSkipped} 條這批已掃過、" +
-                                        "按「同一條碼只記一次」跳過"
+                                    tr("，其中 %s 條這批已掃過、", lang).format(galleryGateSkipped) +
+                                        tr("按「同一條碼只記一次」跳過", lang)
                                 )
                             }
                             if (summary.kept.isEmpty()) {
-                                append("。換幾張清楚一點的圖再試試。")
+                                append(tr("。換幾張清楚一點的圖再試試。", lang))
                             } else {
-                                append("。點任意一條查看結果。")
+                                append(tr("。點任意一條查看結果。", lang))
                             }
                         }
                     )
@@ -1353,7 +1356,7 @@ fun ScanScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = { gallerySummary = null }) { Text("完成") }
+                Button(onClick = { gallerySummary = null }) { Text(tr("完成", lang)) }
             }
         )
     }
@@ -1361,13 +1364,13 @@ fun ScanScreen(
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("結束連續掃描？") },
-            text = { Text("這一批量了 ${batch.size} 件，還沒存進歷史。") },
+            title = { Text(tr("結束連續掃描？", lang)) },
+            text = { Text(tr("這一批量了 %s 件，還沒存進歷史。", lang).format(batch.size)) },
             confirmButton = {
                 Button(onClick = {
                     confirmExit = false
                     finishBatch()
-                }) { Text("保存並結束") }
+                }) { Text(tr("保存並結束", lang)) }
             },
             dismissButton = {
                 Row {
@@ -1377,8 +1380,8 @@ fun ScanScreen(
                         dedupGate.reset()
                         dedupSkipped = 0
                         onBack()
-                    }) { Text("放棄這批") }
-                    TextButton(onClick = { confirmExit = false }) { Text("繼續掃") }
+                    }) { Text(tr("放棄這批", lang)) }
+                    TextButton(onClick = { confirmExit = false }) { Text(tr("繼續掃", lang)) }
                 }
             }
         )
@@ -1496,6 +1499,7 @@ private fun FrozenLayer(
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color.Black)
     ) {
@@ -1503,7 +1507,7 @@ private fun FrozenLayer(
         val containerH = maxHeight.value
         Image(
             bitmap = frozen.bitmap.asImageBitmap(),
-            contentDescription = "定格畫面",
+            contentDescription = tr("定格畫面", lang),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
@@ -1601,7 +1605,7 @@ private fun FrozenLayer(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                com.tuxunqr.android.qr.FormatNames.displayName(selectedCode.format),
+                tr(com.tuxunqr.android.qr.FormatNames.displayName(selectedCode.format), lang),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
@@ -1617,7 +1621,7 @@ private fun FrozenLayer(
                     .size(76.dp)
                     .background(Color.White, CircleShape)
                     .clickable { onConfirm() }
-                    .semantics { contentDescription = "確認" },
+                    .semantics { contentDescription = tr("確認", lang) },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1629,7 +1633,7 @@ private fun FrozenLayer(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                "點畫面其他地方取消",
+                tr("點畫面其他地方取消", lang),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier
@@ -1686,6 +1690,7 @@ private fun BatchBar(
     dedupeOnce: Boolean = false,
     dedupSkipped: Int = 0
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     var showExportDialog by remember { mutableStateOf(false) }
     Card(
@@ -1697,12 +1702,12 @@ private fun BatchBar(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("本批已掃", style = MaterialTheme.typography.titleMedium)
+                Text(tr("本批已掃", lang), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(8.dp))
                 Badge { Text("${batch.size}") }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onToggleExpand, enabled = batch.isNotEmpty()) {
-                    Text(if (expanded) "收起" else "展開")
+                    Text(if (expanded) tr("收起", lang) else tr("展開", lang))
                 }
                 Button(
                     onClick = {
@@ -1711,7 +1716,7 @@ private fun BatchBar(
                     },
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Text("完成")
+                    Text(tr("完成", lang))
                 }
             }
             // Per-format counts (real data, recomputed as items come
@@ -1737,7 +1742,7 @@ private fun BatchBar(
                     onClick = { showExportDialog = true },
                     enabled = batch.isNotEmpty()
                 ) {
-                    Text("導出本批")
+                    Text(tr("導出本批", lang))
                 }
             }
             // Dedupe-once hint (v1.0.75): a quiet line, only
@@ -1745,7 +1750,7 @@ private fun BatchBar(
             // skipped — no snackbar, scanning is never blocked.
             if (dedupeOnce && dedupSkipped > 0) {
                 Text(
-                    "同一條碼只記一次，已跳過重複 $dedupSkipped 次",
+                    tr("同一條碼只記一次，已跳過重複 %s 次", lang).format(dedupSkipped),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1773,13 +1778,13 @@ private fun BatchBar(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    com.tuxunqr.android.qr.FormatNames.displayName(item.format),
+                                    tr(com.tuxunqr.android.qr.FormatNames.displayName(item.format), lang),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onDeleteItem(item) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "刪除這一條")
+                                Icon(Icons.Filled.Delete, contentDescription = tr("刪除這一條", lang))
                             }
                         }
                     }
@@ -1790,8 +1795,8 @@ private fun BatchBar(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("導出本批") },
-            text = { Text("把這一批量到的 ${batch.size} 條存成文件，格式、內容、時間都帶上。") },
+            title = { Text(tr("導出本批", lang)) },
+            text = { Text(tr("把這一批量到的 %s 條存成文件，格式、內容、時間都帶上。", lang).format(batch.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExportDialog = false
@@ -1804,7 +1809,7 @@ private fun BatchBar(
                         showExportDialog = false
                         onExport("csv")
                     }) { Text("CSV") }
-                    TextButton(onClick = { showExportDialog = false }) { Text("取消") }
+                    TextButton(onClick = { showExportDialog = false }) { Text(tr("取消", lang)) }
                 }
             }
         )
@@ -1817,6 +1822,7 @@ private fun CameraFailedCard(
     onRetry: () -> Unit,
     onGallery: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     Column(
         modifier = Modifier.fillMaxSize()
@@ -1834,10 +1840,10 @@ private fun CameraFailedCard(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("相機打不開", style = MaterialTheme.typography.titleLarge)
+                Text(tr("相機打不開", lang), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "相機沒能啟動（$reason）。可以再試一次，或者先從相冊導入圖片識別。",
+                    tr("相機沒能啟動（%s）。可以再試一次，或者先從相冊導入圖片識別。", lang).format(reason),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1850,7 +1856,7 @@ private fun CameraFailedCard(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("重試") }
+                ) { Text(tr("重試", lang)) }
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(
                     onClick = {
@@ -1859,7 +1865,7 @@ private fun CameraFailedCard(
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text("從相冊導入") }
+                ) { Text(tr("從相冊導入", lang)) }
             }
         }
     }
@@ -1872,6 +1878,7 @@ private fun NoPermissionContent(
     onOpenSettings: () -> Unit,
     onGallery: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val permanentlyDenied = requestedOnce && activity != null &&
@@ -1894,11 +1901,11 @@ private fun NoPermissionContent(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("需要相機權限", style = MaterialTheme.typography.titleLarge)
+                Text(tr("需要相機權限", lang), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "掃描要用相機對著 QR 碼。畫面只在本機識別，不上傳、不保存，放心授權。\n" +
-                        "不想給相機權限也沒關係，可以從相冊導入圖片識別。",
+                    tr("掃描要用相機對著 QR 碼。畫面只在本機識別，不上傳、不保存，放心授權。\n", lang) +
+                        tr("不想給相機權限也沒關係，可以從相冊導入圖片識別。", lang),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1913,7 +1920,7 @@ private fun NoPermissionContent(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
-                        Text("去系統設置開啟")
+                        Text(tr("去系統設置開啟", lang))
                     }
                 } else {
                     Button(
@@ -1924,7 +1931,7 @@ private fun NoPermissionContent(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
                     ) {
-                        Text("授予相機權限")
+                        Text(tr("授予相機權限", lang))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1936,7 +1943,7 @@ private fun NoPermissionContent(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Text("從相冊導入")
+                    Text(tr("從相冊導入", lang))
                 }
             }
         }
@@ -1971,6 +1978,7 @@ private fun CameraPreview(
     onLuminance: (Int) -> Unit,
     onFrameDecoded: (QrAndroid.FrameCapture) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val previewView = remember {
         PreviewView(context).apply {
@@ -2235,7 +2243,7 @@ private fun CameraPreview(
         } catch (e: Exception) {
             rig.camera = null
             onBindState(
-                CameraBindState.Failed(e.message ?: "相機初始化失敗")
+                CameraBindState.Failed(e.message ?: tr("相機初始化失敗", lang))
             )
         }
     }
@@ -2262,7 +2270,7 @@ private fun CameraPreview(
         modifier = Modifier.fillMaxSize()
             // The preview is the scan page's core surface; without a
             // label a screen reader lands on it and hears nothing.
-            .semantics { contentDescription = "相機預覽畫面" }
+            .semantics { contentDescription = tr("相機預覽畫面", lang) }
     )
 }
 
@@ -2272,6 +2280,7 @@ private fun ScanOverlay(
     frameSizeDp: Int = 264,
     landscape: Boolean = false
 ) {
+    val lang = LocalAppLanguage.current
     val frameSize = frameSizeDp.dp
     val frameColor by animateColorAsState(
         targetValue = if (success) Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt())
@@ -2373,7 +2382,7 @@ private fun ScanOverlay(
         if (success) {
             Icon(
                 Icons.Filled.CheckCircle,
-                contentDescription = "掃描成功",
+                contentDescription = tr("掃描成功", lang),
                 tint = Color(com.tuxunqr.android.qr.ScanOverlayLogic.SUCCESS_GREEN_ARGB.toInt()),
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -2383,7 +2392,7 @@ private fun ScanOverlay(
             )
         }
         Text(
-            if (success) "掃描成功" else "將 QR 碼或條碼放入框內",
+            if (success) tr("掃描成功", lang) else tr("將 QR 碼或條碼放入框內", lang),
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier

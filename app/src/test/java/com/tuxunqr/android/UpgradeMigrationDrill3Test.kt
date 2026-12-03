@@ -182,7 +182,7 @@ class UpgradeMigrationDrill3Test {
 
     @Test
     fun preferenceKeysPinTheCurrentSetIncludingPayment() {
-        assertEquals(23, SettingsStore.KNOWN_KEYS.size)
+        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
         assertTrue("auto_open_payment_code" in SettingsStore.KNOWN_KEYS)
         assertEquals(
             "auto_open_payment_code",
