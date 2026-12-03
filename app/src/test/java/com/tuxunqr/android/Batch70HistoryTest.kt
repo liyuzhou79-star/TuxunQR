@@ -69,23 +69,23 @@ class Batch70HistoryTest {
         ).map { it.id }
 
     @Test
-    fun changelog215Continuous() {
-        assertEquals(215, Changelog.ENTRIES.size)
-        assertEquals("1.0.214", Changelog.ENTRIES.first().version)
+    fun changelog216Continuous() {
+        assertEquals(216, Changelog.ENTRIES.size)
+        assertEquals("1.0.215", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..214).map { "1.0.$it" }.toSet(),
+            (0..215).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.213", Changelog.previous().first().version)
+        assertEquals("1.0.214", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas954Keys() {
-        // 950 (v1.0.213) + 4 new v1.0.214 changelog lines. The
+        // 954 (v1.0.214) + 4 new v1.0.215 changelog lines. The
         // export-dialog sentence swaps one table key for another
         // (net zero), so it does not move the count.
-        assertEquals(954, AppStrings.TABLE.size)
+        assertEquals(958, AppStrings.TABLE.size)
     }
 
     @Test

@@ -929,22 +929,18 @@ fun ScanScreen(
             // in a pill under the viewfinder once the wait runs
             // long. Pure display — gated off while a freeze or
             // the success beat owns the screen and while the
-            // camera-failed card is up; the dark hint steps aside
-            // whenever the dedicated low-light card (which has
-            // its own torch button) is showing, and whenever the
-            // automatic torch would light the scene on its own.
-            val hasFlashUnit =
-                rig.camera?.cameraInfo?.hasFlashUnit() == true
-            val lowLightCardShowing = lowLight && !torchOn &&
-                !autoTorchOnLowLight && hasFlashUnit
-            val darkApplicable = lowLight && !torchOn && hasFlashUnit &&
-                !autoTorchOnLowLight && !lowLightCardShowing
+            // camera-failed card is up. Darkness is not one of
+            // the rotating hints: the dedicated low-light card
+            // (with its own torch button) already says so the
+            // moment the scene goes dark — a DARK branch here
+            // used to exist, but its condition could never hold
+            // (v1.0.215) and was removed.
             val currentHint = if (frozen == null && !freezePending &&
                 successCode == null &&
                 bindState !is CameraBindState.Failed
             ) {
                 com.tuxunqr.android.qr.ScanHintLogic.hintAt(
-                    hintNowMs - lastHitAtMs, darkApplicable
+                    hintNowMs - lastHitAtMs
                 )
             } else {
                 null

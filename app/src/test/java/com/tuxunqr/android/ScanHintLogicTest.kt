@@ -8,20 +8,23 @@ import org.junit.Test
 
 /**
  * v1.0.127: the rotating no-hit hints. The decision is pure —
- * these tests pin the timing (nothing before 8 s), the rotation
- * order and wrap, and the dark hint's priority, so the display
- * layer can never drift into nagging or into fighting the
- * dedicated low-light card.
+ * these tests pin the timing (nothing before 8 s) and the
+ * rotation order and wrap, so the display layer can never drift
+ * into nagging.
+ *
+ * v1.0.215: the ninth, DARK, hint is gone — its call-site
+ * condition could never hold (the low-light card shows under
+ * exactly the dark conditions the hint required, so the
+ * conjunction was always false), and the card is the dark
+ * signal now. The rotation covers only what the card does not
+ * say, in every light.
  */
 class ScanHintLogicTest {
 
     @Test
     fun nothingBeforeTheFirstThreshold() {
-        assertNull(ScanHintLogic.hintAt(0L, darkApplicable = false))
-        assertNull(ScanHintLogic.hintAt(7_999L, darkApplicable = false))
-        // Even a dark scene stays quiet before the threshold:
-        // the dedicated low-light card owns the early seconds.
-        assertNull(ScanHintLogic.hintAt(7_999L, darkApplicable = true))
+        assertNull(ScanHintLogic.hintAt(0L))
+        assertNull(ScanHintLogic.hintAt(7_999L))
     }
 
     @Test
@@ -44,30 +47,27 @@ class ScanHintLogicTest {
         )
         assertEquals(order, ScanHintLogic.ROTATION)
         order.forEachIndexed { slot, hint ->
-            assertEquals(hint, ScanHintLogic.hintAt(f + slot * r, false))
-            assertEquals(hint, ScanHintLogic.hintAt(f + (slot + 1) * r - 1, false))
+            assertEquals(hint, ScanHintLogic.hintAt(f + slot * r))
+            assertEquals(hint, ScanHintLogic.hintAt(f + (slot + 1) * r - 1))
         }
         // Wraps back to the start after one full round.
-        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f + 8 * r, false))
-        assertEquals(ScanHintLogic.Hint.SCREEN, ScanHintLogic.hintAt(f + 9 * r, false))
+        assertEquals(ScanHintLogic.Hint.CLOSER, ScanHintLogic.hintAt(f + 8 * r))
+        assertEquals(ScanHintLogic.Hint.SCREEN, ScanHintLogic.hintAt(f + 9 * r))
     }
 
     @Test
-    fun darkOutranksRotationAtAnySlot() {
+    fun rotationHasEightHintsNoDarkBranch() {
+        // v1.0.215: Hint.DARK was removed — the low-light card
+        // owns the dark scene, so the rotation must be exactly
+        // these eight, with no dark short-circuit anywhere.
+        assertEquals(8, ScanHintLogic.Hint.entries.size)
+        assertTrue(ScanHintLogic.Hint.entries.none { it.name == "DARK" })
+        assertEquals(8, ScanHintLogic.ROTATION.size)
+        // The rotation is clock-driven and stateless: the same
+        // wait always lands on the same slot, dark or not.
         val f = ScanHintLogic.FIRST_AFTER_MS
         val r = ScanHintLogic.ROTATE_MS
-        for (slot in 0..7) {
-            assertEquals(
-                ScanHintLogic.Hint.DARK,
-                ScanHintLogic.hintAt(f + slot * r, darkApplicable = true)
-            )
-        }
-        // The moment the dark condition clears, the rotation
-        // resumes at the slot the clock says — no state is kept.
-        assertEquals(
-            ScanHintLogic.Hint.GLARE,
-            ScanHintLogic.hintAt(f + 2 * r, darkApplicable = false)
-        )
+        assertEquals(ScanHintLogic.Hint.GLARE, ScanHintLogic.hintAt(f + 2 * r))
     }
 
     @Test
@@ -77,12 +77,6 @@ class ScanHintLogicTest {
             assertTrue(text.isNotBlank())
             assertTrue(!text.contains("\n"))
         }
-        // The dark hint and the low-light card say the same
-        // sentence, so the two surfaces never contradict.
-        assertEquals(
-            "太暗了，開手電筒看得更清",
-            ScanHintLogic.text(ScanHintLogic.Hint.DARK)
-        )
         // The batch-44-aligned hints keep their measured-cause
         // wording (v1.0.136).
         assertEquals(
