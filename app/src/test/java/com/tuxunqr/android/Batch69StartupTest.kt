@@ -53,11 +53,11 @@ class Batch69StartupTest {
     }
 
     @Test
-    fun tableHas946Keys() {
+    fun tableHas950Keys() {
         // 937 (v1.0.210) + 4 new v1.0.211 changelog lines + 1 new section title key. The
         // fifth line (signature) and the "語言" section title
         // reuse keys that are already in the table.
-        assertEquals(946, AppStrings.TABLE.size)
+        assertEquals(950, AppStrings.TABLE.size)
     }
 
     @Test
@@ -172,14 +172,14 @@ class Batch69StartupTest {
 
     @Test
     fun changelog213Continuous() {
-        assertEquals(213, Changelog.ENTRIES.size)
-        assertEquals("1.0.212", Changelog.ENTRIES.first().version)
+        assertEquals(214, Changelog.ENTRIES.size)
+        assertEquals("1.0.213", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..212).map { "1.0.$it" }.toSet(),
+            (0..213).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.211", Changelog.previous().first().version)
+        assertEquals("1.0.212", Changelog.previous().first().version)
     }
 
     @Test
