@@ -836,6 +836,13 @@ fun CreateScreen(
                     }
                     Switch(
                         checked = batchMode,
+                        // Accessibility (v1.0.219): this row is not
+                        // clickable, so an unnamed switch would
+                        // announce bare "switch" — name it like the
+                        // v1.0.118 switches.
+                        modifier = Modifier.semantics {
+                            contentDescription = tr("批量生成", lang)
+                        },
                         onCheckedChange = {
                             com.tuxunqr.android.util.Feedback.lightTap(context)
                             batchMode = it
@@ -1908,6 +1915,12 @@ private fun QrAppearanceOptions(
             }
             Switch(
                 checked = centerIcon,
+                // Accessibility (v1.0.219): same unnamed-switch
+                // gap as the batch switch above — the row is not
+                // clickable, so the switch carries its own name.
+                modifier = Modifier.semantics {
+                    contentDescription = tr("中心放 App 圖標", lang)
+                },
                 onCheckedChange = { now ->
                     com.tuxunqr.android.util.Feedback.lightTap(context)
                     onCenterIcon(now)
@@ -1956,6 +1969,13 @@ private fun FormSwitchRow(
         }
         Switch(
             checked = checked,
+            // Accessibility (v1.0.219): this row is not clickable,
+            // so the switch carries its own name — the label
+            // already arrives translated, one fix covers both
+            // call sites (hidden network, all-day event).
+            modifier = Modifier.semantics {
+                contentDescription = label
+            },
             onCheckedChange = { now ->
                 com.tuxunqr.android.util.Feedback.lightTap(context)
                 onCheckedChange(now)

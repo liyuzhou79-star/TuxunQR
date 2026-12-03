@@ -1534,6 +1534,15 @@ private fun HistoryRow(
                     if (selectionMode) {
                         androidx.compose.material3.Checkbox(
                             checked = selected,
+                            // Accessibility (v1.0.219): an unnamed
+                            // checkbox announces bare "checkbox" —
+                            // name it with the entry's own one-line
+                            // content, the same string as the row
+                            // headline, so it says which entry it is.
+                            modifier = Modifier.semantics {
+                                contentDescription =
+                                    entry.content.replace("\n", " ")
+                            },
                             onCheckedChange = {
                                 com.tuxunqr.android.util.Feedback
                                     .lightTap(context)

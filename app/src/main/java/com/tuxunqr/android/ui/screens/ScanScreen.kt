@@ -122,6 +122,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.mergeDescendants
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -1705,9 +1706,22 @@ private fun BatchBar(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("本批已掃", lang), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.width(8.dp))
-                Badge { Text("${batch.size}") }
+                // Accessibility (v1.0.219): the label and the count
+                // badge are one stop — a bare badge number reads
+                // as a context-free "3". The expand / finish /
+                // export buttons sit outside this group, so merging
+                // here swallows nothing actionable.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        contentDescription =
+                            tr("本批已掃", lang) + " " + batch.size
+                    }
+                ) {
+                    Text(tr("本批已掃", lang), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(8.dp))
+                    Badge { Text("${batch.size}") }
+                }
                 Spacer(Modifier.weight(1f))
                 TextButton(
                     onClick = {
