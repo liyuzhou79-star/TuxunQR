@@ -405,7 +405,6 @@ fun SettingsGeneralScreen(
     onBack: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val lang = com.tuxunqr.android.ui.LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var startDestination by remember {
         mutableStateOf(

@@ -65,6 +65,7 @@ private fun ClipboardEntry(
     kind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
     onClick: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val enabled = kind != com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
     Row(
