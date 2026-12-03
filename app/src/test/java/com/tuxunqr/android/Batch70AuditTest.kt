@@ -39,22 +39,22 @@ class Batch70AuditTest {
     private val en = LanguageLogic.ENGLISH
 
     @Test
-    fun changelog217Continuous() {
-        assertEquals(217, Changelog.ENTRIES.size)
-        assertEquals("1.0.216", Changelog.ENTRIES.first().version)
+    fun changelog218Continuous() {
+        assertEquals(218, Changelog.ENTRIES.size)
+        assertEquals("1.0.217", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.216, no gaps.
+        // v1.0.0 through v1.0.217, no gaps.
         assertEquals(
-            (0..216).map { "1.0.$it" }.toSet(),
+            (0..217).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
 
     @Test
     fun tableHas954Keys() {
-        // 958 (v1.0.215) + 4 new v1.0.216 changelog lines. The
+        // 962 (v1.0.216) + 4 new v1.0.217 changelog lines. The
         // export-dialog fix reuses the v1.0.213 key: zero new keys.
-        assertEquals(962, AppStrings.TABLE.size)
+        assertEquals(966, AppStrings.TABLE.size)
     }
 
     @Test
