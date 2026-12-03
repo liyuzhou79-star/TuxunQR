@@ -47,7 +47,7 @@
         <ImageView
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:contentDescription="@string/widget_dual_name"
+            android:contentDescription="@string/widget_create_name"
             android:src="@drawable/app_icon" />
 
         <TextView
