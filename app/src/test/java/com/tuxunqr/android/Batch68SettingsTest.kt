@@ -275,7 +275,7 @@ class Batch68SettingsTest {
 
     @Test
     fun changelog207RendersInEnglishAndSimplified() {
-        val current = Changelog.current()
+        val current = Changelog.ENTRIES.first { it.version == "1.0.207" }
         assertEquals("1.0.207", current.version)
         assertTrue(Changelog.supportsLanguages(current))
         val sections = Changelog.displaySections(current, en)
@@ -296,7 +296,7 @@ class Batch68SettingsTest {
         assertTrue(simpSections[0].lines[0].startsWith("设置与数据分类再审"))
         assertTrue(simpSections[0].lines[1].startsWith("备份恢复矩阵含语言键重跑过"))
         // The four new lines are real table keys (921 -> 925).
-        assertEquals(925, AppStrings.TABLE.size)
-        assertEquals(208, Changelog.ENTRIES.size)
+        assertEquals(929, AppStrings.TABLE.size)
+        assertEquals(209, Changelog.ENTRIES.size)
     }
 }

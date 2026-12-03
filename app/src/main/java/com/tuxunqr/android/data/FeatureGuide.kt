@@ -170,7 +170,7 @@ object FeatureGuide {
                 ),
                 GuideEntry(
                     "設置",
-                    "掃描、製作、外觀、數據、權限，都分好組了",
+                    "通用、掃描、製作、外觀、數據、權限、關於，都分好組了",
                     TARGET_SETTINGS
                 ),
                 GuideEntry(
