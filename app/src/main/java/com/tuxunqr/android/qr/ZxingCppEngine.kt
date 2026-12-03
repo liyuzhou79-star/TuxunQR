@@ -68,7 +68,7 @@ object ZxingCppEngine {
      * pass through, so a format added to the request set
      * shows up here under its app name — or, for a format
      * with no explicit mapping, under its raw enum name,
-     * which the era drill test rejects. Exactly the app's 16.
+     * which the era drill test rejects. Exactly the app's 19.
      */
     val requestedFormatNames: Set<String>
         get() = FORMATS.map { formatName(it) }.toSet()

@@ -9,6 +9,84 @@ import com.google.zxing.common.BitMatrix
 /** Android-side bridges between camera/gallery frames and [QrCodec]. */
 object QrAndroid {
 
+    /**
+     * Still-image cpp hits that need a second opinion before
+     * they may reach a result page (v1.0.194): the GS1 DataBar
+     * family only. Measured basis (desktop reader, same
+     * zxing-cpp 3.0.2 core, 19-format request set): the five
+     * synthetic texture images yield exactly two reader-level
+     * false hits, both DataBar Stacked on the random-noise
+     * texture — and no other format fakes anywhere in the
+     * texture sets. The camera path is already covered by the
+     * cross-frame confirmation gate (3 hits on cadence); the
+     * still path has no such gate, and the Java chain cannot
+     * re-read DataBar at all (its enum carries only the legacy
+     * RSS_14 / RSS_EXPANDED names, never requested), so the
+     * second opinion has to come from the cpp engine itself
+     * on a resampled copy — see [verifyStillHit].
+     *
+     * The other sixteen formats stay unverified on the still
+     * path exactly as before: zero observed fakes for them
+     * across every texture set, and the .101 Java-chain
+     * resample check already covers their Java-chain hits.
+     * If a non-DataBar cpp fake is ever observed, extend
+     * this set — the verifier itself is format-agnostic.
+     */
+    val STILL_VERIFY_CPP_FORMATS = setOf(
+        "DATA_BAR", "DATA_BAR_EXPANDED", "DATA_BAR_LIMITED"
+    )
+
+    /** Whether a still-image cpp hit needs the second opinion. */
+    fun needsStillVerify(format: String): Boolean =
+        format in STILL_VERIFY_CPP_FORMATS
+
+    /**
+     * A re-decoded hit confirms the first one only when text
+     * and format match exactly. A changed fake (the resample
+     * usually turns a texture fake into a *different* fake
+     * text) is a rejection, exactly like a vanished one.
+     */
+    fun confirmsStillHit(
+        first: DecodedCode,
+        again: DecodedCode?
+    ): Boolean =
+        again != null &&
+            again.text == first.text &&
+            again.format == first.format
+
+    /**
+     * Second opinion for a DataBar still hit: re-decode a 2x
+     * bilinear-upscaled copy with the same cpp engine and
+     * require the identical (text + format). Measured
+     * operating point (same desktop core, 35 genuine DataBar
+     * samples + the 2 texture fakes, grayscale-first
+     * resampling as the app's pixel path does it): genuine
+     * 35/35 survive, fakes 0/2 — both vanish at 2x. The
+     * alternatives measured worse: 0.85x downscale kills
+     * genuine dense DataBar (16/35) and a global-binarizer
+     * re-decode lets both fakes through unchanged (2/2), so
+     * neither is a verifier. Cost: one transient upscaled
+     * bitmap (at most 3200 px on a side, the still path caps
+     * sources at 1600) on the rare DataBar-hit path only;
+     * any failure returns null and the caller falls through
+     * to the rest of the chain instead of trusting the hit.
+     */
+    private fun verifyStillHit(
+        bitmap: Bitmap,
+        hit: DecodedCode
+    ): DecodedCode? {
+        if (!needsStillVerify(hit.format)) return hit
+        return try {
+            val scaled = Bitmap.createScaledBitmap(
+                bitmap, bitmap.width * 2, bitmap.height * 2, true
+            )
+            val again = ZxingCppEngine.decodeBitmap(scaled)
+            if (confirmsStillHit(hit, again)) hit else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun matrixToBitmap(
         matrix: BitMatrix,
         foreground: Int = 0xFF000000.toInt(),
@@ -87,7 +165,13 @@ object QrAndroid {
             // v1.0.167 adds the WeChat QRCode fallback between
             // the Java chain and the noise sampler: it reads QR
             // codes only, and only on a double miss.
-            ZxingCppEngine.decodeBitmap(bitmap)?.let { return it }
+            // v1.0.194: a DataBar cpp hit is not trusted
+            // outright — it must survive the second opinion
+            // first; an unverified one falls through to the
+            // rest of the chain instead of reaching a page.
+            ZxingCppEngine.decodeBitmap(bitmap)?.let { hit ->
+                verifyStillHit(bitmap, hit)?.let { return it }
+            }
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             QrCodec.decodeFromPixels(
@@ -127,7 +211,9 @@ object QrAndroid {
             } catch (e: Exception) {
                 continue
             }
-            val hit = ZxingCppEngine.decodeBitmap(tile) ?: run {
+            val hit = ZxingCppEngine.decodeBitmap(tile)?.let { cppHit ->
+                verifyStillHit(tile, cppHit)
+            } ?: run {
                 val pixels = IntArray(tile.width * tile.height)
                 tile.getPixels(
                     pixels, 0, tile.width, 0, 0, tile.width, tile.height
@@ -173,7 +259,11 @@ object QrAndroid {
             }
             val found = LinkedHashMap<Pair<String, String>, DecodedCode>()
             for (code in ZxingCppEngine.decodeBitmapMulti(tile)) {
-                found[code.text to code.format] = code
+                // v1.0.194: same second opinion as the
+                // downscaled pass — unverified DataBar entries
+                // are dropped before they can merge in.
+                val verified = verifyStillHit(tile, code) ?: continue
+                found[verified.text to verified.format] = verified
             }
             val pixels = IntArray(tile.width * tile.height)
             tile.getPixels(
@@ -249,7 +339,12 @@ object QrAndroid {
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             val merged = LinkedHashMap<Pair<String, String>, DecodedCode>()
             for (code in ZxingCppEngine.decodeBitmapMulti(bitmap)) {
-                merged[code.text to code.format] = code
+                // v1.0.194: an unverified DataBar entry never
+                // reaches the picker — the Java multi pass below
+                // cannot read DataBar, so a dropped entry is
+                // simply dropped, never replaced by a fake.
+                val verified = verifyStillHit(bitmap, code) ?: continue
+                merged[verified.text to verified.format] = verified
             }
             for (code in QrCodec.decodeMultipleFromPixels(
                 pixels, bitmap.width, bitmap.height
