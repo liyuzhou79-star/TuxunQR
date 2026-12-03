@@ -36,23 +36,23 @@ class Batch70SettingsTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(221, Changelog.ENTRIES.size)
-        assertEquals("1.0.220", Changelog.ENTRIES.first().version)
+        assertEquals(222, Changelog.ENTRIES.size)
+        assertEquals("1.0.221", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..220).map { "1.0.$it" }.toSet(),
+            (0..221).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.219", Changelog.previous().first().version)
+        assertEquals("1.0.220", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas954Keys() {
-        // 975 (v1.0.219) + 4 new v1.0.220 changelog lines. The
+        // 979 (v1.0.220) + 4 new v1.0.221 changelog lines. The
         // FAQ payment-path fix swaps one table key for another
         // (net zero) and the More-page fix reuses the guide's
         // seven-group key, so neither moves the count.
-        assertEquals(979, AppStrings.TABLE.size)
+        assertEquals(983, AppStrings.TABLE.size)
     }
 
     @Test
