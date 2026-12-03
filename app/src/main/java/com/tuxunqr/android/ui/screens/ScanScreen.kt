@@ -270,7 +270,10 @@ fun ScanScreen(
     DisposableEffect(Unit) {
         com.tuxunqr.android.ui.ScanTorchKeyBus.onScanPage = true
         com.tuxunqr.android.ui.ScanTorchKeyBus.toggleTorch =
-            { manualTorch(!torchOn) }
+            {
+                Feedback.lightTap(context)
+                manualTorch(!torchOn)
+            }
         onDispose {
             com.tuxunqr.android.ui.ScanTorchKeyBus.onScanPage = false
             com.tuxunqr.android.ui.ScanTorchKeyBus.hasFlashUnit = false
@@ -729,6 +732,7 @@ fun ScanScreen(
             val action = FocusMeteringAction.Builder(point).build()
             cam.cameraControl.startFocusAndMetering(action)
             focusMarker = offset to System.currentTimeMillis()
+            Feedback.lightTap(context)
         } catch (e: Exception) {
             // focusing is best-effort
         }
@@ -1103,7 +1107,10 @@ fun ScanScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = { manualTorch(true) }) { Text(tr("開啟", lang)) }
+                        TextButton(onClick = {
+                            Feedback.lightTap(context)
+                            manualTorch(true)
+                        }) { Text(tr("開啟", lang)) }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -1706,7 +1713,13 @@ private fun BatchBar(
                 Spacer(Modifier.width(8.dp))
                 Badge { Text("${batch.size}") }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onToggleExpand, enabled = batch.isNotEmpty()) {
+                TextButton(
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onToggleExpand()
+                    },
+                    enabled = batch.isNotEmpty()
+                ) {
                     Text(if (expanded) tr("收起", lang) else tr("展開", lang))
                 }
                 Button(
@@ -1743,7 +1756,10 @@ private fun BatchBar(
                     Spacer(Modifier.weight(1f))
                 }
                 TextButton(
-                    onClick = { showExportDialog = true },
+                    onClick = {
+                        Feedback.lightTap(context)
+                        showExportDialog = true
+                    },
                     enabled = batch.isNotEmpty()
                 ) {
                     Text(tr("導出本批", lang))
@@ -1787,7 +1803,10 @@ private fun BatchBar(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { onDeleteItem(item) }) {
+                            IconButton(onClick = {
+                                Feedback.lightTap(context)
+                                onDeleteItem(item)
+                            }) {
                                 Icon(Icons.Filled.Delete, contentDescription = tr("刪除這一條", lang))
                             }
                         }
