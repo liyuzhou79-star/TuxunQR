@@ -22,26 +22,26 @@ class Batch69AuditTest {
     private val en = LanguageLogic.ENGLISH
 
     @Test
-    fun changelog213Continuous() {
-        assertEquals(214, Changelog.ENTRIES.size)
-        assertEquals("1.0.213", Changelog.ENTRIES.first().version)
+    fun changelog215Continuous() {
+        assertEquals(215, Changelog.ENTRIES.size)
+        assertEquals("1.0.214", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..213).map { "1.0.$it" }.toSet(),
+            (0..214).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.212", Changelog.previous().first().version)
+        assertEquals("1.0.213", Changelog.previous().first().version)
     }
 
     @Test
-    fun tableHas950Keys() {
+    fun tableHas954Keys() {
         // 937 (v1.0.210) + 4 new v1.0.211 changelog lines + 1 new
         // section title key ("審計" was used as a title by
         // pre-trilingual entries but never entered the table, so
         // it would have fallen back to Traditional in the other
         // languages). The fifth line (signature) reuses a key
         // that is already in the table.
-        assertEquals(950, AppStrings.TABLE.size)
+        assertEquals(954, AppStrings.TABLE.size)
     }
 
     @Test
