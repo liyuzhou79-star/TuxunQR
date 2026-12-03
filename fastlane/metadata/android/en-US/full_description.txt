@@ -1,0 +1,9 @@
+TuxunQR is a free and open source scanner for QR codes and barcodes on Android.
+
+Everything is recognised on your own phone. The app does not ask for internet access at all, shows no ads, and collects nothing. Point the camera at a code, or pick a picture from your gallery, and it reads it.
+
+It reads 19 formats, including QR codes, Data Matrix, PDF417, Aztec and GS1 DataBar, and it can also read codes in the dark, at an angle, or several codes in one picture. After a scan it can do something useful with the result: open a web address, join a Wi-Fi network, or save a contact.
+
+You can also make your own codes: text, web addresses, Wi-Fi details, contacts and more, including encrypted codes that only open with a password. Your history stays on your phone, and you can back it up or export it.
+
+No account, no ads, no tracking. Free software under the GPLv3 licence.
