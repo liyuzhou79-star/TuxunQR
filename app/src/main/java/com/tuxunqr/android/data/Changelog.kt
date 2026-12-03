@@ -23,6 +23,17 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.205",
+            section(
+                "語言",
+                "三語支持第三版：指南 25 條、常見問題 16 條都說三種話了；更新記錄從本版起也三語並行，舊條目一字不動",
+                "指南與問答按語言出：掃描、製作、歷史、其他四組全過，問答展開的答案也一樣",
+                "更新記錄新條目起三語並行：標題與每行按語言顯示，1.0.204 及更早的條目保持繁體原樣",
+                "缺鍵測試覆蓋整張譯表 917 條（836＋81），新增 6 例三語測試把指南、問答與更新記錄釘死；更新記錄 1.0.0 至本版共 206 條連續無缺號；全量測試 1015 例零回退",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.204",
             section(
                 "語言",
@@ -1817,4 +1828,36 @@ object Changelog {
 
     /** All older versions, newest first. */
     fun previous(): List<ChangelogEntry> = ENTRIES.drop(1)
+
+    /**
+     * True when [entry] renders in the display language
+     * (v1.0.205): its section titles and lines are keys in the
+     * string table. Older entries stay verbatim — even a line
+     * that happens to match a table key is never translated —
+     * so update history before this version reads exactly as
+     * it was published.
+     */
+    fun supportsLanguages(entry: ChangelogEntry): Boolean =
+        entry.version.removePrefix("1.0.").toIntOrNull()
+            ?.let { it >= 205 } ?: false
+
+    /**
+     * The sections to render for [entry] in [language]: the
+     * translated sections for entries that support languages,
+     * the stored sections untouched for older ones.
+     */
+    fun displaySections(
+        entry: ChangelogEntry,
+        language: String = LanguageLogic.TRADITIONAL
+    ): List<ChangelogSection> =
+        if (!supportsLanguages(entry)) {
+            entry.sections
+        } else {
+            entry.sections.map { section ->
+                ChangelogSection(
+                    tr(section.title, language),
+                    section.lines.map { tr(it, language) }
+                )
+            }
+        }
 }

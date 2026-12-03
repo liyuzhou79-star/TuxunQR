@@ -359,7 +359,8 @@ private fun ChangelogVersionCard(
                 exit = shrinkVertically(animationSpec = tween(300)) + fadeOut()
             ) {
                 Column {
-                    entry.sections.forEach { section ->
+                    com.tuxunqr.android.data.Changelog.displaySections(entry, lang)
+                        .forEach { section ->
                         Spacer(Modifier.height(12.dp))
                         Text(
                             section.title,

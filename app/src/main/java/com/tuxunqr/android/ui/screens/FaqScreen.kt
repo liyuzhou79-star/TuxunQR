@@ -65,7 +65,11 @@ fun FaqScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Faq.ENTRIES.forEach { entry ->
-                FaqCard(question = entry.question, answer = entry.answer)
+                FaqCard(
+                    question = tr(entry.question, lang),
+                    answer = tr(entry.answer, lang),
+                    stateKey = entry.question
+                )
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -73,10 +77,10 @@ fun FaqScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun FaqCard(question: String, answer: String) {
+private fun FaqCard(question: String, answer: String, stateKey: String) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    var expanded by remember(question) { mutableStateOf(false) }
+    var expanded by remember(stateKey) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(300),

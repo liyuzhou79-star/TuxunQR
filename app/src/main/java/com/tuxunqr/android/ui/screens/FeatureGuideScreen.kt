@@ -69,7 +69,7 @@ fun FeatureGuideScreen(
             FeatureGuide.GROUPS.forEachIndexed { index, group ->
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    group.title,
+                    tr(group.title, lang),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -101,15 +101,15 @@ private fun GuideEntryCard(
     val content: @Composable () -> Unit = {
         ListItem(
             headlineContent = {
-                Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                Text(tr(entry.title, lang), style = MaterialTheme.typography.titleMedium)
             },
-            supportingContent = { Text(entry.blurb) },
+            supportingContent = { Text(tr(entry.blurb, lang)) },
             leadingContent = { Icon(icon, contentDescription = null) },
             trailingContent = if (target != null) {
                 {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = tr("前往%s", lang).format(entry.title)
+                        contentDescription = tr("前往%s", lang).format(tr(entry.title, lang))
                     )
                 }
             } else {

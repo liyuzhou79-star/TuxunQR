@@ -1,6 +1,10 @@
 package com.tuxunqr.android
 
 import com.tuxunqr.android.data.AppStrings
+import com.tuxunqr.android.data.Changelog
+import com.tuxunqr.android.data.ChangelogEntry
+import com.tuxunqr.android.data.Faq
+import com.tuxunqr.android.data.FeatureGuide
 import com.tuxunqr.android.data.FullBackup
 import com.tuxunqr.android.data.HistoryEntry
 import com.tuxunqr.android.data.HistoryExport
@@ -294,14 +298,6 @@ class Batch67LangTest {
 
 
     // ---- v1.0.204: the rest of the pages -------------------------
-
-    @Test
-    fun tableHas836Keys() {
-        // 838 raw literals collapse to 836 templates: the three
-        // "${...} 條" spellings share one "%s 條" template, and
-        // "註冊地 $it" / "註冊地 %s" share one "註冊地 %s".
-        assertEquals(836, AppStrings.TABLE.size)
-    }
 
     @Test
     fun everyTemplateFormatsCleanly() {
@@ -604,6 +600,139 @@ class Batch67LangTest {
             BatchGenerateLogic.Planned.Failed("12a", "EAN-13 只能填數字"),
             BatchGenerateLogic.plan(listOf("12a"), "EAN_13").first()
         )
+    }
+
+
+    // ---- v1.0.205: guide, FAQ and update history ---------------
+
+    @Test
+    fun tableHas917Keys() {
+        // 836 (v1.0.204) + 76 guide/FAQ strings + 5 v1.0.205
+        // changelog lines. The 10 guide strings already in the
+        // table are reused, not duplicated.
+        assertEquals(917, AppStrings.TABLE.size)
+    }
+
+    @Test
+    fun guideAndFaqAreTableKeys() {
+        assertEquals(4, FeatureGuide.GROUPS.size)
+        assertEquals(25, FeatureGuide.entryCount())
+        assertEquals(16, Faq.ENTRIES.size)
+        val strings = ArrayList<String>()
+        for (group in FeatureGuide.GROUPS) {
+            strings += group.title
+            for (entry in group.entries) {
+                strings += entry.title
+                strings += entry.blurb
+            }
+        }
+        for (entry in Faq.ENTRIES) {
+            strings += entry.question
+            strings += entry.answer
+        }
+        assertEquals(86, strings.toSet().size)
+        for (text in strings) {
+            val pair = AppStrings.TABLE[text]
+            assertTrue("guide/FAQ string not in table: $text", pair != null)
+            assertTrue("empty Simplified for $text", pair!!.first.isNotBlank())
+            assertTrue("empty English for $text", pair.second.isNotBlank())
+        }
+    }
+
+    @Test
+    fun guideFaqSpotChecks() {
+        assertEquals(
+            "Live camera scanning",
+            tr("相機實時掃描", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "相机实时扫描",
+            tr("相機實時掃描", LanguageLogic.SIMPLIFIED)
+        )
+        assertEquals("More", tr("其他", LanguageLogic.ENGLISH))
+        assertEquals(
+            "What if a code will not scan?",
+            tr("掃不到怎麼辦？", LanguageLogic.ENGLISH)
+        )
+        assertEquals(
+            "What is a noise code? Why can other apps not scan it?",
+            tr("噪點碼是什麼？別的 App 為什麼掃不出來？", LanguageLogic.ENGLISH)
+        )
+        assertTrue(
+            tr(
+                "一共 19 種：QR、Micro QR、rMQR、Data Matrix、PDF417、Aztec、MaxiCode 七種二維碼，和 EAN-13、EAN-8、UPC-A、UPC-E、Code 128、Code 39、Code 93、ITF、Codabar、GS1 DataBar、GS1 DataBar 擴展、GS1 DataBar 有限十二種條碼；自家的噪點碼也能掃（見下面噪點碼那條）。漢信碼和微信小程序碼不在這個清單裡，掃不出來。識別主力是 zxing-cpp 引擎，它認不出的，還有第二個引擎接著試；QR 碼前兩個都認不出的，還有一套微信同款的檢測模型在本機兜底。",
+                LanguageLogic.ENGLISH
+            ).startsWith(
+                "19 kinds in total: seven 2D codes — QR, Micro QR, rMQR, " +
+                    "Data Matrix, PDF417, Aztec and MaxiCode — and twelve barcodes"
+            )
+        )
+    }
+
+    @Test
+    fun changelogSupportsLanguagesBoundary() {
+        assertFalse(
+            Changelog.supportsLanguages(ChangelogEntry("1.0.204", emptyList()))
+        )
+        assertFalse(
+            Changelog.supportsLanguages(ChangelogEntry("1.0.99", emptyList()))
+        )
+        assertFalse(
+            Changelog.supportsLanguages(ChangelogEntry("x", emptyList()))
+        )
+        assertTrue(
+            Changelog.supportsLanguages(ChangelogEntry("1.0.205", emptyList()))
+        )
+        assertTrue(
+            Changelog.supportsLanguages(ChangelogEntry("1.0.206", emptyList()))
+        )
+    }
+
+    @Test
+    fun changelog205RendersInEnglish() {
+        val current = Changelog.current()
+        assertEquals("1.0.205", current.version)
+        val sections = Changelog.displaySections(current, LanguageLogic.ENGLISH)
+        assertEquals(1, sections.size)
+        assertEquals("Language", sections[0].title)
+        assertEquals(
+            listOf(
+                "Trilingual support, part three: all 25 guide entries and 16 FAQ entries now speak three languages, and update history runs in three languages from this version on — older entries stay exactly as written",
+                "The guide and FAQ follow the display language: all four groups — scan, create, history and more — plus every expanded FAQ answer",
+                "Update history is trilingual from new entries on: headings and lines show in the display language, while entries from 1.0.204 and earlier keep their original Traditional text",
+                "Missing-key tests cover all 917 entries in the translation table (836 + 81), and 6 new trilingual tests pin down the guide, FAQ and update history; update history runs 206 entries from 1.0.0 to this version with no gaps; all 1015 tests pass with no regressions",
+                "The signature is unchanged — update by installing over the current version. Still the same 6 permissions, no INTERNET."
+            ),
+            sections[0].lines
+        )
+        // Simplified renders too.
+        val simp = Changelog.displaySections(current, LanguageLogic.SIMPLIFIED)
+        assertEquals("语言", simp[0].title)
+        assertTrue(simp[0].lines[0].startsWith("三语支持第三版"))
+    }
+
+    @Test
+    fun changelogOldEntriesStayVerbatim() {
+        // Every pre-1.0.205 entry renders exactly as stored, in
+        // every language — even a line that happens to match a
+        // table key must not change.
+        var checked = 0
+        for (entry in Changelog.ENTRIES) {
+            if (Changelog.supportsLanguages(entry)) continue
+            for (language in listOf(
+                LanguageLogic.SIMPLIFIED,
+                LanguageLogic.ENGLISH,
+                LanguageLogic.TRADITIONAL
+            )) {
+                assertEquals(
+                    "entry ${entry.version} changed under $language",
+                    entry.sections,
+                    Changelog.displaySections(entry, language)
+                )
+            }
+            checked++
+        }
+        assertEquals(205, checked)
     }
 
     // ---- backup classification ---------------------------------
