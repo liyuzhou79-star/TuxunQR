@@ -38,6 +38,9 @@ import org.junit.Test
  *   eleven types; the FAQ's barcode examples are still the
  *   same validation rules).
  * - Changelog: 1.0.0 through 1.0.199, 200 entries, no gaps.
+ *   (v1.0.200: counts synced forward — 201 entries through
+ *   1.0.200 — the same roll-forward the .193 audit did for
+ *   the older audit tests' FAQ counts.)
  */
 class Batch65AuditTest {
 
@@ -120,11 +123,11 @@ class Batch65AuditTest {
     fun guideFaqAndChangelogCountsHold() {
         assertEquals(25, FeatureGuide.entryCount())
         assertEquals(16, Faq.ENTRIES.size)
-        assertEquals(200, Changelog.ENTRIES.size)
-        assertEquals("1.0.199", Changelog.ENTRIES.first().version)
+        assertEquals(201, Changelog.ENTRIES.size)
+        assertEquals("1.0.200", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..199).map { "1.0.$it" }.toSet(),
+            (0..200).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }

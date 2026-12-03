@@ -143,15 +143,9 @@ object QrAndroid {
     /** Decode a gallery bitmap; downscales very large images first. */
     fun decodeBitmap(original: Bitmap): DecodedCode? {
         return try {
-            val maxDim = 1600
-            val scale = maxOf(original.width, original.height).toFloat() / maxDim
-            val bitmap = if (scale > 1f) {
-                Bitmap.createScaledBitmap(
-                    original,
-                    (original.width / scale).toInt(),
-                    (original.height / scale).toInt(),
-                    true
-                )
+            val (w, h) = ImportScaleLogic.importSize(original.width, original.height)
+            val bitmap = if (w != original.width || h != original.height) {
+                Bitmap.createScaledBitmap(original, w, h, true)
             } else {
                 original
             }
@@ -323,15 +317,9 @@ object QrAndroid {
      */
     fun decodeBitmapMulti(original: Bitmap): MultiDecode? {
         return try {
-            val maxDim = 1600
-            val scale = maxOf(original.width, original.height).toFloat() / maxDim
-            val bitmap = if (scale > 1f) {
-                Bitmap.createScaledBitmap(
-                    original,
-                    (original.width / scale).toInt(),
-                    (original.height / scale).toInt(),
-                    true
-                )
+            val (w, h) = ImportScaleLogic.importSize(original.width, original.height)
+            val bitmap = if (w != original.width || h != original.height) {
+                Bitmap.createScaledBitmap(original, w, h, true)
             } else {
                 original
             }
