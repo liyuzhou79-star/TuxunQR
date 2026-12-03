@@ -90,7 +90,7 @@ fun MoreScreen(
                 },
                 onFavorites
             )
-            MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("掃描、製作、外觀、數據、權限，都分好組了", lang), onSettings)
+            MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings)
             MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
         }
     }

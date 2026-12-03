@@ -28,11 +28,11 @@ import org.junit.Test
 class Batch68LangTest {
 
     @Test
-    fun tableHas942Keys() {
+    fun tableHas946Keys() {
         // 937 (v1.0.210) + 4 new v1.0.211 changelog lines + 1 new section title key. The
         // fifth line (signature) and the "語言" section title
         // reuse keys that are already in the table.
-        assertEquals(942, AppStrings.TABLE.size)
+        assertEquals(946, AppStrings.TABLE.size)
     }
 
     @Test
@@ -395,7 +395,7 @@ class Batch68LangTest {
             205,
             Changelog.ENTRIES.count { !Changelog.supportsLanguages(it) }
         )
-        assertEquals(212, Changelog.ENTRIES.size)
+        assertEquals(213, Changelog.ENTRIES.size)
     }
 
     @Test
