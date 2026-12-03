@@ -9,7 +9,10 @@ package com.tuxunqr.android.qr
  */
 object BatchStatsLogic {
 
-    fun counts(formats: List<String>): List<Pair<String, Int>> {
+    fun counts(
+        formats: List<String>,
+        language: String = com.tuxunqr.android.data.LanguageLogic.TRADITIONAL
+    ): List<Pair<String, Int>> {
         val tally = LinkedHashMap<String, Int>()
         for (format in formats) {
             tally[format] = (tally[format] ?: 0) + 1
@@ -18,10 +21,13 @@ object BatchStatsLogic {
         // first-appearance order from the LinkedHashMap.
         return tally.entries
             .sortedByDescending { it.value }
-            .map { FormatNames.displayName(it.key) to it.value }
+            .map { FormatNames.displayName(it.key, language) to it.value }
     }
 
     /** One-line summary, or "" for an empty batch (UI renders nothing). */
-    fun summaryText(formats: List<String>): String =
-        counts(formats).joinToString(" · ") { (name, count) -> "$name×$count" }
+    fun summaryText(
+        formats: List<String>,
+        language: String = com.tuxunqr.android.data.LanguageLogic.TRADITIONAL
+    ): String =
+        counts(formats, language).joinToString(" · ") { (name, count) -> "$name×$count" }
 }

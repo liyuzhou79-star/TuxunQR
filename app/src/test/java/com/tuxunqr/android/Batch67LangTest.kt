@@ -604,14 +604,8 @@ class Batch67LangTest {
 
 
     // ---- v1.0.205: guide, FAQ and update history ---------------
-
-    @Test
-    fun tableHas917Keys() {
-        // 836 (v1.0.204) + 76 guide/FAQ strings + 5 v1.0.205
-        // changelog lines. The 10 guide strings already in the
-        // table are reused, not duplicated.
-        assertEquals(917, AppStrings.TABLE.size)
-    }
+    // (tableHas917Keys lived here; v1.0.206 replaces it with
+    // tableHas921Keys in Batch68LangTest.)
 
     @Test
     fun guideAndFaqAreTableKeys() {
@@ -690,7 +684,9 @@ class Batch67LangTest {
 
     @Test
     fun changelog205RendersInEnglish() {
-        val current = Changelog.current()
+        // The 1.0.205 entry is no longer current() (v1.0.206 is),
+        // so pin it by version instead of by position.
+        val current = Changelog.ENTRIES.first { it.version == "1.0.205" }
         assertEquals("1.0.205", current.version)
         val sections = Changelog.displaySections(current, LanguageLogic.ENGLISH)
         assertEquals(1, sections.size)

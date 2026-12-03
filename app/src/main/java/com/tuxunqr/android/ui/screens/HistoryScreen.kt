@@ -601,7 +601,7 @@ fun HistoryScreen(
                             label = {
                                 Text(
                                     com.tuxunqr.android.qr.FormatNames
-                                        .displayName(format)
+                                        .displayName(format, lang)
                                 )
                             }
                         )
@@ -1352,7 +1352,11 @@ private fun FormatDistribution(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    row.displayName,
+                    // The stored name is Traditional (v1.0.79 data
+                    // layer); the row translates it like every
+                    // other display site (v1.0.206 sweep: this row
+                    // was showing Traditional in English/Simplified).
+                    tr(row.displayName, lang),
                     style = MaterialTheme.typography.labelMedium,
                     // No line cap (v1.0.182): this label is the
                     // row's only name for the format — there is

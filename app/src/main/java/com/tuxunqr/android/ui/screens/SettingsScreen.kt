@@ -621,7 +621,7 @@ fun SettingsDataScreen(
                         supportingContent = {
                             Text(
                                 com.tuxunqr.android.qr.FormatNames
-                                    .displayName(summary.topScanFormat) +
+                                    .displayName(summary.topScanFormat, lang) +
                                     tr(" · %s 條", lang).format(summary.topScanFormatCount)
                             )
                         },

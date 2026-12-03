@@ -1344,7 +1344,7 @@ fun ScanScreen(
                                     )
                                     Text(
                                         com.tuxunqr.android.qr.FormatNames
-                                            .displayName(item.format),
+                                            .displayName(item.format, lang),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1723,9 +1723,13 @@ private fun BatchBar(
             // and go) plus this batch's export entry. An empty batch
             // shows no stats line and a disabled export button.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val statsText = remember(batch) {
+                // Language is a remember key (v1.0.206): the stats
+                // line is translated text, so switching language
+                // with a batch open must recompute it instead of
+                // leaving the old language on screen.
+                val statsText = remember(batch, lang) {
                     com.tuxunqr.android.qr.BatchStatsLogic.summaryText(
-                        batch.map { it.format }
+                        batch.map { it.format }, lang
                     )
                 }
                 if (statsText.isNotEmpty()) {
