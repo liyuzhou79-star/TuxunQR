@@ -133,7 +133,13 @@ object HistoryLogic {
                 Mode.SCANS -> entry.kind == HistoryEntry.KIND_SCAN
                 Mode.CREATES -> entry.kind == HistoryEntry.KIND_CREATE
             }
-            val formatOk = format == null || entry.format == format
+            // A null/blank format (only possible in old imported
+            // data) reads as QR here, exactly like
+            // formatDistribution and FormatNames read it (v1.0.234):
+            // picking the QR chip must not drop those entries.
+            val effectiveFormat =
+                entry.format?.takeIf { it.isNotBlank() } ?: "QR_CODE"
+            val formatOk = format == null || effectiveFormat == format
             // Free-text search lives in HistorySearchLogic
             // (v1.0.158): content and note substrings (v1.0.52),
             // login platform names (v1.0.128), plus the faces a

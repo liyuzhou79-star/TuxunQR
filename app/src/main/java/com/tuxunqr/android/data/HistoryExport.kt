@@ -109,7 +109,10 @@ object HistoryExport {
      * gains a leading apostrophe (v1.0.162): spreadsheet apps would
      * otherwise run such a cell as a formula, and scanned content
      * is untrusted by definition — a planted code could otherwise
-     * fire when the user opens their own export. Excel / Sheets
+     * fire when the user opens their own export. Blank here
+     * includes a leading line break (v1.0.234): a scanned
+     * "\n=HYPERLINK(…)" starts with a newline, not with "=", and
+     * used to slip through unguarded. Excel / Sheets
      * render the apostrophe-prefixed cell as plain text without
      * showing the mark; plain-text parsers do show it. That visible
      * mark on those rare cells is the accepted cost — the export is
@@ -122,7 +125,7 @@ object HistoryExport {
     }
 
     private fun needsFormulaGuard(value: String): Boolean {
-        val t = value.trimStart(' ', '\t', '\r')
+        val t = value.trimStart(' ', '\t', '\r', '\n')
         return t.isNotEmpty() && t[0] in "=+-@"
     }
 

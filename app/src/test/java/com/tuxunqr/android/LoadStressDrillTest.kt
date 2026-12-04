@@ -194,7 +194,12 @@ class LoadStressDrillTest {
         )
         assertEquals(
             entries.count {
-                it.kind == HistoryEntry.KIND_SCAN && it.format == "QR_CODE" &&
+                it.kind == HistoryEntry.KIND_SCAN &&
+                    // v1.0.234: a null/blank format reads as QR in
+                    // the filter too, like the distribution and the
+                    // row display read it — the independent count
+                    // must use the same reading, not a raw compare.
+                    (it.format?.takeIf { f -> f.isNotBlank() } ?: "QR_CODE") == "QR_CODE" &&
                     it.timestamp >= base - HistoryLogic.WEEK_MS
             },
             scansQrWeek.size
