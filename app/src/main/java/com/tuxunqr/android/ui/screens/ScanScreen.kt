@@ -140,6 +140,7 @@ import com.tuxunqr.android.qr.MinIntervalGate
 import com.tuxunqr.android.qr.QrAndroid
 import com.tuxunqr.android.qr.ScanContent
 import com.tuxunqr.android.qr.classifyContent
+import com.tuxunqr.android.qr.shouldAutoOpenUrl
 import com.tuxunqr.android.util.Actions
 import com.tuxunqr.android.util.Feedback
 import kotlinx.coroutines.Dispatchers
@@ -377,7 +378,8 @@ fun ScanScreen(
                 com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
             )
         }
-        if (autoOpenUrlOnScan && content is ScanContent.Url &&
+        if (autoOpenUrlOnScan &&
+            shouldAutoOpenUrl(decoded.text, content) &&
             Actions.openUrl(context, content.url)
         ) {
             onRecord(decoded)
@@ -472,7 +474,8 @@ fun ScanScreen(
                 com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
             )
         }
-        if (autoOpenUrlOnScan && content is ScanContent.Url &&
+        if (autoOpenUrlOnScan &&
+            shouldAutoOpenUrl(decoded.text, content) &&
             Actions.openUrl(context, content.url)
         ) {
             // Habit: open the URL right away and stay on the scan page.

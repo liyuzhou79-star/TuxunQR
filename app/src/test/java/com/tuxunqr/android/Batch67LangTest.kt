@@ -268,9 +268,11 @@ class Batch67LangTest {
         val loginModel = ResultCardLogic.build(
             login, "QR_CODE", 0L, "", LanguageLogic.ENGLISH
         )
-        assertEquals("Login authorisation code · 微信 · QR code", loginModel.badge)
+        // v1.0.224: the platform name is translated (F1) — the
+        // English card used to show the raw Traditional name.
+        assertEquals("Login authorisation code · WeChat · QR code", loginModel.badge)
         assertEquals(
-            "A login authorisation code — confirm it inside 微信",
+            "A login authorisation code — confirm it inside WeChat",
             loginModel.fields.first { it.first == "Details" }.second
         )
         // Traditional callers (no language arg) are unchanged.

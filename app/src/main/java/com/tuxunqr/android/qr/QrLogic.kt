@@ -1223,6 +1223,20 @@ fun classifyContent(raw: String, format: String?): ScanContent {
     }
 }
 
+/**
+ * Generic URL auto-open gate (v1.0.224): a fresh decode opens in
+ * the browser only when it is an ordinary URL. Payment
+ * collection codes are excluded — they classify as Url too
+ * (Alipay https, wxp://, weixin://wxpay/), so without this gate
+ * the URL habit would snatch them into the browser and the
+ * result page's payment banner (with its honest missing-app
+ * message) and payment auto-open would never be reached. Login
+ * codes need no such exclusion: they classify as LoginAuth,
+ * not Url, and never arrive here as one.
+ */
+fun shouldAutoOpenUrl(raw: String, content: ScanContent): Boolean =
+    content is ScanContent.Url && PaymentCodeLogic.detect(raw) == null
+
 object QrBuilders {
 
     private fun escapeWifiField(value: String): String =

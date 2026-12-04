@@ -82,6 +82,12 @@ fun LoginAuthScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val platform = content.platform
+    // Display name in the app language (v1.0.224): detect()
+    // returns Traditional names, and the table carries the
+    // Simplified / English forms — the raw name must never be
+    // shown. The raw name is still the lookup key for the
+    // package map below.
+    val platformName = tr(platform, lang)
     // "Open the app" is offered only when the platform's own app
     // is actually installed (v1.0.125). It launches the app
     // itself and hands over nothing — the confirm step still
@@ -112,7 +118,7 @@ fun LoginAuthScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                tr("這是%s的登錄授權碼", lang).format(platform),
+                tr("這是%s的登錄授權碼", lang).format(platformName),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
@@ -133,7 +139,7 @@ fun LoginAuthScreen(
                     Text(
                         tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
                             tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
-                            tr("你的身份證只存在%s的 App 裡面。", lang).format(platform) +
+                            tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
                             tr("別的 App 拿不到它，也變不出一張來，", lang) +
                             tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
                             tr("這不是碼壞了，是規矩就這樣。", lang),
@@ -152,7 +158,7 @@ fun LoginAuthScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        tr("打開%s，用它裡面的掃一掃，", lang).format(platform) +
+                        tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
                             tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
                         style = MaterialTheme.typography.bodyLarge
                     )
@@ -181,7 +187,7 @@ fun LoginAuthScreen(
                         if (!Actions.openApp(context, appPackage)) {
                             scope.launch {
                                 snackbar.showSnackbar(
-                                    tr("打開失敗，請手動打開%s", lang).format(platform)
+                                    tr("打開失敗，請手動打開%s", lang).format(platformName)
                                 )
                             }
                         }
@@ -193,7 +199,7 @@ fun LoginAuthScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Text(
-                        tr("打開%s", lang).format(platform),
+                        tr("打開%s", lang).format(platformName),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }

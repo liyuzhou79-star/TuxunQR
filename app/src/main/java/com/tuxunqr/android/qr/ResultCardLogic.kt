@@ -47,7 +47,7 @@ object ResultCardLogic {
         is ScanContent.PlainText -> tr("文字", language)
         is ScanContent.Encrypted -> tr("加密內容", language)
         is ScanContent.LoginAuth ->
-            tr("登錄授權碼 · %s", language).format(content.platform)
+            tr("登錄授權碼 · %s", language).format(tr(content.platform, language))
     }
 
     private fun timeText(ms: Long): String =
@@ -133,8 +133,8 @@ object ResultCardLogic {
                 fields += tr("狀態", language) to tr("已加密，解開後才能看內容", language)
             }
             is ScanContent.LoginAuth -> {
-                fields += tr("平台", language) to content.platform
-                fields += tr("說明", language) to tr("登錄授權碼，要在%s裡確認", language).format(content.platform)
+                fields += tr("平台", language) to tr(content.platform, language)
+                fields += tr("說明", language) to tr("登錄授權碼，要在%s裡確認", language).format(tr(content.platform, language))
             }
         }
         val clampedFields = fields.map { (label, value) ->
