@@ -23,14 +23,14 @@ class Batch69AuditTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(240, Changelog.ENTRIES.size)
-        assertEquals("1.0.239", Changelog.ENTRIES.first().version)
+        assertEquals(241, Changelog.ENTRIES.size)
+        assertEquals("1.0.240", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..239).map { "1.0.$it" }.toSet(),
+            (0..240).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.238", Changelog.previous().first().version)
+        assertEquals("1.0.239", Changelog.previous().first().version)
     }
 
     @Test
@@ -41,7 +41,7 @@ class Batch69AuditTest {
         // it would have fallen back to Traditional in the other
         // languages). The fifth line (signature) reuses a key
         // that is already in the table.
-        assertEquals(1055, AppStrings.TABLE.size)
+        assertEquals(1059, AppStrings.TABLE.size)
     }
 
     @Test
