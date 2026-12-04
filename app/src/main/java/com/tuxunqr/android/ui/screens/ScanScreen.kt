@@ -378,7 +378,7 @@ fun ScanScreen(
                 com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
             )
         }
-        if (autoOpenUrlOnScan &&
+        if (autoOpenUrlOnScan && content is ScanContent.Url &&
             shouldAutoOpenUrl(decoded.text, content) &&
             Actions.openUrl(context, content.url)
         ) {
@@ -474,7 +474,7 @@ fun ScanScreen(
                 com.tuxunqr.android.qr.ClipboardLogic.isSensitive(content)
             )
         }
-        if (autoOpenUrlOnScan &&
+        if (autoOpenUrlOnScan && content is ScanContent.Url &&
             shouldAutoOpenUrl(decoded.text, content) &&
             Actions.openUrl(context, content.url)
         ) {
