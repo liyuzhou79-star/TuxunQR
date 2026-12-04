@@ -51,15 +51,15 @@ class Batch78ClosingAuditTest {
 
     @Test
     fun changelog239Continuous() {
-        assertEquals(245, Changelog.ENTRIES.size)
-        assertEquals("1.0.244", Changelog.ENTRIES.first().version)
+        assertEquals(246, Changelog.ENTRIES.size)
+        assertEquals("1.0.245", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.244, no gaps.
+        // v1.0.0 through v1.0.245, no gaps.
         assertEquals(
-            (0..244).map { "1.0.$it" }.toSet(),
+            (0..245).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.243", Changelog.previous().first().version)
+        assertEquals("1.0.244", Changelog.previous().first().version)
     }
 
     @Test
@@ -67,7 +67,7 @@ class Batch78ClosingAuditTest {
         // 1047 (v1.0.237) + 4 new v1.0.238 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertEquals(1075, AppStrings.TABLE.size)
+        assertEquals(1079, AppStrings.TABLE.size)
     }
 
     @Test
