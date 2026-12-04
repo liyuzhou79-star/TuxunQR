@@ -1484,6 +1484,14 @@ private fun HistoryRow(
                         // row never grows both suffixes.
                         val loginSuffix = com.tuxunqr.android.qr
                             .LoginAuthLogic.historySuffix(entry.content, lang)
+                        // Medical codes say so too (v1.0.225),
+                        // same slot and shape; the three
+                        // classifiers are mutually exclusive, so a
+                        // row never grows two suffixes.
+                        val medicalSuffix = com.tuxunqr.android.qr
+                            .MedicalCodeLogic.historySuffix(
+                                entry.content, entry.format, lang
+                            )
                         Text(
                             "$kindLabel · " +
                                 com.tuxunqr.android.qr.FormatNames.displayName(entry.format, lang) +
@@ -1492,6 +1500,7 @@ private fun HistoryRow(
                                 (urlWarning?.let { " · $it" } ?: "") +
                                 (paymentSuffix?.let { " · $it" } ?: "") +
                                 (loginSuffix?.let { " · $it" } ?: "") +
+                                (medicalSuffix?.let { " · $it" } ?: "") +
                                 " · $timeText"
                         )
                         // The entry's note rides one small line

@@ -29,23 +29,23 @@ class Batch73WidgetTest {
 
     @Test
     fun changelog223Continuous() {
-        assertEquals(225, Changelog.ENTRIES.size)
-        assertEquals("1.0.224", Changelog.ENTRIES.first().version)
+        assertEquals(226, Changelog.ENTRIES.size)
+        assertEquals("1.0.225", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.224, no gaps.
+        // v1.0.0 through v1.0.225, no gaps.
         assertEquals(
-            (0..224).map { "1.0.$it" }.toSet(),
+            (0..225).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.223", Changelog.previous().first().version)
+        assertEquals("1.0.224", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas987Keys() {
-        // 991 (v1.0.223) + 4 new v1.0.224 changelog lines. The
+        // 995 (v1.0.224) + 4 new v1.0.225 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertEquals(995, AppStrings.TABLE.size)
+        assertEquals(999, AppStrings.TABLE.size)
     }
 
     @Test

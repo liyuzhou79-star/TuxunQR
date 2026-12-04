@@ -83,6 +83,18 @@ object MedicalCodeLogic {
             null -> null
         }
 
+    /**
+     * History-row suffix in the house style (v1.0.225): the
+     * medical kind label, or null when this is not a medical
+     * code — same shape as PaymentCodeLogic.historySuffix, so
+     * the row slot stays one suffix per classifier.
+     */
+    fun historySuffix(
+        raw: String,
+        format: String?,
+        language: String = LanguageLogic.TRADITIONAL
+    ): String? = detectKind(raw, format)?.let { kindLabel(it, language) }
+
     // ---- Drug traceability code --------------------------------
 
     /**
@@ -117,16 +129,18 @@ object MedicalCodeLogic {
         "20" to 2   // product variant
     )
 
-    /** Variable-length AIs we accept (need GS or end of string). */
-    private val VARIABLE_AIS = setOf(
-        "10", // lot / batch
-        "21", // serial
-        "30", // count
-        "37", // count of trade items
-        "240", // additional product identification
-        "241", // customer part number
-        "250", // secondary serial
-        "251"  // reference to source entity
+    /** Variable-length AIs we accept (need GS or end of string),
+     *  with each AI's GS1 maximum value length: lot / serial 20,
+     *  counts 8, the rest 30. */
+    private val VARIABLE_AI_MAX_LEN = mapOf(
+        "10" to 20, // lot / batch
+        "21" to 20, // serial
+        "30" to 8, // count
+        "37" to 8, // count of trade items
+        "240" to 30, // additional product identification
+        "241" to 30, // customer part number
+        "250" to 30, // secondary serial
+        "251" to 30  // reference to source entity
     )
 
     private val DATE_AIS = setOf("11", "12", "13", "15", "16", "17")
@@ -153,6 +167,9 @@ object MedicalCodeLogic {
         var expiry: String? = null
         var productionDate: String? = null
         var elements = 0
+        // Each AI appears at most once in a GS1 element string;
+        // a repeat is malformed, not a second value to keep.
+        val seenAis = mutableSetOf<String>()
         while (s.isNotEmpty()) {
             if (s.startsWith(GS)) {
                 s = s.substring(1)
@@ -165,6 +182,7 @@ object MedicalCodeLogic {
             when {
                 ai2 == "01" -> return null // GTIN only leads, once
                 fixed != null -> {
+                    if (!seenAis.add(ai2)) return null
                     if (s.length < 2 + fixed) return null
                     val value = s.substring(2, 2 + fixed)
                     if (ai2 in DATE_AIS) {
@@ -180,16 +198,24 @@ object MedicalCodeLogic {
                     }
                     s = s.substring(2 + fixed)
                 }
-                ai2 in VARIABLE_AIS || ai3 in VARIABLE_AIS -> {
-                    val ai = if (ai2 in VARIABLE_AIS) ai2 else ai3
+                ai2 in VARIABLE_AI_MAX_LEN || ai3 in VARIABLE_AI_MAX_LEN -> {
+                    val ai = if (ai2 in VARIABLE_AI_MAX_LEN) ai2 else ai3
+                    if (!seenAis.add(ai)) return null
                     val rest = s.substring(ai.length)
                     val end = rest.indexOf(GS)
                     val value =
                         if (end >= 0) rest.substring(0, end) else rest
-                    if (value.isEmpty() || value.length > 30) {
+                    if (value.isEmpty() ||
+                        value.length > VARIABLE_AI_MAX_LEN.getValue(ai)
+                    ) {
                         return null
                     }
-                    if (!value.all { it.isLetterOrDigit() ||
+                    if (ai == "30" || ai == "37") {
+                        // Counts are numeric, not free text.
+                        if (!value.all { it.isDigit() }) {
+                            return null
+                        }
+                    } else if (!value.all { it.isLetterOrDigit() ||
                             it == '-' || it == '.' || it == '/' }
                     ) {
                         return null
@@ -227,13 +253,28 @@ object MedicalCodeLogic {
         return expected == gtin14[13] - '0'
     }
 
-    /** YYMMDD with a plausible month/day (day 00 is legal in
-     *  GS1 dates: it means "end of month"). */
+    /** YYMMDD with a real calendar day: the day must exist in
+     *  that month of that year (February 29 only in a leap
+     *  year, 30-day months end on the 30th). Day 00 is legal in
+     *  GS1 dates: it means "end of month". */
     private fun gs1DatePlausible(yymmdd: String): Boolean {
+        val year = 2000 + yymmdd.substring(0, 2).toInt()
         val month = yymmdd.substring(2, 4).toInt()
         val day = yymmdd.substring(4, 6).toInt()
-        return month in 1..12 && day in 0..31
+        if (month !in 1..12) return false
+        if (day !in 0..31) return false
+        if (day == 0) return true
+        val maxDay = when (month) {
+            1, 3, 5, 7, 8, 10, 12 -> 31
+            4, 6, 9, 11 -> 30
+            else -> if (isLeapYear(year)) 29 else 28
+        }
+        return day <= maxDay
     }
+
+    /** Gregorian leap years: divisible by 400, or by 4 but not by 100. */
+    private fun isLeapYear(year: Int): Boolean =
+        year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 
     /** "260131" -> "2026-01-31" for display; day 00 shows the
      *  month only, as GS1 intends. */

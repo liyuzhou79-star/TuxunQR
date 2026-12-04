@@ -384,11 +384,16 @@ fun ResultScreen(
                                     color = MaterialTheme.colorScheme
                                         .onSurfaceVariant
                                 )
-                                Text(
-                                    value,
-                                    style = MaterialTheme.typography
-                                        .bodyLarge
-                                )
+                                // Field values are selectable too
+                                // (v1.0.225), same long-press
+                                // selection as InfoCard values (.171).
+                                androidx.compose.foundation.text.selection.SelectionContainer {
+                                    Text(
+                                        value,
+                                        style = MaterialTheme.typography
+                                            .bodyLarge
+                                    )
+                                }
                                 Spacer(Modifier.height(10.dp))
                             }
                         }

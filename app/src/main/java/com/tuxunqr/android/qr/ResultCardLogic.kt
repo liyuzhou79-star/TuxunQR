@@ -169,6 +169,29 @@ object ResultCardLogic {
             Gs1CheckDigit.cardValue(effectiveFormat, content.raw, language)?.let {
                 clampedFields += tr("校驗位", language) to clamp(it, MAX_FIELD_CHARS)
             }
+            // A UDI is broken into its fields on the result
+            // page; the card carries the same rows (v1.0.225),
+            // so the shared image identifies the code instead
+            // of showing only the raw element string. A drug
+            // trace code has no fields to split and keeps just
+            // its raw body. Appended after the rawText decision,
+            // like the GS1 rows, so the body is not duplicated
+            // as raw text.
+            when (val hit = MedicalCodeLogic.detect(content.raw, effectiveFormat)) {
+                is MedicalCodeLogic.Hit.Udi -> {
+                    val f = hit.fields
+                    clampedFields += tr("產品編號（GTIN）", language) to clamp(f.gtin, MAX_FIELD_CHARS)
+                    f.lot?.let { clampedFields += tr("批號", language) to clamp(it, MAX_FIELD_CHARS) }
+                    f.serial?.let { clampedFields += tr("序列號", language) to clamp(it, MAX_FIELD_CHARS) }
+                    MedicalCodeLogic.gs1DateDisplay(f.expiry)?.let {
+                        clampedFields += tr("有效期", language) to clamp(it, MAX_FIELD_CHARS)
+                    }
+                    MedicalCodeLogic.gs1DateDisplay(f.productionDate)?.let {
+                        clampedFields += tr("生產日期", language) to clamp(it, MAX_FIELD_CHARS)
+                    }
+                }
+                else -> { /* drug trace or not medical: no rows */ }
+            }
         }
         // The entry's note is the last field row (v1.0.52).
         if (entryNote.isNotBlank()) {
