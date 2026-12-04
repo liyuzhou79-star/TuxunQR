@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -49,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.BackTopBar
@@ -228,16 +231,22 @@ fun SettingsScanScreen(
                         )
                     },
                     leadingContent = {
+                        // Accessibility (v1.0.243): same unnamed-radio
+                        // gap as the export dialog — the button's own
+                        // onClick kept it outside the row's merged
+                        // semantics. The row now carries
+                        // selectable(Role.RadioButton); the button is
+                        // click-less, so one stop reads the option
+                        // name plus "radio button, selected".
                         RadioButton(
                             selected = viewfinder == step,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                viewfinder = step
-                                settings.viewfinderSize = step
-                            }
+                            onClick = null
                         )
                     },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(
+                        selected = viewfinder == step,
+                        role = Role.RadioButton
+                    ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         viewfinder = step
                         settings.viewfinderSize = step
@@ -375,16 +384,17 @@ fun SettingsCreateScreen(
                         )
                     },
                     leadingContent = {
+                        // Accessibility (v1.0.243): radio-row fix,
+                        // same as the viewfinder rows above.
                         RadioButton(
                             selected = ecLevel == level,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                ecLevel = level
-                                settings.defaultEcLevel = level
-                            }
+                            onClick = null
                         )
                     },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(
+                        selected = ecLevel == level,
+                        role = Role.RadioButton
+                    ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         ecLevel = level
                         settings.defaultEcLevel = level
@@ -450,16 +460,17 @@ fun SettingsGeneralScreen(
                     headlineContent = { Text(texts.first) },
                     supportingContent = { Text(texts.second) },
                     leadingContent = {
+                        // Accessibility (v1.0.243): radio-row fix,
+                        // same as the viewfinder rows above.
                         RadioButton(
                             selected = startDestination == value,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                startDestination = value
-                                settings.startDestination = value
-                            }
+                            onClick = null
                         )
                     },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(
+                        selected = startDestination == value,
+                        role = Role.RadioButton
+                    ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         startDestination = value
                         settings.startDestination = value
@@ -514,16 +525,17 @@ fun SettingsGeneralScreen(
                         )
                     },
                     leadingContent = {
+                        // Accessibility (v1.0.243): radio-row fix,
+                        // same as the viewfinder rows above.
                         RadioButton(
                             selected = languageChoice == value,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                languageChoice = value
-                                onLanguageChange(value)
-                            }
+                            onClick = null
                         )
                     },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(
+                        selected = languageChoice == value,
+                        role = Role.RadioButton
+                    ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         languageChoice = value
                         onLanguageChange(value)
@@ -780,6 +792,13 @@ private fun SwitchRow(
     // The one switch row behind every settings toggle: the flip
     // gets its tap feedback here, whichever control was touched
     // (v1.0.103 audit).
+    // Accessibility (v1.0.243): the Switch carried its own
+    // onCheckedChange, so it stayed outside the row's merged
+    // semantics and TalkBack announced a bare "switch, on/off"
+    // with no name — the same unnamed-control gap as the radio
+    // rows. The row now carries toggleable(Role.Switch) and the
+    // Switch itself is click-less, so one stop reads the title,
+    // subtitle and switch state together.
     val flip = { now: Boolean ->
         com.tuxunqr.android.util.Feedback.lightTap(context)
         onCheckedChange(now)
@@ -788,8 +807,12 @@ private fun SwitchRow(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = flip)
+            Switch(checked = checked, onCheckedChange = null)
         },
-        modifier = Modifier.clickable { flip(!checked) }
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            onValueChange = flip
+        )
     )
 }

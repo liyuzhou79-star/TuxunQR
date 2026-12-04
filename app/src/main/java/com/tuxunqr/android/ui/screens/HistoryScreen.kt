@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ContentCopy
@@ -77,6 +78,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -1037,7 +1039,10 @@ fun HistoryScreen(
             onDismissRequest = { exportChoice = false },
             title = { Text(tr("導出歷史記錄", lang)) },
             text = {
-                Column {
+                // Accessibility (v1.0.243): the three scope rows
+                // below are one radio group — mark it so TalkBack
+                // can announce "item X of 3".
+                Column(modifier = Modifier.selectableGroup()) {
                     Text(tr("選一種格式，接著挑保存位置。內容包括類型、格式、內容、時間和收藏，有備註時也會帶上備註。", lang))
                     Spacer(Modifier.height(12.dp))
                     ExportScopeRow(
@@ -1131,7 +1136,18 @@ private fun ExportScopeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) {
+            // Accessibility (v1.0.243): a RadioButton with its own
+            // onClick is a merging node of its own, so the parent
+            // clickable cannot fold it in — TalkBack announced a
+            // bare "radio button, selected" with no name. Lift the
+            // click to the row with selectable(Role.RadioButton)
+            // and leave the button itself click-less, so the row
+            // reads as one stop: "label, radio button, selected".
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton
+            ) {
                 com.tuxunqr.android.util.Feedback.lightTap(context)
                 onClick()
             }
@@ -1140,10 +1156,7 @@ private fun ExportScopeRow(
     ) {
         RadioButton(
             selected = selected,
-            onClick = {
-                com.tuxunqr.android.util.Feedback.lightTap(context)
-                onClick()
-            },
+            onClick = null,
             enabled = enabled
         )
         Text(

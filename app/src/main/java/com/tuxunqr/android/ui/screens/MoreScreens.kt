@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -173,16 +175,21 @@ fun ThemesScreen(
                     headlineContent = { Text(texts.first) },
                     supportingContent = { Text(texts.second) },
                     leadingContent = {
+                        // Accessibility (v1.0.243): the button's own
+                        // onClick kept it a separate unnamed node
+                        // ("radio button, selected"); the row now
+                        // carries selectable(Role.RadioButton) and
+                        // the button is click-less, so one stop
+                        // reads "label, radio button, selected".
                         RadioButton(
                             selected = appearanceMode == value,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback
-                                    .lightTap(context)
-                                onAppearanceMode(value)
-                            }
+                            onClick = null
                         )
                     },
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.selectable(
+                        selected = appearanceMode == value,
+                        role = Role.RadioButton
+                    ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         onAppearanceMode(value)
                     }
