@@ -194,6 +194,17 @@ class SettingsStore(context: Context) {
         }
 
     /**
+     * Home-page interface style (v1.0.266, see UiStyleLogic):
+     * the raw stored preference; readers normalise, so anything
+     * unexpected behaves as EXPRESSIVE — the new M3E home page.
+     */
+    var uiStyle: String
+        get() = prefs.getString(KEY_UI_STYLE, "EXPRESSIVE") ?: "EXPRESSIVE"
+        set(value) {
+            prefs.edit().putString(KEY_UI_STYLE, value).apply()
+        }
+
+    /**
      * App language (v1.0.203, see LanguageLogic): the raw stored
      * preference; readers normalise, so anything unexpected
      * behaves as SYSTEM (follow the system language).
@@ -250,7 +261,8 @@ class SettingsStore(context: Context) {
         powerSaveScan = powerSaveScan,
         startDestination = startDestination,
         appearanceMode = appearanceMode,
-        language = language
+        language = language,
+        uiStyle = uiStyle
     )
 
     /** Apply a restored snapshot; a null theme leaves the theme alone. */
@@ -272,6 +284,7 @@ class SettingsStore(context: Context) {
         startDestination = snapshot.startDestination
         appearanceMode = snapshot.appearanceMode
         language = snapshot.language
+        uiStyle = UiStyle.normalize(snapshot.uiStyle).name
     }
 
     companion object {
@@ -291,7 +304,7 @@ class SettingsStore(context: Context) {
             KEY_RECENT_CREATE_TYPES, KEY_SCAN_CONTINUOUS,
             KEY_SCAN_FRONT_CAMERA, KEY_START_DESTINATION,
             KEY_APPEARANCE_MODE, KEY_CONT_DEDUPE_ONCE,
-            KEY_AUTO_OPEN_PAYMENT, KEY_LANGUAGE
+            KEY_AUTO_OPEN_PAYMENT, KEY_LANGUAGE, KEY_UI_STYLE
         )
 
         const val KEY_THEME = "theme"
@@ -318,6 +331,7 @@ class SettingsStore(context: Context) {
         const val KEY_CONT_DEDUPE_ONCE = "continuous_dedupe_once"
         const val KEY_AUTO_OPEN_PAYMENT = "auto_open_payment_code"
         const val KEY_LANGUAGE = "language"
+        const val KEY_UI_STYLE = "ui_style"
     }
 }
 

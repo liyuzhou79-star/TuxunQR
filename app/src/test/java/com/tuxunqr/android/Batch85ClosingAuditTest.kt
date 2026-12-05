@@ -60,15 +60,15 @@ class Batch85ClosingAuditTest {
 
     @Test
     fun changelog260Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.265, no gaps.
+        // v1.0.0 through v1.0.266, no gaps.
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.264", Changelog.previous().first().version)
+        assertEquals("1.0.265", Changelog.previous().first().version)
     }
 
     @Test
@@ -76,7 +76,7 @@ class Batch85ClosingAuditTest {
         // 1131 (v1.0.258) + 4 new v1.0.259 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -387,9 +387,9 @@ class Batch85ClosingAuditTest {
 
     @Test
     fun settingsBackupSplitReRun() {
-        // 17 keys travel in a full backup (language among
+        // 18 keys travel in a full backup (language among
         // them), 7 stay on the device; together they are the
-        // whole KNOWN_KEYS set of 24.
+        // whole KNOWN_KEYS set of 25.
         val carried = setOf(
             "theme", "vibrate_on_scan", "sound_on_scan", "invert_scan",
             "auto_copy_on_scan", "auto_open_url_on_scan",
@@ -398,7 +398,8 @@ class Batch85ClosingAuditTest {
             "keep_screen_on_scan", "power_save_scan",
             "start_destination", "appearance_mode",
             "continuous_dedupe_once", "auto_open_payment_code",
-            "language"
+            "language",
+            "ui_style"
         )
         val excluded = setOf(
             "create_draft_json", "create_templates_json",
@@ -406,10 +407,10 @@ class Batch85ClosingAuditTest {
             "recent_create_types", "scan_continuous",
             "scan_front_camera"
         )
-        assertEquals(17, carried.size)
+        assertEquals(18, carried.size)
         assertEquals(7, excluded.size)
         assertTrue(carried.intersect(excluded).isEmpty())
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         assertEquals(SettingsStore.KNOWN_KEYS, carried union excluded)
         assertTrue("language" in carried)
         assertFalse("language" in excluded)

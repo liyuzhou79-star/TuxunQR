@@ -136,7 +136,10 @@ fun ThemesScreen(
     onBack: () -> Unit,
     appearanceMode: String =
         com.tuxunqr.android.data.AppearanceLogic.SYSTEM,
-    onAppearanceMode: (String) -> Unit = {}
+    onAppearanceMode: (String) -> Unit = {},
+    uiStyle: com.tuxunqr.android.data.UiStyle =
+        com.tuxunqr.android.data.UiStyle.EXPRESSIVE,
+    onUiStyle: (com.tuxunqr.android.data.UiStyle) -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -192,6 +195,41 @@ fun ThemesScreen(
                     ) {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
                         onAppearanceMode(value)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            // Interface style (v1.0.266): classic home page or
+            // the new Material 3 Expressive home page. Same
+            // radio-row shape as the appearance mode above; a tap
+            // applies at once, no restart.
+            Text(
+                tr("界面風格", lang),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(4.dp))
+            listOf(
+                com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
+                    (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
+                com.tuxunqr.android.data.UiStyle.CLASSIC to
+                    (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
+            ).forEach { (value, texts) ->
+                ListItem(
+                    headlineContent = { Text(texts.first) },
+                    supportingContent = { Text(texts.second) },
+                    leadingContent = {
+                        RadioButton(
+                            selected = uiStyle == value,
+                            onClick = null
+                        )
+                    },
+                    modifier = Modifier.selectable(
+                        selected = uiStyle == value,
+                        role = Role.RadioButton
+                    ) {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onUiStyle(value)
                     }
                 )
             }

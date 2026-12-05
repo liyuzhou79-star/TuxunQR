@@ -738,7 +738,7 @@ class Batch67LangTest {
     @Test
     fun languageIsBackedUp() {
         assertTrue("language" in SettingsStore.KNOWN_KEYS)
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         val snapshot = SettingsSnapshot(
             theme = "PURPLE", vibrateOnScan = true, soundOnScan = true,
             invertScan = true, autoCopyOnScan = false,

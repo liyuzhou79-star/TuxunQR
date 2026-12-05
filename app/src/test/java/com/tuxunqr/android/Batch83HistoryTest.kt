@@ -108,12 +108,12 @@ class Batch83HistoryTest {
 
     @Test
     fun changelog252Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.265, no gaps.
+        // v1.0.0 through v1.0.266, no gaps.
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -123,7 +123,7 @@ class Batch83HistoryTest {
         // 1099 (v1.0.250) + 4 new v1.0.251 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -358,9 +358,9 @@ class Batch83HistoryTest {
     }
 
     @Test
-    fun backupKeys24Split17Plus7() {
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
-        // The 17 settings keys that travel in a full backup
+    fun backupKeys25Split18Plus7() {
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
+        // The 18 settings keys that travel in a full backup
         // (SettingsSnapshot fields, store spelling).
         val backupStoreKeys = setOf(
             "theme", "vibrate_on_scan", "sound_on_scan", "invert_scan",
@@ -368,9 +368,10 @@ class Batch83HistoryTest {
             "default_ec_level", "viewfinder_size", "auto_torch_on_low_light",
             "keep_screen_on_scan", "power_save_scan", "start_destination",
             "appearance_mode", "continuous_dedupe_once", "auto_open_payment_code",
-            "language"
+            "language",
+            "ui_style"
         )
-        assertEquals(17, backupStoreKeys.size)
+        assertEquals(18, backupStoreKeys.size)
         assertTrue(SettingsStore.KNOWN_KEYS.containsAll(backupStoreKeys))
         // The 7 keys that stay on the device.
         assertEquals(
@@ -381,7 +382,7 @@ class Batch83HistoryTest {
             ),
             SettingsStore.KNOWN_KEYS - backupStoreKeys
         )
-        // The snapshot itself serialises exactly those 17 keys.
+        // The snapshot itself serialises exactly those 18 keys.
         val snapshot = SettingsSnapshot(
             theme = null, vibrateOnScan = true, soundOnScan = true,
             invertScan = false, autoCopyOnScan = false,
@@ -389,7 +390,7 @@ class Batch83HistoryTest {
             viewfinderSize = "MEDIUM", autoTorchOnLowLight = false,
             defaultEcLevel = "M"
         )
-        assertEquals(17, snapshot.toJson().length())
+        assertEquals(18, snapshot.toJson().length())
         assertEquals("SYSTEM", snapshot.language)
     }
 

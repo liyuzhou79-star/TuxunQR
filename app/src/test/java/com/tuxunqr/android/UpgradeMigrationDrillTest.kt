@@ -216,7 +216,11 @@ class UpgradeMigrationDrillTest {
                 "language",
                 "start_destination", "appearance_mode",
                 "continuous_dedupe_once",
-                "auto_open_payment_code"
+                "auto_open_payment_code",
+                // v1.0.266: new key for the interface-style switch
+                // (Latest M3E / Classic UI). Old installs simply
+                // lack it and fall back to Latest M3E.
+                "ui_style"
             ),
             SettingsStore.KNOWN_KEYS
         )

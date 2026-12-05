@@ -182,12 +182,12 @@ class Batch83ClosingAuditTest {
 
     @Test
     fun changelog254Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.265, no gaps.
+        // v1.0.0 through v1.0.266, no gaps.
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -197,7 +197,7 @@ class Batch83ClosingAuditTest {
         // 1107 (v1.0.252) + 4 new v1.0.253 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -393,17 +393,18 @@ class Batch83ClosingAuditTest {
     }
 
     @Test
-    fun backup24KeysAndRestoreMatrixRerun() {
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+    fun backup25KeysAndRestoreMatrixRerun() {
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         val backupStoreKeys = setOf(
             "theme", "vibrate_on_scan", "sound_on_scan", "invert_scan",
             "auto_copy_on_scan", "auto_open_url_on_scan", "continuous_auto_save",
             "default_ec_level", "viewfinder_size", "auto_torch_on_low_light",
             "keep_screen_on_scan", "power_save_scan", "start_destination",
             "appearance_mode", "continuous_dedupe_once", "auto_open_payment_code",
-            "language"
+            "language",
+            "ui_style"
         )
-        assertEquals(17, backupStoreKeys.size)
+        assertEquals(18, backupStoreKeys.size)
         assertTrue(SettingsStore.KNOWN_KEYS.containsAll(backupStoreKeys))
         assertEquals(
             setOf(

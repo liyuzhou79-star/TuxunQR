@@ -1,12 +1,24 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.data.tr
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,11 +41,15 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableTransitionState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -216,6 +232,7 @@ private fun TodayCard(
  */
 @Composable
 fun HomeScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     onScan: () -> Unit,
     onCreate: () -> Unit,
     onCreateFromClipboard: (String) -> Unit,
@@ -337,7 +354,83 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // Clipboard tap, shared by both home layouts: an image goes
+    // through recognition, text prefills the create page.
+    val onClipboardTap: () -> Unit = {
+        if (clipboardKind == com.tuxunqr.android.qr.ClipboardLogic.Kind.IMAGE) {
+            recogniseClipboardImage()
+        } else {
+            try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                if (!clipText.isNullOrBlank()) {
+                    onCreateFromClipboard(clipText)
+                }
+            } catch (e: Exception) {
+                // clipboard refused; the entry just stays a no-op
+            }
+        }
+    }
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+        if (uiStyle == UiStyle.EXPRESSIVE) {
+            ExpressiveHomeLayout(
+                onScan = onScan,
+                onCreate = onCreate,
+                onMore = onMore,
+                clipboardKind = clipboardKind,
+                onClipboardTap = onClipboardTap,
+                todayCard = todayCard,
+                onTodayCard = onTodayCard
+            )
+        } else {
+            ClassicHomeLayout(
+                onScan = onScan,
+                onCreate = onCreate,
+                onMore = onMore,
+                clipboardKind = clipboardKind,
+                onClipboardTap = onClipboardTap,
+                todayCard = todayCard,
+                onTodayCard = onTodayCard
+            )
+        }
+        androidx.compose.material3.SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+        clipboardPick?.let { pick ->
+            MultiCodePickLayer(
+                bitmap = pick.bitmap,
+                codes = pick.codes,
+                onPick = { code ->
+                    clipboardPick = null
+                    onClipboardImageDecoded(code)
+                },
+                onCancel = { clipboardPick = null }
+            )
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = clipboardPick != null) {
+        clipboardPick = null
+    }
+}
+
+/**
+ * Classic home layout (pre-v1.0.266): the user-fixed layout,
+ * moved here word for word when the expressive layout was added.
+ * Its behaviour is unchanged — it is only routed around when the
+ * interface style is EXPRESSIVE.
+ */
+@Composable
+private fun ClassicHomeLayout(
+    onScan: () -> Unit,
+    onCreate: () -> Unit,
+    onMore: () -> Unit,
+    clipboardKind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
+    onClipboardTap: () -> Unit,
+    todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary?,
+    onTodayCard: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -372,21 +465,7 @@ fun HomeScreen(
         Spacer(Modifier.height(10.dp))
         ClipboardEntry(
             kind = clipboardKind,
-            onClick = {
-                if (clipboardKind == com.tuxunqr.android.qr.ClipboardLogic.Kind.IMAGE) {
-                    recogniseClipboardImage()
-                } else {
-                    try {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clipText = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-                        if (!clipText.isNullOrBlank()) {
-                            onCreateFromClipboard(clipText)
-                        }
-                    } catch (e: Exception) {
-                        // clipboard refused; the entry just stays a no-op
-                    }
-                }
-            }
+            onClick = onClipboardTap
         )
         Spacer(Modifier.height(16.dp))
         HomeEntryCard(
@@ -415,24 +494,381 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(16.dp))
     }
-        androidx.compose.material3.SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter)
+}
+
+/**
+ * Expressive press scale (v1.0.266, Beta sample): 0.97 with an
+ * expressive spring, used only by the new home layout. The
+ * shared rememberPressScale stays 0.98 for the classic layout
+ * and every other page.
+ */
+@Composable
+private fun rememberExpressivePressScale(
+    interactionSource: MutableInteractionSource
+): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "expressivePressScale"
+    )
+    return scale
+}
+
+/**
+ * One staggered entrance block for the expressive home page:
+ * fades and slides up once when the home page appears, each
+ * block 60ms after the previous one.
+ */
+@Composable
+private fun ExpressiveEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
+    }
+}
+
+/**
+ * New home page (v1.0.266, Material 3 Expressive 1.5.0): the
+ * same order and content the user fixed — top icon + name +
+ * version, two-line description, three big entry cards in order,
+ * clipboard strip under the scan card, today card, footer line —
+ * redrawn under MaterialExpressiveTheme with the expressive
+ * motion scheme, emphasised type, shapes tokens only, staggered
+ * entrance and a 0.97 press scale. The colour scheme is the
+ * app's own current four-theme palette, passed straight through.
+ */
+@Composable
+private fun ExpressiveHomeLayout(
+    onScan: () -> Unit,
+    onCreate: () -> Unit,
+    onMore: () -> Unit,
+    clipboardKind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
+    onClipboardTap: () -> Unit,
+    todayCard: com.tuxunqr.android.data.TodayCardLogic.TodaySummary?,
+    onTodayCard: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    MaterialExpressiveTheme(
+        colorScheme = MaterialTheme.colorScheme,
+        motionScheme = MotionScheme.expressive()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ExpressiveEnter(0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(16.dp))
+                    AppIconImage(96.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "TuxunQR",
+                        style = MaterialTheme.typography.displaySmallEmphasized
+                    )
+                    Text(
+                        "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            ExpressiveEnter(1) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        tr("免費開源的本地掃碼工具，識別都在本機完成。\n", lang) +
+                            tr("無廣告、無追蹤，掃完就能用。", lang),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            ExpressiveEnter(2) {
+                Column {
+                    Spacer(Modifier.height(28.dp))
+                    ExpressiveHomeEntryCard(
+                        icon = Icons.Filled.QrCodeScanner,
+                        title = tr("識別QR", lang),
+                        subtitle = tr("相機掃描、相冊導入", lang),
+                        onClick = onScan
+                    )
+                }
+            }
+            ExpressiveEnter(3) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    ExpressiveClipboardEntry(
+                        kind = clipboardKind,
+                        onClick = onClipboardTap
+                    )
+                }
+            }
+            ExpressiveEnter(4) {
+                Column {
+                    Spacer(Modifier.height(16.dp))
+                    ExpressiveHomeEntryCard(
+                        icon = Icons.Filled.QrCode2,
+                        title = tr("製作QR", lang),
+                        subtitle = tr("文字、網址、WiFi、名片", lang),
+                        onClick = onCreate
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    ExpressiveHomeEntryCard(
+                        icon = Icons.Filled.Apps,
+                        title = tr("更多功能", lang),
+                        subtitle = tr("歷史記錄、主題、設置、關於", lang),
+                        onClick = onMore
+                    )
+                }
+            }
+            if (todayCard != null) {
+                ExpressiveEnter(5) {
+                    Column {
+                        Spacer(Modifier.height(16.dp))
+                        ExpressiveTodayCard(summary = todayCard, onClick = onTodayCard)
+                    }
+                }
+            }
+            ExpressiveEnter(6) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(28.dp))
+                    Text(
+                        tr("開源軟件 · 本地識別 · 不收集任何數據", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Expressive version of the home entry card: same content and
+ * order as the classic card, but with the expressive extra-large
+ * shape token, emphasised title type and a 0.97 press scale.
+ */
+@Composable
+private fun ExpressiveHomeEntryCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberExpressivePressScale(interactionSource)
+    Card(
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
         )
-        clipboardPick?.let { pick ->
-            MultiCodePickLayer(
-                bitmap = pick.bitmap,
-                codes = pick.codes,
-                onPick = { code ->
-                    clipboardPick = null
-                    onClipboardImageDecoded(code)
-                },
-                onCancel = { clipboardPick = null }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
     }
-    androidx.activity.compose.BackHandler(enabled = clipboardPick != null) {
-        clipboardPick = null
+}
+
+/**
+ * Expressive version of the clipboard strip: same three states
+ * and the same tap routing as the classic strip, but the row
+ * cross-fades between states with AnimatedContent instead of
+ * swapping silently.
+ */
+@Composable
+private fun ExpressiveClipboardEntry(
+    kind: com.tuxunqr.android.qr.ClipboardLogic.Kind,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    AnimatedContent(
+        targetState = kind,
+        label = "clipboardKind"
+    ) { currentKind ->
+        val enabled = currentKind != com.tuxunqr.android.qr.ClipboardLogic.Kind.NONE
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.38f)
+                .heightIn(min = 48.dp)
+                .clickable(enabled = enabled) {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    onClick()
+                }
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                if (currentKind == com.tuxunqr.android.qr.ClipboardLogic.Kind.IMAGE) {
+                    Icons.Filled.Image
+                } else {
+                    Icons.Filled.ContentPaste
+                },
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(
+                com.tuxunqr.android.qr.ClipboardLogic.labelFor(
+                    currentKind, LocalAppLanguage.current
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/**
+ * Expressive version of the today card: same counts and latest
+ * entry as the classic card, with the expressive extra-large
+ * shape token, emphasised title type and a 0.97 press scale.
+ */
+@Composable
+private fun ExpressiveTodayCard(
+    summary: com.tuxunqr.android.data.TodayCardLogic.TodaySummary,
+    onClick: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val latestSummary = remember(summary.latest, lang) {
+        com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+            summary.latest,
+            java.text.SimpleDateFormat(
+                "MM-dd HH:mm", java.util.Locale.getDefault()
+            ).format(java.util.Date(summary.latest.timestamp))
+        , lang)
+    }
+    val context = LocalContext.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberExpressivePressScale(interactionSource)
+    Card(
+        onClick = {
+            com.tuxunqr.android.util.Feedback.lightTap(context)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Today,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    tr("今日", lang),
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            if (summary.scansToday == 0 && summary.createsToday == 0) {
+                Text(
+                    tr("今天還沒有記錄", lang),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    tr("已掃 %s 條 · 已做 %s 條", lang).format(summary.scansToday, summary.createsToday),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            if (latestSummary != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr("最近一條：%s", lang).format(latestSummary.contentPreview),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    latestSummary.metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

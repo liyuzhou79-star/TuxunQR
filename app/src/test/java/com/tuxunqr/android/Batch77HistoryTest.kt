@@ -117,19 +117,19 @@ class Batch77HistoryTest {
 
     @Test
     fun changelog235Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.264", Changelog.previous().first().version)
+        assertEquals("1.0.265", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas1035Keys() {
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -381,8 +381,8 @@ class Batch77HistoryTest {
     }
 
     @Test
-    fun backupKeys24Equals17Plus7() {
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+    fun backupKeys25Equals18Plus7() {
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         // The 7 local-only keys never travel in a backup.
         for (key in listOf(
             "create_draft_json", "create_templates_json",
@@ -398,7 +398,7 @@ class Batch77HistoryTest {
             autoTorchOnLowLight = false, defaultEcLevel = "M", language = en
         )
         val json = snapshot.toJson()
-        assertEquals(17, json.length())
+        assertEquals(18, json.length())
         assertTrue(json.has("language"))
         assertEquals(en, json.getString("language"))
         assertEquals(snapshot, SettingsSnapshot.fromJson(json))

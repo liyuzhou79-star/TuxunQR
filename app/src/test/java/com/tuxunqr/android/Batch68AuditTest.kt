@@ -208,14 +208,14 @@ class Batch68AuditTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.264", Changelog.previous().first().version)
+        assertEquals("1.0.265", Changelog.previous().first().version)
     }
 
     @Test
@@ -271,7 +271,7 @@ class Batch68AuditTest {
         // signature line and the "語言" title reuse old keys; the
         // two wording fixes swap keys one-for-one; the 13 着 fixes
         // touch values only.
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -298,7 +298,7 @@ class Batch68AuditTest {
 
     @Test
     fun settingsPartitionAndExportHeadersReRun207() {
-        // Logic half of the .207 conclusions, re-run: the 24-key
+        // Logic half of the .207 conclusions, re-run: the 25-key
         // partition, an English backup round-trip, an old backup
         // without a language key, and the trilingual export headers.
         val carried = setOf(
@@ -309,7 +309,8 @@ class Batch68AuditTest {
             "keep_screen_on_scan", "power_save_scan",
             "start_destination", "appearance_mode",
             "continuous_dedupe_once", "auto_open_payment_code",
-            "language"
+            "language",
+            "ui_style"
         )
         val excluded = setOf(
             "create_draft_json", "create_templates_json",

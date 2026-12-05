@@ -77,6 +77,14 @@ fun TuxunQRApp() {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val darkTheme = com.tuxunqr.android.data.AppearanceLogic
         .isDark(appearanceMode, systemDark)
+    // Interface style (v1.0.266): EXPRESSIVE renders the new
+    // Material 3 Expressive home page, CLASSIC the old one.
+    // UiStyleLogic normalises anything unexpected to EXPRESSIVE.
+    var uiStyle by remember {
+        mutableStateOf(
+            com.tuxunqr.android.data.UiStyle.normalize(settings.uiStyle)
+        )
+    }
     // App language (v1.0.203): a manual choice wins, otherwise the
     // system language decides (see LanguageLogic). The effective
     // language is provided down the whole tree, so every screen
@@ -395,6 +403,7 @@ fun TuxunQRApp() {
                                 .aggregate(history, todayStart)
                         }
                         HomeScreen(
+                            uiStyle = uiStyle,
                             onScan = { navigate(Screen.Scan) },
                             onCreate = { navigate(Screen.Create()) },
                             onCreateFromClipboard = { navigate(Screen.Create(prefill = it)) },
@@ -725,6 +734,9 @@ fun TuxunQRApp() {
                             language =
                                 com.tuxunqr.android.data.LanguageLogic
                                     .normalize(snapshot.language)
+                            uiStyle =
+                                com.tuxunqr.android.data.UiStyle
+                                    .normalize(snapshot.uiStyle)
                         },
                         onRestoreTemplates = { imported ->
                             val (merged, added) =
@@ -791,6 +803,11 @@ fun TuxunQRApp() {
                         onAppearanceMode = {
                             appearanceMode = it
                             settings.appearanceMode = it
+                        },
+                        uiStyle = uiStyle,
+                        onUiStyle = {
+                            uiStyle = it
+                            settings.uiStyle = it.name
                         },
                         onBack = { back() }
                     )

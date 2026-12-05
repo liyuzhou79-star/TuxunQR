@@ -37,7 +37,7 @@ class Batch68SettingsTest {
     private val simp = LanguageLogic.SIMPLIFIED
     private val en = LanguageLogic.ENGLISH
 
-    /** The 17 store keys a full backup's settings block carries. */
+    /** The 18 store keys a full backup's settings block carries. */
     private val carried = setOf(
         "theme", "vibrate_on_scan", "sound_on_scan", "invert_scan",
         "auto_copy_on_scan", "auto_open_url_on_scan",
@@ -46,7 +46,8 @@ class Batch68SettingsTest {
         "keep_screen_on_scan", "power_save_scan",
         "start_destination", "appearance_mode",
         "continuous_dedupe_once", "auto_open_payment_code",
-        "language"
+        "language",
+        "ui_style"
     )
 
     /** The 7 store keys that deliberately stay on the device. */
@@ -66,7 +67,8 @@ class Batch68SettingsTest {
         defaultEcLevel = "H", keepScreenOnScan = false,
         powerSaveScan = true, startDestination = "SCAN",
         appearanceMode = "DARK", continuousDedupeOnce = true,
-        autoOpenPaymentCode = true, language = language
+        autoOpenPaymentCode = true, language = language,
+        uiStyle = "CLASSIC"
     )
 
     private fun sampleEntries() = listOf(
@@ -76,10 +78,10 @@ class Batch68SettingsTest {
 
     @Test
     fun backupAndLocalKeySetsListEveryKeyExactlyOnce() {
-        assertEquals(17, carried.size)
+        assertEquals(18, carried.size)
         assertEquals(7, excluded.size)
         assertTrue(carried.intersect(excluded).isEmpty())
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         assertEquals(SettingsStore.KNOWN_KEYS, carried union excluded)
         // The language key is on the backup side, not the local side.
         assertTrue("language" in carried)
@@ -296,7 +298,7 @@ class Batch68SettingsTest {
         assertTrue(simpSections[0].lines[0].startsWith("设置与数据分类再审"))
         assertTrue(simpSections[0].lines[1].startsWith("备份恢复矩阵含语言键重跑过"))
         // The four new lines are real table keys (921 -> 925).
-        assertEquals(1159, AppStrings.TABLE.size)
-        assertEquals(266, Changelog.ENTRIES.size)
+        assertEquals(1169, AppStrings.TABLE.size)
+        assertEquals(267, Changelog.ENTRIES.size)
     }
 }

@@ -34,7 +34,9 @@ data class SettingsSnapshot(
     /** Added in v1.0.105; see PaymentCodeLogic. */
     val autoOpenPaymentCode: Boolean = false,
     /** Added in v1.0.203; raw stored value, see LanguageLogic. */
-    val language: String = "SYSTEM"
+    val language: String = "SYSTEM",
+    /** Added in v1.0.266; raw stored value, see UiStyleLogic. */
+    val uiStyle: String = "EXPRESSIVE"
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("theme", theme ?: JSONObject.NULL)
@@ -54,6 +56,7 @@ data class SettingsSnapshot(
         put("continuousDedupeOnce", continuousDedupeOnce)
         put("autoOpenPaymentCode", autoOpenPaymentCode)
         put("language", language)
+        put("uiStyle", uiStyle)
     }
 
     companion object {
@@ -119,7 +122,12 @@ data class SettingsSnapshot(
                 autoOpenPaymentCode = obj.optBoolean("autoOpenPaymentCode", false),
                 // Backups written before v1.0.203 have no such key:
                 // fall back to the setting's own default (system).
-                language = obj.optString("language", "SYSTEM")
+                language = obj.optString("language", "SYSTEM"),
+                // Backups written before v1.0.266 have no such key:
+                // fall back to the setting's own default (new M3E
+                // home page). Unknown values stay raw here and are
+                // normalised by UiStyleLogic at every read site.
+                uiStyle = obj.optString("uiStyle", "EXPRESSIVE")
             )
         }
     }

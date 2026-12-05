@@ -34,7 +34,7 @@ class ConsistencyAuditTest {
                 "viewfinderSize", "autoTorchOnLowLight", "defaultEcLevel",
                 "keepScreenOnScan", "powerSaveScan", "startDestination",
                 "appearanceMode", "continuousDedupeOnce",
-                "autoOpenPaymentCode", "language"
+                "autoOpenPaymentCode", "language", "uiStyle"
             ),
             keys
         )
@@ -52,7 +52,8 @@ class ConsistencyAuditTest {
             defaultEcLevel = "H", keepScreenOnScan = false,
             powerSaveScan = true, startDestination = "SCAN",
             appearanceMode = "DARK", continuousDedupeOnce = true,
-            autoOpenPaymentCode = true, language = "ENGLISH"
+            autoOpenPaymentCode = true, language = "ENGLISH",
+            uiStyle = "CLASSIC"
         )
         assertEquals(snapshot, SettingsSnapshot.fromJson(snapshot.toJson()))
     }

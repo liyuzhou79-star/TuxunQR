@@ -49,21 +49,21 @@ class Batch77ClosingAuditTest {
 
     @Test
     fun changelog236Continuous() {
-        assertEquals(266, Changelog.ENTRIES.size)
-        assertEquals("1.0.265", Changelog.ENTRIES.first().version)
+        assertEquals(267, Changelog.ENTRIES.size)
+        assertEquals("1.0.266", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..265).map { "1.0.$it" }.toSet(),
+            (0..266).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.264", Changelog.previous().first().version)
+        assertEquals("1.0.265", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas1039Keys() {
         // 1035 (v1.0.234) + 4 new v1.0.235 changelog lines: the
         // section title "審計" and the signature line are reused.
-        assertEquals(1159, AppStrings.TABLE.size)
+        assertEquals(1169, AppStrings.TABLE.size)
     }
 
     @Test
@@ -314,7 +314,7 @@ class Batch77ClosingAuditTest {
     fun guideFaqAndBackupKeysUnchanged() {
         assertEquals(25, FeatureGuide.entryCount())
         assertEquals(16, Faq.ENTRIES.size)
-        assertEquals(24, SettingsStore.KNOWN_KEYS.size)
+        assertEquals(25, SettingsStore.KNOWN_KEYS.size)
         val snapshot = SettingsSnapshot(
             theme = null, vibrateOnScan = true, soundOnScan = true,
             invertScan = true, autoCopyOnScan = false, autoOpenUrlOnScan = false,
@@ -322,7 +322,7 @@ class Batch77ClosingAuditTest {
             autoTorchOnLowLight = false, defaultEcLevel = "M", language = en
         )
         val json = snapshot.toJson()
-        assertEquals(17, json.length())
+        assertEquals(18, json.length())
         assertTrue(json.has("language"))
         assertEquals(snapshot, SettingsSnapshot.fromJson(json))
     }
