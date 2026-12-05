@@ -6,7 +6,16 @@ plugins {
 
 android {
     namespace = "com.tuxunqr.android"
-    compileSdk = 35
+    // BOM 2026.11.01 (Compose 1.13) requires compileSdk 37.1:
+    // AGP 8.6.1 + compileSdk 35 failed CI config phase (run
+    // 47558898390), and API 37.1 needs AGP >= 9.3.1, so AGP and
+    // the Gradle wrapper move with it (Beta M2E proven combo).
+    // Kotlin stays 2.2.21, targetSdk stays 35 (no behaviour change).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.tuxunqr.android"
