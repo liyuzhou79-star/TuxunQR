@@ -60,15 +60,15 @@ class Batch85ClosingAuditTest {
 
     @Test
     fun changelog260Continuous() {
-        assertEquals(260, Changelog.ENTRIES.size)
-        assertEquals("1.0.259", Changelog.ENTRIES.first().version)
+        assertEquals(261, Changelog.ENTRIES.size)
+        assertEquals("1.0.260", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.259, no gaps.
+        // v1.0.0 through v1.0.260, no gaps.
         assertEquals(
-            (0..259).map { "1.0.$it" }.toSet(),
+            (0..260).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.258", Changelog.previous().first().version)
+        assertEquals("1.0.259", Changelog.previous().first().version)
     }
 
     @Test
@@ -76,7 +76,7 @@ class Batch85ClosingAuditTest {
         // 1131 (v1.0.258) + 4 new v1.0.259 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertEquals(1135, AppStrings.TABLE.size)
+        assertEquals(1139, AppStrings.TABLE.size)
     }
 
     @Test
@@ -121,10 +121,11 @@ class Batch85ClosingAuditTest {
         // The third line's wording must not equal any older
         // entry's third line (AppStrings is a Map: an identical
         // line would be swallowed and the old entry would render
-        // the new version's words). .259 is current, so it is
-        // not in previous() and no self-filter is needed here.
+        // the new version's words). .259 is no longer current,
+        // so it sits in previous() now: exclude it, the same
+        // self-filter the .252 fix added for .251.
         val thirdLine = current.sections[0].lines[2]
-        for (entry in Changelog.previous()) {
+        for (entry in Changelog.previous().filter { it.version != "1.0.259" }) {
             val other = entry.sections[0].lines.getOrNull(2)
             assertFalse(
                 "v1.0.259 line 3 duplicates ${entry.version}",
