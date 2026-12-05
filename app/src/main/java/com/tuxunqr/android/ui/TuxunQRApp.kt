@@ -419,6 +419,7 @@ fun TuxunQRApp() {
                         )
                     }
                     Screen.Scan -> ScanScreen(
+                        uiStyle = uiStyle,
                         initialMemory = com.tuxunqr.android.qr.ScanMemoryLogic
                             .entryState(
                                 mapOf(

@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.data.tr
 import android.Manifest
 import android.app.Activity
@@ -24,10 +27,13 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,6 +51,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,13 +88,17 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SwitchDefaults
@@ -117,6 +129,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -188,6 +201,7 @@ private class CameraRig {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScanScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     vibrateOnScan: Boolean,
     soundOnScan: Boolean,
     invertScan: Boolean,
@@ -758,639 +772,1312 @@ fun ScanScreen(
         ).toInt()
     )
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Color.Black)
-    ) {
-        // Landscape: controls move to a side column so they never
-        // cover the viewfinder; portrait keeps the bottom layout.
-        val landscape = com.tuxunqr.android.qr.LayoutLogic
-            .isLandscape(maxWidth.value.toInt(), maxHeight.value.toInt())
-        val effectiveFrameDp = com.tuxunqr.android.qr.LayoutLogic
-            .scanFrameDp(viewfinderSizeDp, maxHeight.value.toInt(), landscape)
-        if (hasPermission) {
-            CameraPreview(
-                rig = rig,
-                lifecycleOwner = lifecycleOwner,
-                selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
-                else CameraSelector.DEFAULT_BACK_CAMERA,
-                bindKey = bindKey,
-                torchOn = torchOn,
-                enabled = continuous ||
-                    (successCode == null && frozen == null && !freezePending),
-                invertScan = invertScan,
-                powerSaveScan = powerSaveScan,
-                onBindState = { bindState = it },
-                onLuminance = { avg ->
-                    lowLight = lowLightTracker.record(avg)
-                    if (autoTorchOnLowLight &&
-                        rig.camera?.cameraInfo?.hasFlashUnit() == true
-                    ) {
-                        when (autoTorch.onSample(lowLight)) {
-                            com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_ON ->
-                                torchOn = true
-                            com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_OFF ->
-                                torchOn = false
-                            com.tuxunqr.android.qr.AutoTorchLogic.Action.NONE -> Unit
+    // Two layouts, one page state (v1.0.267): the classic
+    // layout is the pre-M3E page moved here word for word;
+    // the expressive layout is the same page redrawn in the
+    // latest M3E. Both are local so they capture the page's
+    // state directly — threading ~50 values through top-level
+    // parameters would have rewritten the classic body.
+    @Composable
+    fun ClassicScanLayout() {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().background(Color.Black)
+        ) {
+            // Landscape: controls move to a side column so they never
+            // cover the viewfinder; portrait keeps the bottom layout.
+            val landscape = com.tuxunqr.android.qr.LayoutLogic
+                .isLandscape(maxWidth.value.toInt(), maxHeight.value.toInt())
+            val effectiveFrameDp = com.tuxunqr.android.qr.LayoutLogic
+                .scanFrameDp(viewfinderSizeDp, maxHeight.value.toInt(), landscape)
+            if (hasPermission) {
+                CameraPreview(
+                    rig = rig,
+                    lifecycleOwner = lifecycleOwner,
+                    selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                    else CameraSelector.DEFAULT_BACK_CAMERA,
+                    bindKey = bindKey,
+                    torchOn = torchOn,
+                    enabled = continuous ||
+                        (successCode == null && frozen == null && !freezePending),
+                    invertScan = invertScan,
+                    powerSaveScan = powerSaveScan,
+                    onBindState = { bindState = it },
+                    onLuminance = { avg ->
+                        lowLight = lowLightTracker.record(avg)
+                        if (autoTorchOnLowLight &&
+                            rig.camera?.cameraInfo?.hasFlashUnit() == true
+                        ) {
+                            when (autoTorch.onSample(lowLight)) {
+                                com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_ON ->
+                                    torchOn = true
+                                com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_OFF ->
+                                    torchOn = false
+                                com.tuxunqr.android.qr.AutoTorchLogic.Action.NONE -> Unit
+                            }
+                        }
+                    },
+                    onFrameDecoded = { capture ->
+                        val code = capture.code
+                        if (code != null) {
+                            if (continuous) {
+                                // Continuous mode keeps the direct
+                                // flow: the batch bar is its
+                                // confirmation point (design card).
+                                handleDecoded(code)
+                            } else {
+                                beginFreeze(capture)
+                            }
                         }
                     }
-                },
-                onFrameDecoded = { capture ->
-                    val code = capture.code
-                    if (code != null) {
-                        if (continuous) {
-                            // Continuous mode keeps the direct
-                            // flow: the batch bar is its
-                            // confirmation point (design card).
-                            handleDecoded(code)
-                        } else {
-                            beginFreeze(capture)
-                        }
-                    }
-                }
-            )
-            // Gesture layer: pinch to zoom, tap to focus.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(rig.camera) {
-                        detectTransformGestures { _, _, zoomChange, _ ->
-                            if (zoomChange != 1f) setZoom(rig.zoom * zoomChange)
-                        }
-                    }
-                    .pointerInput(rig.camera) {
-                        detectTapGestures { offset -> focusAt(offset) }
-                    }
-            )
-            ScanOverlay(
-                success = successCode != null || flashItem != null,
-                frameSizeDp = effectiveFrameDp,
-                landscape = landscape
-            )
-            focusMarker?.let { (offset, key) ->
-                // The v1.0.1 spec: the ring springs in and fades
-                // out over its one second. The old wiring animated
-                // a float whose target was a constant 1f — initial
-                // value equals target, so the spring never ran and
-                // the ring popped in and out statically (the
-                // v1.0.44 audit moved the scale to this outer box
-                // believing the animation was live; it was not —
-                // corrected in the v1.0.186 motion audit). Two
-                // Animatables keyed on the tap restart per tap.
-                val ringScale = remember(key) {
-                    androidx.compose.animation.core.Animatable(1.3f)
-                }
-                val ringAlpha = remember(key) {
-                    androidx.compose.animation.core.Animatable(1f)
-                }
-                LaunchedEffect(key) {
-                    ringScale.animateTo(
-                        1f,
-                        androidx.compose.animation.core.spring(
-                            dampingRatio = androidx.compose.animation.core
-                                .Spring.DampingRatioMediumBouncy,
-                            stiffness = androidx.compose.animation.core
-                                .Spring.StiffnessMedium
-                        )
-                    )
-                }
-                LaunchedEffect(key) {
-                    delay(700)
-                    ringAlpha.animateTo(
-                        0f,
-                        androidx.compose.animation.core.tween(300)
-                    )
-                }
-                // White ring plus a thin dark outline, so the ring
-                // reads against bright scenes too (v1.0.44 audit).
+                )
+                // Gesture layer: pinch to zoom, tap to focus.
                 Box(
                     modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (offset.x - 38.dp.toPx()).roundToInt(),
-                                (offset.y - 38.dp.toPx()).roundToInt()
-                            )
+                        .fillMaxSize()
+                        .pointerInput(rig.camera) {
+                            detectTransformGestures { _, _, zoomChange, _ ->
+                                if (zoomChange != 1f) setZoom(rig.zoom * zoomChange)
+                            }
                         }
-                        .size(76.dp)
-                        .scale(ringScale.value)
-                        .alpha(ringAlpha.value)
-                        .border(1.dp, Color.Black.copy(alpha = 0.45f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
+                        .pointerInput(rig.camera) {
+                            detectTapGestures { offset -> focusAt(offset) }
+                        }
+                )
+                ScanOverlay(
+                    success = successCode != null || flashItem != null,
+                    frameSizeDp = effectiveFrameDp,
+                    landscape = landscape
+                )
+                focusMarker?.let { (offset, key) ->
+                    // The v1.0.1 spec: the ring springs in and fades
+                    // out over its one second. The old wiring animated
+                    // a float whose target was a constant 1f — initial
+                    // value equals target, so the spring never ran and
+                    // the ring popped in and out statically (the
+                    // v1.0.44 audit moved the scale to this outer box
+                    // believing the animation was live; it was not —
+                    // corrected in the v1.0.186 motion audit). Two
+                    // Animatables keyed on the tap restart per tap.
+                    val ringScale = remember(key) {
+                        androidx.compose.animation.core.Animatable(1.3f)
+                    }
+                    val ringAlpha = remember(key) {
+                        androidx.compose.animation.core.Animatable(1f)
+                    }
+                    LaunchedEffect(key) {
+                        ringScale.animateTo(
+                            1f,
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core
+                                    .Spring.DampingRatioMediumBouncy,
+                                stiffness = androidx.compose.animation.core
+                                    .Spring.StiffnessMedium
+                            )
+                        )
+                    }
+                    LaunchedEffect(key) {
+                        delay(700)
+                        ringAlpha.animateTo(
+                            0f,
+                            androidx.compose.animation.core.tween(300)
+                        )
+                    }
+                    // White ring plus a thin dark outline, so the ring
+                    // reads against bright scenes too (v1.0.44 audit).
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
-                            .border(2.dp, Color.White, CircleShape)
-                    )
-                }
-            }
-            // Contrast scrims (v1.0.44 audit): the white labels sit
-            // directly on the camera image, and the overlay's 45%
-            // dim alone leaves them at ~3.4:1 over a white scene —
-            // fine for big titles, short of AA for body text. One
-            // more gradient layer at the top and at the controls
-            // edge brings the worst case to ~9.4:1. Plain background
-            // boxes: they never intercept gestures.
-            Box(
-                modifier = Modifier.fillMaxWidth().height(120.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.5f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            if (landscape) {
-                Box(
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                        .fillMaxHeight().width(380.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.5f)
+                            .offset {
+                                IntOffset(
+                                    (offset.x - 38.dp.toPx()).roundToInt(),
+                                    (offset.y - 38.dp.toPx()).roundToInt()
                                 )
-                            )
+                            }
+                            .size(76.dp)
+                            .scale(ringScale.value)
+                            .alpha(ringAlpha.value)
+                            .border(1.dp, Color.Black.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .border(2.dp, Color.White, CircleShape)
                         )
-                )
-            } else {
+                    }
+                }
+                // Contrast scrims (v1.0.44 audit): the white labels sit
+                // directly on the camera image, and the overlay's 45%
+                // dim alone leaves them at ~3.4:1 over a white scene —
+                // fine for big titles, short of AA for body text. One
+                // more gradient layer at the top and at the controls
+                // edge brings the worst case to ~9.4:1. Plain background
+                // boxes: they never intercept gestures.
                 Box(
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth().height(300.dp)
+                    modifier = Modifier.fillMaxWidth().height(120.dp)
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.5f)
+                                    Color.Black.copy(alpha = 0.5f),
+                                    Color.Transparent
                                 )
                             )
                         )
                 )
-            }
-            // Rotating no-hit hints (v1.0.127): one plain sentence
-            // in a pill under the viewfinder once the wait runs
-            // long. Pure display — gated off while a freeze or
-            // the success beat owns the screen and while the
-            // camera-failed card is up. Darkness is not one of
-            // the rotating hints: the dedicated low-light card
-            // (with its own torch button) already says so the
-            // moment the scene goes dark — a DARK branch here
-            // used to exist, but its condition could never hold
-            // (v1.0.215) and was removed.
-            val currentHint = if (frozen == null && !freezePending &&
-                successCode == null &&
-                bindState !is CameraBindState.Failed
-            ) {
-                com.tuxunqr.android.qr.ScanHintLogic.hintAt(
-                    hintNowMs - lastHitAtMs
-                )
-            } else {
-                null
-            }
-            Box(
-                modifier = Modifier.align(Alignment.Center)
-                    .offset(
-                        // The pill belongs to the frame: in
-                        // landscape the frame centres beside the
-                        // side rail, not on the window (v1.0.185).
-                        x = com.tuxunqr.android.qr.LayoutLogic
-                            .frameCenterOffsetDp(
-                                maxWidth.value.toInt(),
-                                effectiveFrameDp,
-                                landscape
-                            ).dp,
-                        y = (effectiveFrameDp / 2 + 30).dp
-                    )
-            ) {
-                AnimatedContent(
-                    targetState = currentHint,
-                    transitionSpec = {
-                        fadeIn(tween(300)) togetherWith fadeOut(tween(300))
-                    },
-                    label = "scanHint"
-                ) { hint ->
-                    if (hint != null) {
-                        Text(
-                            tr(com.tuxunqr.android.qr.ScanHintLogic.text(hint), lang),
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier
-                                .background(
-                                    Color.Black.copy(alpha = 0.55f),
-                                    RoundedCornerShape(999.dp)
+                if (landscape) {
+                    Box(
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                            .fillMaxHeight().width(380.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.5f)
+                                    )
                                 )
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth().height(300.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.5f)
+                                    )
+                                )
+                            )
+                    )
+                }
+                // Rotating no-hit hints (v1.0.127): one plain sentence
+                // in a pill under the viewfinder once the wait runs
+                // long. Pure display — gated off while a freeze or
+                // the success beat owns the screen and while the
+                // camera-failed card is up. Darkness is not one of
+                // the rotating hints: the dedicated low-light card
+                // (with its own torch button) already says so the
+                // moment the scene goes dark — a DARK branch here
+                // used to exist, but its condition could never hold
+                // (v1.0.215) and was removed.
+                val currentHint = if (frozen == null && !freezePending &&
+                    successCode == null &&
+                    bindState !is CameraBindState.Failed
+                ) {
+                    com.tuxunqr.android.qr.ScanHintLogic.hintAt(
+                        hintNowMs - lastHitAtMs
+                    )
+                } else {
+                    null
+                }
+                Box(
+                    modifier = Modifier.align(Alignment.Center)
+                        .offset(
+                            // The pill belongs to the frame: in
+                            // landscape the frame centres beside the
+                            // side rail, not on the window (v1.0.185).
+                            x = com.tuxunqr.android.qr.LayoutLogic
+                                .frameCenterOffsetDp(
+                                    maxWidth.value.toInt(),
+                                    effectiveFrameDp,
+                                    landscape
+                                ).dp,
+                            y = (effectiveFrameDp / 2 + 30).dp
                         )
+                ) {
+                    AnimatedContent(
+                        targetState = currentHint,
+                        transitionSpec = {
+                            fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                        },
+                        label = "scanHint"
+                    ) { hint ->
+                        if (hint != null) {
+                            Text(
+                                tr(com.tuxunqr.android.qr.ScanHintLogic.text(hint), lang),
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .background(
+                                        Color.Black.copy(alpha = 0.55f),
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
-            }
-            if (bindState is CameraBindState.Failed) {
-                CameraFailedCard(
-                    reason = (bindState as CameraBindState.Failed).reason,
-                    onRetry = {
-                        bindState = CameraBindState.Binding
-                        bindKey++
+                if (bindState is CameraBindState.Failed) {
+                    CameraFailedCard(
+                        reason = (bindState as CameraBindState.Failed).reason,
+                        onRetry = {
+                            bindState = CameraBindState.Binding
+                            bindKey++
+                        },
+                        onGallery = openGallery
+                    )
+                }
+            } else {
+                NoPermissionContent(
+                    requestedOnce = requestedOnce,
+                    onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    onOpenSettings = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
                     },
                     onGallery = openGallery
                 )
             }
-        } else {
-            NoPermissionContent(
-                requestedOnce = requestedOnce,
-                onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                onOpenSettings = {
-                    val intent = Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null)
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(intent)
-                },
-                onGallery = openGallery
-            )
-        }
 
-        // Top bar + continuous toggle over the preview. The fixed
-        // 40dp top padding became the real status-bar inset plus
-        // a small gap (v1.0.102): 40dp overshot on short status
-        // bars and undershot on tall ones.
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 4.dp, start = 8.dp, end = 8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {
-                    Feedback.lightTap(context)
-                    if (continuous && batch.isNotEmpty() && !continuousAutoSave) {
-                        confirmExit = true
-                    } else {
-                        onBack()
-                    }
-                }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = tr("返回", lang),
-                        tint = Color.White
-                    )
-                }
-                Text(
-                    tr("識別QR", lang),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White
-                )
-                Spacer(Modifier.weight(1f))
-                Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.width(6.dp))
-                Switch(
-                    checked = continuous,
-                    modifier = Modifier.semantics {
-                        contentDescription = tr("連續掃描", lang)
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = scanAccent
-                    ),
-                    onCheckedChange = { on ->
-                        Feedback.lightTap(context)
-                        continuous = on
-                        onScanMemoryChange(on, useFrontCamera)
-                        if (!on) {
-                            batch = emptyList()
-                            dedupGate.reset()
-                            dedupSkipped = 0
-                            batchExpanded = false
-                        }
-                    }
-                )
-            }
-        }
-
-        // Bottom area (portrait) / side column (landscape):
-        // batch bar, zoom slider, controls
-        Column(
-            modifier = if (landscape) {
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(com.tuxunqr.android.qr.LayoutLogic.SCAN_SIDE_RAIL_DP.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-            } else {
-                Modifier
-                    .align(Alignment.BottomCenter)
+            // Top bar + continuous toggle over the preview. The fixed
+            // 40dp top padding became the real status-bar inset plus
+            // a small gap (v1.0.102): 40dp overshot on short status
+            // bars and undershot on tall ones.
+            Column(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp)
-            },
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            SnackbarHost(snackbar)
-            Spacer(Modifier.height(8.dp))
-            if (lowLight && !torchOn && !autoTorchOnLowLight &&
-                rig.camera?.cameraInfo?.hasFlashUnit() == true
+                    .statusBarsPadding()
+                    .padding(top = 4.dp, start = 8.dp, end = 8.dp)
             ) {
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Filled.FlashlightOff, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            tr("太暗了，開手電筒看得更清", lang),
-                            style = MaterialTheme.typography.bodyMedium
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        Feedback.lightTap(context)
+                        if (continuous && batch.isNotEmpty() && !continuousAutoSave) {
+                            confirmExit = true
+                        } else {
+                            onBack()
+                        }
+                    }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = tr("返回", lang),
+                            tint = Color.White
                         )
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = {
-                            Feedback.lightTap(context)
-                            manualTorch(true)
-                        }) { Text(tr("開啟", lang)) }
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            // Most-recent-entry strip: newest history row, one tap
-            // opens it (scan → result page, create → code view),
-            // exactly like tapping the row on the history page.
-            // No history yet means no strip at all.
-            val latest = latestEntry
-            if (latest != null) {
-                val summary = remember(latest, lang) {
-                    com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
-                        latest,
-                        java.text.SimpleDateFormat(
-                            "MM-dd HH:mm", java.util.Locale.getDefault()
-                        ).format(java.util.Date(latest.timestamp))
-                    , lang)
-                }
-                if (summary != null) {
-                    Card(
-                        onClick = {
-                            Feedback.lightTap(context)
-                            onOpenLatest(latest)
+                    Text(
+                        tr("識別QR", lang),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.width(6.dp))
+                    Switch(
+                        checked = continuous,
+                        modifier = Modifier.semantics {
+                            contentDescription = tr("連續掃描", lang)
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = scanAccent
+                        ),
+                        onCheckedChange = { on ->
+                            Feedback.lightTap(context)
+                            continuous = on
+                            onScanMemoryChange(on, useFrontCamera)
+                            if (!on) {
+                                batch = emptyList()
+                                dedupGate.reset()
+                                dedupSkipped = 0
+                                batchExpanded = false
+                            }
+                        }
+                    )
+                }
+            }
+
+            // Bottom area (portrait) / side column (landscape):
+            // batch bar, zoom slider, controls
+            Column(
+                modifier = if (landscape) {
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(com.tuxunqr.android.qr.LayoutLogic.SCAN_SIDE_RAIL_DP.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp)
+                },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                SnackbarHost(snackbar)
+                Spacer(Modifier.height(8.dp))
+                if (lowLight && !torchOn && !autoTorchOnLowLight &&
+                    rig.camera?.cameraInfo?.hasFlashUnit() == true
+                ) {
+                    Card(
+                        shape = MaterialTheme.shapes.extraLarge,
                         colors = CardDefaults.cardColors(
-                            containerColor =
-                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                if (summary.kind ==
-                                    com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
-                                ) {
-                                    Icons.Filled.Create
-                                } else {
-                                    Icons.Filled.QrCodeScanner
-                                },
-                                contentDescription = null
+                            Icon(Icons.Filled.FlashlightOff, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                tr("太暗了，開手電筒看得更清", lang),
+                                style = MaterialTheme.typography.bodyMedium
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    summary.contentPreview,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    summary.metaLine,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Icon(
-                                Icons.Filled.ChevronRight,
-                                contentDescription = tr("打開最近一條", lang)
-                            )
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = {
+                                Feedback.lightTap(context)
+                                manualTorch(true)
+                            }) { Text(tr("開啟", lang)) }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
                 }
-            }
-            if (continuous) {
-                BatchBar(
-                    batch = batch,
-                    expanded = batchExpanded,
-                    onToggleExpand = { batchExpanded = !batchExpanded },
-                    onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
-                    onFinish = { finishBatch() },
-                    onExport = exportBatch,
-                    dedupeOnce = continuousDedupeOnce,
-                    dedupSkipped = dedupSkipped
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Slider(
-                        value = rig.zoom,
-                        onValueChange = { setZoom(it) },
-                        valueRange = 1f..rig.maxZoom,
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = scanAccent,
-                            thumbColor = scanAccent
-                        ),
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            .semantics { contentDescription = tr("掃描縮放", lang) }
-                    )
-                    // The readout is the CURRENT zoom (v1.0.102);
-                    // it used to show the maximum, which read as
-                    // if the camera were already zoomed in.
-                    Text(
-                        "${(rig.zoom * 10).roundToInt() / 10f}×",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-            // One quiet row of round icon buttons with small
-            // labels (v1.0.102): the four wide tonal capsules
-            // were the loudest thing on the page. Same four
-            // actions, same order, nothing removed.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Top
-            ) {
-                ScanControlButton(
-                    icon = Icons.Filled.PhotoLibrary,
-                    label = tr("相冊導入", lang),
-                    onClick = openGallery
-                )
-                if (hasPermission) {
-                    if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
-                        ScanControlButton(
-                            icon = if (torchOn) Icons.Filled.FlashlightOn
-                            else Icons.Filled.FlashlightOff,
-                            label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
-                            onClick = { manualTorch(!torchOn) }
-                        )
+                // Most-recent-entry strip: newest history row, one tap
+                // opens it (scan → result page, create → code view),
+                // exactly like tapping the row on the history page.
+                // No history yet means no strip at all.
+                val latest = latestEntry
+                if (latest != null) {
+                    val summary = remember(latest, lang) {
+                        com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+                            latest,
+                            java.text.SimpleDateFormat(
+                                "MM-dd HH:mm", java.util.Locale.getDefault()
+                            ).format(java.util.Date(latest.timestamp))
+                        , lang)
                     }
-                    ScanControlButton(
-                        icon = Icons.Filled.Cameraswitch,
-                        label = tr("切換", lang),
-                        onClick = {
-                            val nextFront = !useFrontCamera
-                            useFrontCamera = nextFront
-                            torchOn = false
-                            autoTorch.reset()
-                            onScanMemoryChange(continuous, nextFront)
-                        }
-                    )
-                }
-                ScanControlButton(
-                    icon = Icons.Filled.History,
-                    label = tr("歷史", lang),
-                    onClick = onOpenHistory
-                )
-            }
-        }
-
-        // The freeze layer sits above everything else on the
-        // page: while it is up, the live controls are unreachable
-        // and the only ways out are confirm, tap-elsewhere and
-        // the system back gesture/button.
-        frozen?.let { state ->
-            FrozenLayer(
-                frozen = state,
-                onSelect = { index ->
-                    frozen = state.copy(selectedIndex = index)
-                    Feedback.lightTap(context)
-                },
-                onConfirm = { confirmFrozen() },
-                onCancel = { cancelFreeze() }
-            )
-        }
-
-        // The gallery multi-code picker sits above the live
-        // controls like the freeze layer; the two never coexist
-        // (the picker comes only from the gallery launcher, the
-        // freeze only from the camera).
-        galleryPick?.let { pick ->
-            MultiCodePickLayer(
-                bitmap = pick.bitmap,
-                codes = pick.codes,
-                onPick = { code ->
-                    galleryPick = null
-                    handleDecoded(code, immediate = true)
-                },
-                onCancel = { galleryPick = null }
-            )
-        }
-    }
-
-    gallerySummary?.let { summary ->
-        AlertDialog(
-            onDismissRequest = { gallerySummary = null },
-            title = { Text(tr("導入結果", lang)) },
-            text = {
-                Column {
-                    Text(
-                        buildString {
-                            append(tr("共 %s 張圖，識別到 %s 條", lang).format(summary.total, summary.kept.size))
-                            if (summary.duplicates > 0) {
-                                append(tr("，重複 %s 張已跳過", lang).format(summary.duplicates))
-                            }
-                            if (summary.notFound > 0) {
-                                append(tr("，%s 張沒找到碼", lang).format(summary.notFound))
-                            }
-                            if (galleryGateSkipped > 0) {
-                                append(
-                                    tr("，其中 %s 條這批已掃過、", lang).format(galleryGateSkipped) +
-                                        tr("按「同一條碼只記一次」跳過", lang)
-                                )
-                            }
-                            if (summary.kept.isEmpty()) {
-                                append(tr("。換幾張清楚一點的圖再試試。", lang))
-                            } else {
-                                append(tr("。點任意一條查看結果。", lang))
-                            }
-                        }
-                    )
-                    if (summary.kept.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(summary.kept) { item ->
-                            Card(
-                                onClick = {
-                                    Feedback.lightTap(context)
-                                    gallerySummary = null
-                                    onOpenResult(item)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor =
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                )
+                    if (summary != null) {
+                        Card(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onOpenLatest(latest)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor =
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Icon(
+                                    if (summary.kind ==
+                                        com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
+                                    ) {
+                                        Icons.Filled.Create
+                                    } else {
+                                        Icons.Filled.QrCodeScanner
+                                    },
+                                    contentDescription = null
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        item.text.replace("\n", " "),
-                                        maxLines = 2,
+                                        summary.contentPreview,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
                                     Text(
-                                        com.tuxunqr.android.qr.FormatNames
-                                            .displayName(item.format, lang),
+                                        summary.metaLine,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                Icon(
+                                    Icons.Filled.ChevronRight,
+                                    contentDescription = tr("打開最近一條", lang)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+                if (continuous) {
+                    BatchBar(
+                        batch = batch,
+                        expanded = batchExpanded,
+                        onToggleExpand = { batchExpanded = !batchExpanded },
+                        onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
+                        onFinish = { finishBatch() },
+                        onExport = exportBatch,
+                        dedupeOnce = continuousDedupeOnce,
+                        dedupSkipped = dedupSkipped
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Slider(
+                            value = rig.zoom,
+                            onValueChange = { setZoom(it) },
+                            valueRange = 1f..rig.maxZoom,
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = scanAccent,
+                                thumbColor = scanAccent
+                            ),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                .semantics { contentDescription = tr("掃描縮放", lang) }
+                        )
+                        // The readout is the CURRENT zoom (v1.0.102);
+                        // it used to show the maximum, which read as
+                        // if the camera were already zoomed in.
+                        Text(
+                            "${(rig.zoom * 10).roundToInt() / 10f}×",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                // One quiet row of round icon buttons with small
+                // labels (v1.0.102): the four wide tonal capsules
+                // were the loudest thing on the page. Same four
+                // actions, same order, nothing removed.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    ScanControlButton(
+                        icon = Icons.Filled.PhotoLibrary,
+                        label = tr("相冊導入", lang),
+                        onClick = openGallery
+                    )
+                    if (hasPermission) {
+                        if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
+                            ScanControlButton(
+                                icon = if (torchOn) Icons.Filled.FlashlightOn
+                                else Icons.Filled.FlashlightOff,
+                                label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
+                                onClick = { manualTorch(!torchOn) }
+                            )
+                        }
+                        ScanControlButton(
+                            icon = Icons.Filled.Cameraswitch,
+                            label = tr("切換", lang),
+                            onClick = {
+                                val nextFront = !useFrontCamera
+                                useFrontCamera = nextFront
+                                torchOn = false
+                                autoTorch.reset()
+                                onScanMemoryChange(continuous, nextFront)
+                            }
+                        )
+                    }
+                    ScanControlButton(
+                        icon = Icons.Filled.History,
+                        label = tr("歷史", lang),
+                        onClick = onOpenHistory
+                    )
+                }
+            }
+
+            // The freeze layer sits above everything else on the
+            // page: while it is up, the live controls are unreachable
+            // and the only ways out are confirm, tap-elsewhere and
+            // the system back gesture/button.
+            frozen?.let { state ->
+                FrozenLayer(
+                    frozen = state,
+                    onSelect = { index ->
+                        frozen = state.copy(selectedIndex = index)
+                        Feedback.lightTap(context)
+                    },
+                    onConfirm = { confirmFrozen() },
+                    onCancel = { cancelFreeze() }
+                )
+            }
+
+            // The gallery multi-code picker sits above the live
+            // controls like the freeze layer; the two never coexist
+            // (the picker comes only from the gallery launcher, the
+            // freeze only from the camera).
+            galleryPick?.let { pick ->
+                MultiCodePickLayer(
+                    bitmap = pick.bitmap,
+                    codes = pick.codes,
+                    onPick = { code ->
+                        galleryPick = null
+                        handleDecoded(code, immediate = true)
+                    },
+                    onCancel = { galleryPick = null }
+                )
+            }
+        }
+
+        gallerySummary?.let { summary ->
+            AlertDialog(
+                onDismissRequest = { gallerySummary = null },
+                title = { Text(tr("導入結果", lang)) },
+                text = {
+                    Column {
+                        Text(
+                            buildString {
+                                append(tr("共 %s 張圖，識別到 %s 條", lang).format(summary.total, summary.kept.size))
+                                if (summary.duplicates > 0) {
+                                    append(tr("，重複 %s 張已跳過", lang).format(summary.duplicates))
+                                }
+                                if (summary.notFound > 0) {
+                                    append(tr("，%s 張沒找到碼", lang).format(summary.notFound))
+                                }
+                                if (galleryGateSkipped > 0) {
+                                    append(
+                                        tr("，其中 %s 條這批已掃過、", lang).format(galleryGateSkipped) +
+                                            tr("按「同一條碼只記一次」跳過", lang)
+                                    )
+                                }
+                                if (summary.kept.isEmpty()) {
+                                    append(tr("。換幾張清楚一點的圖再試試。", lang))
+                                } else {
+                                    append(tr("。點任意一條查看結果。", lang))
+                                }
+                            }
+                        )
+                        if (summary.kept.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(summary.kept) { item ->
+                                Card(
+                                    onClick = {
+                                        Feedback.lightTap(context)
+                                        gallerySummary = null
+                                        onOpenResult(item)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            item.text.replace("\n", " "),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            com.tuxunqr.android.qr.FormatNames
+                                                .displayName(item.format, lang),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { gallerySummary = null }) { Text(tr("完成", lang)) }
+                }
+            )
+        }
+
+        if (confirmExit) {
+            AlertDialog(
+                onDismissRequest = { confirmExit = false },
+                title = { Text(tr("結束連續掃描？", lang)) },
+                text = { Text(tr("這一批量了 %s 件，還沒存進歷史。", lang).format(batch.size)) },
+                confirmButton = {
+                    Button(onClick = {
+                        confirmExit = false
+                        finishBatch()
+                    }) { Text(tr("保存並結束", lang)) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            confirmExit = false
+                            batch = emptyList()
+                            dedupGate.reset()
+                            dedupSkipped = 0
+                            onBack()
+                        }) { Text(tr("放棄這批", lang)) }
+                        TextButton(onClick = { confirmExit = false }) { Text(tr("繼續掃", lang)) }
+                    }
+                }
+            )
+        }
+    }
+
+    @Composable
+    fun ExpressiveScanLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().background(Color.Black)
+            ) {
+                // Landscape: controls move to a side column so they never
+                // cover the viewfinder; portrait keeps the bottom layout.
+                val landscape = com.tuxunqr.android.qr.LayoutLogic
+                    .isLandscape(maxWidth.value.toInt(), maxHeight.value.toInt())
+                val effectiveFrameDp = com.tuxunqr.android.qr.LayoutLogic
+                    .scanFrameDp(viewfinderSizeDp, maxHeight.value.toInt(), landscape)
+                if (hasPermission) {
+                    CameraPreview(
+                        rig = rig,
+                        lifecycleOwner = lifecycleOwner,
+                        selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                        else CameraSelector.DEFAULT_BACK_CAMERA,
+                        bindKey = bindKey,
+                        torchOn = torchOn,
+                        enabled = continuous ||
+                            (successCode == null && frozen == null && !freezePending),
+                        invertScan = invertScan,
+                        powerSaveScan = powerSaveScan,
+                        onBindState = { bindState = it },
+                        onLuminance = { avg ->
+                            lowLight = lowLightTracker.record(avg)
+                            if (autoTorchOnLowLight &&
+                                rig.camera?.cameraInfo?.hasFlashUnit() == true
+                            ) {
+                                when (autoTorch.onSample(lowLight)) {
+                                    com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_ON ->
+                                        torchOn = true
+                                    com.tuxunqr.android.qr.AutoTorchLogic.Action.TURN_OFF ->
+                                        torchOn = false
+                                    com.tuxunqr.android.qr.AutoTorchLogic.Action.NONE -> Unit
+                                }
+                            }
+                        },
+                        onFrameDecoded = { capture ->
+                            val code = capture.code
+                            if (code != null) {
+                                if (continuous) {
+                                    // Continuous mode keeps the direct
+                                    // flow: the batch bar is its
+                                    // confirmation point (design card).
+                                    handleDecoded(code)
+                                } else {
+                                    beginFreeze(capture)
+                                }
+                            }
+                        }
+                    )
+                    // Gesture layer: pinch to zoom, tap to focus.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(rig.camera) {
+                                detectTransformGestures { _, _, zoomChange, _ ->
+                                    if (zoomChange != 1f) setZoom(rig.zoom * zoomChange)
+                                }
+                            }
+                            .pointerInput(rig.camera) {
+                                detectTapGestures { offset -> focusAt(offset) }
+                            }
+                    )
+                    ScanOverlay(
+                        success = successCode != null || flashItem != null,
+                        frameSizeDp = effectiveFrameDp,
+                        landscape = landscape
+                    )
+                    focusMarker?.let { (offset, key) ->
+                        // The v1.0.1 spec: the ring springs in and fades
+                        // out over its one second. The old wiring animated
+                        // a float whose target was a constant 1f — initial
+                        // value equals target, so the spring never ran and
+                        // the ring popped in and out statically (the
+                        // v1.0.44 audit moved the scale to this outer box
+                        // believing the animation was live; it was not —
+                        // corrected in the v1.0.186 motion audit). Two
+                        // Animatables keyed on the tap restart per tap.
+                        val ringScale = remember(key) {
+                            androidx.compose.animation.core.Animatable(1.3f)
+                        }
+                        val ringAlpha = remember(key) {
+                            androidx.compose.animation.core.Animatable(1f)
+                        }
+                        LaunchedEffect(key) {
+                            ringScale.animateTo(
+                                1f,
+                                androidx.compose.animation.core.spring(
+                                    dampingRatio = androidx.compose.animation.core
+                                        .Spring.DampingRatioMediumBouncy,
+                                    stiffness = androidx.compose.animation.core
+                                        .Spring.StiffnessMedium
+                                )
+                            )
+                        }
+                        LaunchedEffect(key) {
+                            delay(700)
+                            ringAlpha.animateTo(
+                                0f,
+                                androidx.compose.animation.core.tween(300)
+                            )
+                        }
+                        // White ring plus a thin dark outline, so the ring
+                        // reads against bright scenes too (v1.0.44 audit).
+                        Box(
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset(
+                                        (offset.x - 38.dp.toPx()).roundToInt(),
+                                        (offset.y - 38.dp.toPx()).roundToInt()
+                                    )
+                                }
+                                .size(76.dp)
+                                .scale(ringScale.value)
+                                .alpha(ringAlpha.value)
+                                .border(1.dp, Color.Black.copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .border(2.dp, Color.White, CircleShape)
+                            )
+                        }
+                    }
+                    // Contrast scrims (v1.0.44 audit): the white labels sit
+                    // directly on the camera image, and the overlay's 45%
+                    // dim alone leaves them at ~3.4:1 over a white scene —
+                    // fine for big titles, short of AA for body text. One
+                    // more gradient layer at the top and at the controls
+                    // edge brings the worst case to ~9.4:1. Plain background
+                    // boxes: they never intercept gestures.
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(120.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.5f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    if (landscape) {
+                        Box(
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                                .fillMaxHeight().width(380.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                )
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth().height(300.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                    // Rotating no-hit hints (v1.0.127): one plain sentence
+                    // in a pill under the viewfinder once the wait runs
+                    // long. Pure display — gated off while a freeze or
+                    // the success beat owns the screen and while the
+                    // camera-failed card is up. Darkness is not one of
+                    // the rotating hints: the dedicated low-light card
+                    // (with its own torch button) already says so the
+                    // moment the scene goes dark — a DARK branch here
+                    // used to exist, but its condition could never hold
+                    // (v1.0.215) and was removed.
+                    val currentHint = if (frozen == null && !freezePending &&
+                        successCode == null &&
+                        bindState !is CameraBindState.Failed
+                    ) {
+                        com.tuxunqr.android.qr.ScanHintLogic.hintAt(
+                            hintNowMs - lastHitAtMs
+                        )
+                    } else {
+                        null
+                    }
+                    Box(
+                        modifier = Modifier.align(Alignment.Center)
+                            .offset(
+                                // The pill belongs to the frame: in
+                                // landscape the frame centres beside the
+                                // side rail, not on the window (v1.0.185).
+                                x = com.tuxunqr.android.qr.LayoutLogic
+                                    .frameCenterOffsetDp(
+                                        maxWidth.value.toInt(),
+                                        effectiveFrameDp,
+                                        landscape
+                                    ).dp,
+                                y = (effectiveFrameDp / 2 + 30).dp
+                            )
+                    ) {
+                        AnimatedContent(
+                            targetState = currentHint,
+                            transitionSpec = {
+                                fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+                            },
+                            label = "scanHint"
+                        ) { hint ->
+                            if (hint != null) {
+                                Text(
+                                    tr(com.tuxunqr.android.qr.ScanHintLogic.text(hint), lang),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .background(
+                                            Color.Black.copy(alpha = 0.55f),
+                                            RoundedCornerShape(999.dp)
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
+                    if (bindState is CameraBindState.Failed) {
+                        CameraFailedCard(
+                            reason = (bindState as CameraBindState.Failed).reason,
+                            onRetry = {
+                                bindState = CameraBindState.Binding
+                                bindKey++
+                            },
+                            onGallery = openGallery
+                        )
+                    }
+                } else {
+                    NoPermissionContent(
+                        requestedOnce = requestedOnce,
+                        onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        onOpenSettings = {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(intent)
+                        },
+                        onGallery = openGallery
+                    )
+                }
+
+                // Top bar + continuous toggle over the preview. The fixed
+                // 40dp top padding became the real status-bar inset plus
+                // a small gap (v1.0.102): 40dp overshot on short status
+                // bars and undershot on tall ones.
+                ExpressiveScanEnter(0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(top = 4.dp, start = 8.dp, end = 8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                Feedback.lightTap(context)
+                                if (continuous && batch.isNotEmpty() && !continuousAutoSave) {
+                                    confirmExit = true
+                                } else {
+                                    onBack()
+                                }
+                            }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = tr("返回", lang),
+                                    tint = Color.White
+                                )
+                            }
+                            Text(
+                                tr("識別QR", lang),
+                                style = MaterialTheme.typography.titleLargeEmphasized,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.width(6.dp))
+                            Switch(
+                                checked = continuous,
+                                modifier = Modifier.semantics {
+                                    contentDescription = tr("連續掃描", lang)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedTrackColor = scanAccent
+                                ),
+                                onCheckedChange = { on ->
+                                    Feedback.lightTap(context)
+                                    continuous = on
+                                    onScanMemoryChange(on, useFrontCamera)
+                                    if (!on) {
+                                        batch = emptyList()
+                                        dedupGate.reset()
+                                        dedupSkipped = 0
+                                        batchExpanded = false
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = { gallerySummary = null }) { Text(tr("完成", lang)) }
-            }
-        )
-    }
 
-    if (confirmExit) {
-        AlertDialog(
-            onDismissRequest = { confirmExit = false },
-            title = { Text(tr("結束連續掃描？", lang)) },
-            text = { Text(tr("這一批量了 %s 件，還沒存進歷史。", lang).format(batch.size)) },
-            confirmButton = {
-                Button(onClick = {
-                    confirmExit = false
-                    finishBatch()
-                }) { Text(tr("保存並結束", lang)) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        confirmExit = false
-                        batch = emptyList()
-                        dedupGate.reset()
-                        dedupSkipped = 0
-                        onBack()
-                    }) { Text(tr("放棄這批", lang)) }
-                    TextButton(onClick = { confirmExit = false }) { Text(tr("繼續掃", lang)) }
+                // Bottom area (portrait) / side column (landscape):
+                // batch bar, zoom slider, controls
+                ExpressiveScanEnter(
+                    1,
+                    modifier = if (landscape) {
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(com.tuxunqr.android.qr.LayoutLogic.SCAN_SIDE_RAIL_DP.dp)
+                    } else {
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                    }
+                ) {
+                    Column(
+                        modifier = if (landscape) {
+                            Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp)
+                        } else {
+                            Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp)
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SnackbarHost(snackbar)
+                        Spacer(Modifier.height(8.dp))
+                        if (lowLight && !torchOn && !autoTorchOnLowLight &&
+                            rig.camera?.cameraInfo?.hasFlashUnit() == true
+                        ) {
+                            Card(
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Filled.FlashlightOff, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        tr("太暗了，開手電筒看得更清", lang),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    TextButton(onClick = {
+                                        Feedback.lightTap(context)
+                                        manualTorch(true)
+                                    }) { Text(tr("開啟", lang)) }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        // Most-recent-entry strip: newest history row, one tap
+                        // opens it (scan → result page, create → code view),
+                        // exactly like tapping the row on the history page.
+                        // No history yet means no strip at all.
+                        val latest = latestEntry
+                        if (latest != null) {
+                            val summary = remember(latest, lang) {
+                                com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+                                    latest,
+                                    java.text.SimpleDateFormat(
+                                        "MM-dd HH:mm", java.util.Locale.getDefault()
+                                    ).format(java.util.Date(latest.timestamp))
+                                , lang)
+                            }
+                            if (summary != null) {
+                                Card(
+                                    onClick = {
+                                        Feedback.lightTap(context)
+                                        onOpenLatest(latest)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (summary.kind ==
+                                                com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
+                                            ) {
+                                                Icons.Filled.Create
+                                            } else {
+                                                Icons.Filled.QrCodeScanner
+                                            },
+                                            contentDescription = null
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                summary.contentPreview,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Text(
+                                                summary.metaLine,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Icon(
+                                            Icons.Filled.ChevronRight,
+                                            contentDescription = tr("打開最近一條", lang)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+                        if (continuous) {
+                            BatchBar(
+                                batch = batch,
+                                expressive = true,
+                                expanded = batchExpanded,
+                                onToggleExpand = { batchExpanded = !batchExpanded },
+                                onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
+                                onFinish = { finishBatch() },
+                                onExport = exportBatch,
+                                dedupeOnce = continuousDedupeOnce,
+                                dedupSkipped = dedupSkipped
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Slider(
+                                    value = rig.zoom,
+                                    onValueChange = { setZoom(it) },
+                                    valueRange = 1f..rig.maxZoom,
+                                    colors = SliderDefaults.colors(
+                                        activeTrackColor = scanAccent,
+                                        thumbColor = scanAccent
+                                    ),
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        .semantics { contentDescription = tr("掃描縮放", lang) }
+                                )
+                                // The readout is the CURRENT zoom (v1.0.102);
+                                // it used to show the maximum, which read as
+                                // if the camera were already zoomed in.
+                                Text(
+                                    "${(rig.zoom * 10).roundToInt() / 10f}×",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                        // One quiet row of round icon buttons with small
+                        // labels (v1.0.102): the four wide tonal capsules
+                        // were the loudest thing on the page. Same four
+                        // actions, same order, nothing removed.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            ExpressiveScanControlButton(
+                                icon = Icons.Filled.PhotoLibrary,
+                                label = tr("相冊導入", lang),
+                                onClick = openGallery
+                            )
+                            if (hasPermission) {
+                                if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
+                                    ExpressiveScanControlButton(
+                                        icon = if (torchOn) Icons.Filled.FlashlightOn
+                                        else Icons.Filled.FlashlightOff,
+                                        label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
+                                        onClick = { manualTorch(!torchOn) }
+                                    )
+                                }
+                                ExpressiveScanControlButton(
+                                    icon = Icons.Filled.Cameraswitch,
+                                    label = tr("切換", lang),
+                                    onClick = {
+                                        val nextFront = !useFrontCamera
+                                        useFrontCamera = nextFront
+                                        torchOn = false
+                                        autoTorch.reset()
+                                        onScanMemoryChange(continuous, nextFront)
+                                    }
+                                )
+                            }
+                            ExpressiveScanControlButton(
+                                icon = Icons.Filled.History,
+                                label = tr("歷史", lang),
+                                onClick = onOpenHistory
+                            )
+                        }
+                    }
+                }
+
+                // The freeze layer sits above everything else on the
+                // page: while it is up, the live controls are unreachable
+                // and the only ways out are confirm, tap-elsewhere and
+                // the system back gesture/button.
+                frozen?.let { state ->
+                    FrozenLayer(
+                        frozen = state,
+                        onSelect = { index ->
+                            frozen = state.copy(selectedIndex = index)
+                            Feedback.lightTap(context)
+                        },
+                        onConfirm = { confirmFrozen() },
+                        onCancel = { cancelFreeze() }
+                    )
+                }
+
+                // The gallery multi-code picker sits above the live
+                // controls like the freeze layer; the two never coexist
+                // (the picker comes only from the gallery launcher, the
+                // freeze only from the camera).
+                galleryPick?.let { pick ->
+                    MultiCodePickLayer(
+                        bitmap = pick.bitmap,
+                        codes = pick.codes,
+                        onPick = { code ->
+                            galleryPick = null
+                            handleDecoded(code, immediate = true)
+                        },
+                        onCancel = { galleryPick = null }
+                    )
                 }
             }
-        )
+
+            gallerySummary?.let { summary ->
+                AlertDialog(
+                    onDismissRequest = { gallerySummary = null },
+                    title = { Text(tr("導入結果", lang)) },
+                    text = {
+                        Column {
+                            Text(
+                                buildString {
+                                    append(tr("共 %s 張圖，識別到 %s 條", lang).format(summary.total, summary.kept.size))
+                                    if (summary.duplicates > 0) {
+                                        append(tr("，重複 %s 張已跳過", lang).format(summary.duplicates))
+                                    }
+                                    if (summary.notFound > 0) {
+                                        append(tr("，%s 張沒找到碼", lang).format(summary.notFound))
+                                    }
+                                    if (galleryGateSkipped > 0) {
+                                        append(
+                                            tr("，其中 %s 條這批已掃過、", lang).format(galleryGateSkipped) +
+                                                tr("按「同一條碼只記一次」跳過", lang)
+                                        )
+                                    }
+                                    if (summary.kept.isEmpty()) {
+                                        append(tr("。換幾張清楚一點的圖再試試。", lang))
+                                    } else {
+                                        append(tr("。點任意一條查看結果。", lang))
+                                    }
+                                }
+                            )
+                            if (summary.kept.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(summary.kept) { item ->
+                                    Card(
+                                        onClick = {
+                                            Feedback.lightTap(context)
+                                            gallerySummary = null
+                                            onOpenResult(item)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.large,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.surfaceContainerLow
+                                        )
+                                    ) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Text(
+                                                item.text.replace("\n", " "),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Text(
+                                                com.tuxunqr.android.qr.FormatNames
+                                                    .displayName(item.format, lang),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { gallerySummary = null }, shapes = ButtonDefaults.shapes()) { Text(tr("完成", lang)) }
+                    }
+                )
+            }
+
+            if (confirmExit) {
+                AlertDialog(
+                    onDismissRequest = { confirmExit = false },
+                    title = { Text(tr("結束連續掃描？", lang)) },
+                    text = { Text(tr("這一批量了 %s 件，還沒存進歷史。", lang).format(batch.size)) },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                confirmExit = false
+                                finishBatch()
+                            },
+                            shapes = ButtonDefaults.shapes()
+                        ) { Text(tr("保存並結束", lang)) }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(onClick = {
+                                confirmExit = false
+                                batch = emptyList()
+                                dedupGate.reset()
+                                dedupSkipped = 0
+                                onBack()
+                            }) { Text(tr("放棄這批", lang)) }
+                            TextButton(onClick = { confirmExit = false }) { Text(tr("繼續掃", lang)) }
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveScanLayout()
+    } else {
+        ClassicScanLayout()
     }
 }
 
@@ -1653,6 +2340,94 @@ private fun FrozenLayer(
     }
 }
 
+/**
+ * One staggered entrance block for the expressive scan page:
+ * fades and slides up once when the scan page appears, each
+ * block 60ms after the previous one. The camera preview itself
+ * is never wrapped — it must appear instantly.
+ */
+@Composable
+private fun ExpressiveScanEnter(
+    index: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        modifier = modifier,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
+    }
+}
+
+/**
+ * Expressive press scale (v1.0.267, Beta sample): 0.97 with an
+ * expressive spring, used only by the new scan layout. The scan
+ * page's classic control button has no press scale; this helper
+ * is not shared with it.
+ */
+@Composable
+private fun rememberScanExpressivePressScale(
+    interactionSource: MutableInteractionSource
+): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "scanExpressivePressScale"
+    )
+    return scale
+}
+
+/**
+ * Expressive version of the bottom control: same icon, label and
+ * callback as the classic button, but with the expressive 0.97
+ * press scale. The classic button is untouched.
+ */
+@Composable
+private fun ExpressiveScanControlButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale = rememberScanExpressivePressScale(interactionSource)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = {
+                Feedback.lightTap(context)
+                onClick()
+            },
+            interactionSource = interactionSource,
+            modifier = Modifier.size(52.dp).graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
+            shape = CircleShape
+        ) {
+            // The text label under the button is a sibling, not
+            // part of the button's semantics — without this the
+            // button announced nothing at all (v1.0.118).
+            Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium
+        )
+    }
+}
+
 /** One bottom control: a round tonal icon button with a small
  *  label under it (v1.0.102 visual simplification). */
 @Composable
@@ -1694,14 +2469,16 @@ private fun BatchBar(
     onFinish: () -> Unit,
     onExport: (String) -> Unit,
     dedupeOnce: Boolean = false,
-    dedupSkipped: Int = 0
+    dedupSkipped: Int = 0,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
     var showExportDialog by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = if (expressive) MaterialTheme.shapes.extraLarge
+        else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -1720,7 +2497,11 @@ private fun BatchBar(
                             tr("本批已掃", lang) + " " + batch.size
                     }
                 ) {
-                    Text(tr("本批已掃", lang), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        tr("本批已掃", lang),
+                        style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                        else MaterialTheme.typography.titleMedium
+                    )
                     Spacer(Modifier.width(8.dp))
                     Badge { Text("${batch.size}") }
                 }
@@ -1734,14 +2515,24 @@ private fun BatchBar(
                 ) {
                     Text(if (expanded) tr("收起", lang) else tr("展開", lang))
                 }
-                Button(
-                    onClick = {
-                        Feedback.lightTap(context)
-                        onFinish()
-                    },
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(tr("完成", lang))
+                val onFinishTap = {
+                    Feedback.lightTap(context)
+                    onFinish()
+                }
+                if (expressive) {
+                    Button(
+                        onClick = onFinishTap,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(tr("完成", lang))
+                    }
+                } else {
+                    Button(
+                        onClick = onFinishTap,
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(tr("完成", lang))
+                    }
                 }
             }
             // Per-format counts (real data, recomputed as items come
