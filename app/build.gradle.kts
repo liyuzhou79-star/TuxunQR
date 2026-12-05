@@ -1,6 +1,9 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // AGP 9 has Kotlin built in: applying
+    // org.jetbrains.kotlin.android is rejected outright
+    // ("Cannot add extension with name 'kotlin'") — only the
+    // Compose compiler plugin stays (CI run 47560254267).
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -71,8 +74,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    // AGP 9 built-in Kotlin: kotlinOptions is gone with the
+    // kotlin-android plugin — use the kotlin compilerOptions
+    // block AGP itself registers (CI run 47560254267).
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        }
     }
     buildFeatures {
         compose = true
