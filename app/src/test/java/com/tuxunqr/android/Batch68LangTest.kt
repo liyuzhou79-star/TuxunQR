@@ -32,7 +32,7 @@ class Batch68LangTest {
         // 937 (v1.0.210) + 4 new v1.0.211 changelog lines + 1 new section title key. The
         // fifth line (signature) and the "語言" section title
         // reuse keys that are already in the table.
-        assertEquals(1131, AppStrings.TABLE.size)
+        assertEquals(1135, AppStrings.TABLE.size)
     }
 
     @Test
@@ -395,7 +395,7 @@ class Batch68LangTest {
             205,
             Changelog.ENTRIES.count { !Changelog.supportsLanguages(it) }
         )
-        assertEquals(259, Changelog.ENTRIES.size)
+        assertEquals(260, Changelog.ENTRIES.size)
     }
 
     @Test
