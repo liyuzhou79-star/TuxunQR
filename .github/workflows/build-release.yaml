@@ -101,21 +101,7 @@ jobs:
         run: bash tools/build-zxing-native.sh build-armeabi-v7a
 
       - name: Run unit tests
-        run: |
-          set -o pipefail
-          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee gradle-test.log
-
-      # Temporary diagnostic (2026-12-06): the test step fails
-      # fast with no usable annotation, and job logs are not
-      # reachable from here — upload the Gradle log as an
-      # artifact so it can be fetched via API. Remove once green.
-      - name: Upload Gradle log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-test-log
-          path: gradle-test.log
-          if-no-files-found: error
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Build release APKs (pinned test signing)
         run: ./gradlew :app:assembleRelease --stacktrace
