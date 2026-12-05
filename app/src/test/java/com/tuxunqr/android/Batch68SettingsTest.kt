@@ -299,6 +299,6 @@ class Batch68SettingsTest {
         assertTrue(simpSections[0].lines[1].startsWith("备份恢复矩阵含语言键重跑过"))
         // The four new lines are real table keys (921 -> 925).
         assertTrue(AppStrings.TABLE.size >= 1173)
-        assertEquals(268, Changelog.ENTRIES.size)
+        assertEquals(269, Changelog.ENTRIES.size)
     }
 }

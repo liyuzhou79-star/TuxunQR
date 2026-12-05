@@ -395,7 +395,7 @@ class Batch68LangTest {
             205,
             Changelog.ENTRIES.count { !Changelog.supportsLanguages(it) }
         )
-        assertEquals(268, Changelog.ENTRIES.size)
+        assertEquals(269, Changelog.ENTRIES.size)
     }
 
     @Test

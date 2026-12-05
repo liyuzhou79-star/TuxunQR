@@ -574,6 +574,7 @@ fun TuxunQRApp() {
                             )
                         } else {
                         ResultScreen(
+                            uiStyle = uiStyle,
                             content = screen.content,
                             format = screen.format,
                             metadata = screen.metadata,
