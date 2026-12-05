@@ -108,12 +108,12 @@ class Batch83HistoryTest {
 
     @Test
     fun changelog252Continuous() {
-        assertEquals(252, Changelog.ENTRIES.size)
-        assertEquals("1.0.251", Changelog.ENTRIES.first().version)
+        assertEquals(253, Changelog.ENTRIES.size)
+        assertEquals("1.0.252", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.251, no gaps.
+        // v1.0.0 through v1.0.252, no gaps.
         assertEquals(
-            (0..251).map { "1.0.$it" }.toSet(),
+            (0..252).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -123,7 +123,7 @@ class Batch83HistoryTest {
         // 1099 (v1.0.250) + 4 new v1.0.251 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertEquals(1103, AppStrings.TABLE.size)
+        assertEquals(1107, AppStrings.TABLE.size)
     }
 
     @Test
@@ -162,7 +162,7 @@ class Batch83HistoryTest {
         // entry's third line (AppStrings is a Map: an identical
         // key would swallow one of the two lines).
         val third = current.sections[0].lines[2]
-        for (older in Changelog.ENTRIES.drop(1)) {
+        for (older in Changelog.ENTRIES.filter { it.version != "1.0.251" }) {
             val olderThird = older.sections[0].lines.getOrNull(2)
             assertFalse("third line collides with ${older.version}", olderThird == third)
         }
