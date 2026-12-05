@@ -117,19 +117,19 @@ class Batch77HistoryTest {
 
     @Test
     fun changelog235Continuous() {
-        assertEquals(262, Changelog.ENTRIES.size)
-        assertEquals("1.0.261", Changelog.ENTRIES.first().version)
+        assertEquals(263, Changelog.ENTRIES.size)
+        assertEquals("1.0.262", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..261).map { "1.0.$it" }.toSet(),
+            (0..262).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.260", Changelog.previous().first().version)
+        assertEquals("1.0.261", Changelog.previous().first().version)
     }
 
     @Test
     fun tableHas1035Keys() {
-        assertEquals(1143, AppStrings.TABLE.size)
+        assertEquals(1147, AppStrings.TABLE.size)
     }
 
     @Test

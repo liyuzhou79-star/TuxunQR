@@ -88,10 +88,10 @@ class Batch66AuditTest {
 
     @Test
     fun changelogContinuity() {
-        assertEquals(262, Changelog.ENTRIES.size)
-        assertEquals("1.0.261", Changelog.ENTRIES.first().version)
+        assertEquals(263, Changelog.ENTRIES.size)
+        assertEquals("1.0.262", Changelog.ENTRIES.first().version)
         assertEquals(
-            (0..261).map { "1.0.$it" }.toSet(),
+            (0..262).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
