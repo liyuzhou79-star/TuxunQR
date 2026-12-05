@@ -814,6 +814,7 @@ fun TuxunQRApp() {
                         onBack = { back() }
                     )
                     Screen.Settings -> SettingsScreen(
+                        uiStyle = uiStyle,
                         themeLabel = theme.label,
                         onBack = { back() },
                         onScanGroup = { navigate(Screen.SettingsScan) },

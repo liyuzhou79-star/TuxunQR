@@ -1,9 +1,16 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.data.LanguageLogic
-
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.tr
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,9 +43,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -65,6 +75,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SettingsScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     themeLabel: String,
     onBack: () -> Unit,
     onScanGroup: () -> Unit,
@@ -76,23 +87,111 @@ fun SettingsScreen(
     onAbout: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack) }) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-        ) {
-            GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup)
-            GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup)
-            GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup)
-            GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes)
-            GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup)
-            GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions)
-            GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
+
+    /**
+     * Classic settings hub (v1.0.268 and earlier): the Scaffold
+     * block moved out of the SettingsScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicSettingsLayout() {
+        Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack) }) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+            ) {
+                GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup)
+                GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup)
+                GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup)
+                GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes)
+                GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup)
+                GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions)
+                GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
+            }
         }
+    }
+
+    /**
+     * New settings hub (v1.0.269, Material 3 Expressive 1.5.0):
+     * the same order and content the user fixed — seven group
+     * entries, each with its icon, title, subtitle and arrow —
+     * redrawn under MaterialExpressiveTheme with the expressive
+     * motion scheme, emphasised titles, extra-large card shapes
+     * and a staggered entrance. The colour scheme is the app's
+     * own current four-theme palette, passed straight through.
+     */
+    @Composable
+    fun ExpressiveSettingsLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack) }) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveSettingsEnter(0) {
+                        GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(1) {
+                        GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(2) {
+                        GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(3) {
+                        GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(4) {
+                        GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(5) {
+                        GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions, expressive = true)
+                    }
+                    ExpressiveSettingsEnter(6) {
+                        GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true)
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveSettingsLayout()
+    } else {
+        ClassicSettingsLayout()
+    }
+}
+
+/**
+ * Staggered entrance for one settings group entry (v1.0.269):
+ * same shape as HomeScreen's ExpressiveEnter — fade in plus a
+ * short rise, 300ms, 60ms more delay per block. Runs once when
+ * the settings page opens, never on state changes.
+ */
+@Composable
+private fun ExpressiveSettingsEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
     }
 }
 
@@ -101,7 +200,8 @@ private fun GroupEntry(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    expressive: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Card(
@@ -110,13 +210,19 @@ private fun GroupEntry(
             onClick()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            headlineContent = {
+                Text(
+                    title,
+                    style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                    else MaterialTheme.typography.titleMedium
+                )
+            },
             supportingContent = { Text(subtitle) },
             leadingContent = { Icon(icon, contentDescription = null) },
             trailingContent = {
