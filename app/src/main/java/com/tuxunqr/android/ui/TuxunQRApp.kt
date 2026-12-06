@@ -692,6 +692,7 @@ fun TuxunQRApp() {
                         }
                     )
                     Screen.FeatureGuide -> FeatureGuideScreen(
+                        uiStyle = uiStyle,
                         onBack = { back() },
                         onTarget = { target ->
                             when (target) {
