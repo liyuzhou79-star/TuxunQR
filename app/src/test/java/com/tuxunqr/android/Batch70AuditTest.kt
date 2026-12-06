@@ -40,12 +40,12 @@ class Batch70AuditTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(272, Changelog.ENTRIES.size)
-        assertEquals("1.0.271", Changelog.ENTRIES.first().version)
+        assertEquals(273, Changelog.ENTRIES.size)
+        assertEquals("1.0.272", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.271, no gaps.
+        // v1.0.0 through v1.0.272, no gaps.
         assertEquals(
-            (0..271).map { "1.0.$it" }.toSet(),
+            (0..272).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -54,7 +54,7 @@ class Batch70AuditTest {
     fun tableHas954Keys() {
         // 1011 (v1.0.228) + 4 new v1.0.229 changelog lines. The
         // export-dialog fix reuses the v1.0.213 key: zero new keys.
-        assertTrue(AppStrings.TABLE.size >= 1189)
+        assertEquals(1193, AppStrings.TABLE.size)
     }
 
     @Test

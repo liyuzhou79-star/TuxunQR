@@ -48,15 +48,15 @@ class Batch76ThemeTest {
         // version): the .230 pins below are the live current
         // ones, the .230 entry's own rendering is pinned by
         // entry230RendersInThreeLanguages and stays frozen.
-        assertEquals(272, Changelog.ENTRIES.size)
-        assertEquals("1.0.271", Changelog.ENTRIES.first().version)
+        assertEquals(273, Changelog.ENTRIES.size)
+        assertEquals("1.0.272", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.271, no gaps.
+        // v1.0.0 through v1.0.272, no gaps.
         assertEquals(
-            (0..271).map { "1.0.$it" }.toSet(),
+            (0..272).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.270", Changelog.previous().first().version)
+        assertEquals("1.0.271", Changelog.previous().first().version)
     }
 
     @Test
@@ -66,7 +66,7 @@ class Batch76ThemeTest {
         // rest of the suite; the function name stays frozen per
         // the roll convention). The section title "審計" is
         // reused, as is the signature line, so neither adds a key.
-        assertTrue(AppStrings.TABLE.size >= 1189)
+        assertEquals(1193, AppStrings.TABLE.size)
     }
 
     @Test

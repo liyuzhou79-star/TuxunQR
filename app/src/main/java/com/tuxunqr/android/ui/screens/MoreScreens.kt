@@ -1,14 +1,19 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,10 +38,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -62,6 +70,7 @@ import com.tuxunqr.android.ui.components.ThemeCard
 /** 更多功能: level-1 entries into history / settings / about. */
 @Composable
 fun MoreScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     onBack: () -> Unit,
     onGuide: () -> Unit,
     onHistory: () -> Unit,
@@ -71,30 +80,124 @@ fun MoreScreen(
     onFavorites: () -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
-    Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack) }) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide)
-            MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory)
-            MoreEntry(
-                Icons.Filled.Star,
-                tr("我的收藏", lang),
-                if (favoritesCount > 0) {
-                    tr("收藏的 %s 條都在這裡", lang).format(favoritesCount)
-                } else {
-                    tr("還沒有收藏，點歷史記錄裡的星標就能收進來", lang)
-                },
-                onFavorites
-            )
-            MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings)
-            MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
+
+    /**
+     * Classic more page (v1.0.271 and earlier): the Scaffold
+     * block moved out of the MoreScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicMoreLayout() {
+        Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack) }) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide)
+                MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory)
+                MoreEntry(
+                    Icons.Filled.Star,
+                    tr("我的收藏", lang),
+                    if (favoritesCount > 0) {
+                        tr("收藏的 %s 條都在這裡", lang).format(favoritesCount)
+                    } else {
+                        tr("還沒有收藏，點歷史記錄裡的星標就能收進來", lang)
+                    },
+                    onFavorites
+                )
+                MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings)
+                MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout)
+            }
         }
+    }
+
+    /**
+     * New more page (v1.0.272, Material 3 Expressive 1.5.0):
+     * the same order and content the user fixed — five entries,
+     * each with its icon, title, subtitle and arrow — redrawn
+     * under MaterialExpressiveTheme with the expressive motion
+     * scheme, emphasised titles, extra-large card shapes and a
+     * staggered entrance. The colour scheme is the app's own
+     * current four-theme palette, passed straight through.
+     * This page has no Button / TextButton at all (the entries
+     * are Card onClick), so there is no shapes() call to make.
+     */
+    @Composable
+    fun ExpressiveMoreLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack) }) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveMoreEnter(0) {
+                        MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide, expressive = true)
+                    }
+                    ExpressiveMoreEnter(1) {
+                        MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory, expressive = true)
+                    }
+                    ExpressiveMoreEnter(2) {
+                        MoreEntry(
+                            Icons.Filled.Star,
+                            tr("我的收藏", lang),
+                            if (favoritesCount > 0) {
+                                tr("收藏的 %s 條都在這裡", lang).format(favoritesCount)
+                            } else {
+                                tr("還沒有收藏，點歷史記錄裡的星標就能收進來", lang)
+                            },
+                            onFavorites,
+                            expressive = true
+                        )
+                    }
+                    ExpressiveMoreEnter(3) {
+                        MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings, expressive = true)
+                    }
+                    ExpressiveMoreEnter(4) {
+                        MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true)
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveMoreLayout()
+    } else {
+        ClassicMoreLayout()
+    }
+}
+
+/**
+ * Staggered entrance for one more-page entry (v1.0.272):
+ * same shape as HomeScreen's ExpressiveEnter — fade in plus a
+ * short rise, 300ms, 60ms more delay per block. Runs once when
+ * the more page opens, never on state changes.
+ */
+@Composable
+private fun ExpressiveMoreEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
     }
 }
 
@@ -103,7 +206,8 @@ private fun MoreEntry(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    expressive: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Card(
@@ -112,13 +216,19 @@ private fun MoreEntry(
             onClick()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            headlineContent = {
+                Text(
+                    title,
+                    style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                    else MaterialTheme.typography.titleMedium
+                )
+            },
             supportingContent = { Text(subtitle) },
             leadingContent = { Icon(icon, contentDescription = null) },
             trailingContent = {

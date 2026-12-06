@@ -676,6 +676,7 @@ fun TuxunQRApp() {
                         )
                     }
                     Screen.More -> MoreScreen(
+                        uiStyle = uiStyle,
                         onBack = { back() },
                         onGuide = { navigate(Screen.FeatureGuide) },
                         onHistory = { navigate(Screen.History) },
