@@ -11,11 +11,10 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -79,13 +79,15 @@ private fun ExpressivePermissionsEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }
@@ -366,68 +368,70 @@ fun PermissionsSettingsScreen(
                         )
                     }
                     ExpressivePermissionsEnter(1) {
-                        entries.forEach { entry ->
-                            val permission = entry.runtimePermission
-                            if (permission == null) {
-                                ListItem(
-                                    headlineContent = { Text(entry.title) },
-                                    supportingContent = { Text(entry.description) },
-                                    trailingContent = {
-                                        Text(
-                                            entry.autoNote,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                )
-                            } else {
-                                val granted = statuses[permission] == true
-                                val declined = settings.declinedPermissions.contains(permission)
-                                ListItem(
-                                    headlineContent = { Text(entry.title) },
-                                    supportingContent = {
-                                        Text(
-                                            when {
-                                                granted -> tr("已授權。%s", lang).format(entry.description)
-                                                declined -> tr("你之前拒絕過，要用得去系統設置裡開。%s", lang).format(entry.description)
-                                                else -> tr("未授權。%s", lang).format(entry.description)
-                                            }
-                                        )
-                                    },
-                                    trailingContent = {
-                                        when (PermissionActionLogic.actionFor(granted, declined)) {
-                                            PermissionActionLogic.Action.NONE -> Text(
-                                                tr("已授權", lang),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            entries.forEach { entry ->
+                                val permission = entry.runtimePermission
+                                if (permission == null) {
+                                    ListItem(
+                                        headlineContent = { Text(entry.title) },
+                                        supportingContent = { Text(entry.description) },
+                                        trailingContent = {
+                                            Text(
+                                                entry.autoNote,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            PermissionActionLogic.Action.SETTINGS_ONLY ->
-                                                TextButton(
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    onClick = { openAppSettings() }) {
-                                                    Text(tr("去系統設置", lang))
+                                        }
+                                    )
+                                } else {
+                                    val granted = statuses[permission] == true
+                                    val declined = settings.declinedPermissions.contains(permission)
+                                    ListItem(
+                                        headlineContent = { Text(entry.title) },
+                                        supportingContent = {
+                                            Text(
+                                                when {
+                                                    granted -> tr("已授權。%s", lang).format(entry.description)
+                                                    declined -> tr("你之前拒絕過，要用得去系統設置裡開。%s", lang).format(entry.description)
+                                                    else -> tr("未授權。%s", lang).format(entry.description)
                                                 }
-                                            PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
-                                                horizontalAlignment = Alignment.End
-                                            ) {
-                                                TextButton(
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    onClick = {
-                                                    pendingPermission = permission
-                                                    launcher.launch(permission)
-                                                }) { Text(tr("去授權", lang)) }
-                                                TextButton(
-                                                    shapes = ButtonDefaults.shapes(),
-                                                    onClick = { openAppSettings() }) {
-                                                    Text(
-                                                        tr("去系統設置", lang),
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
+                                            )
+                                        },
+                                        trailingContent = {
+                                            when (PermissionActionLogic.actionFor(granted, declined)) {
+                                                PermissionActionLogic.Action.NONE -> Text(
+                                                    tr("已授權", lang),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                PermissionActionLogic.Action.SETTINGS_ONLY ->
+                                                    TextButton(
+                                                        shapes = ButtonDefaults.shapes(),
+                                                        onClick = { openAppSettings() }) {
+                                                        Text(tr("去系統設置", lang))
+                                                    }
+                                                PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
+                                                    horizontalAlignment = Alignment.End
+                                                ) {
+                                                    TextButton(
+                                                        shapes = ButtonDefaults.shapes(),
+                                                        onClick = {
+                                                        pendingPermission = permission
+                                                        launcher.launch(permission)
+                                                    }) { Text(tr("去授權", lang)) }
+                                                    TextButton(
+                                                        shapes = ButtonDefaults.shapes(),
+                                                        onClick = { openAppSettings() }) {
+                                                        Text(
+                                                            tr("去系統設置", lang),
+                                                            style = MaterialTheme.typography.labelMedium
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
