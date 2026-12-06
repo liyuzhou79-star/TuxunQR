@@ -103,6 +103,7 @@ private fun ExpressivePermissionsEnter(
  */
 @Composable
 fun PermissionIntroScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     settings: SettingsStore,
     onDone: () -> Unit
 ) {
@@ -154,72 +155,242 @@ fun PermissionIntroScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    /**
+     * Staggered entrance for one permission-intro block
+     * (v1.0.282): same look as the other M3E pages — fade in
+     * plus a short rise, 300ms, 60ms more delay per block,
+     * runs once when the permission page opens — but
+     * collapse-proof. The v1.0.274 theme page drove its
+     * entrance through AnimatedVisibility +
+     * MutableTransitionState and folded to zero height after a
+     * state change on the user's phone (.275 fix); this helper
+     * lays the content out at full size always and only
+     * animates drawing, so it can never fold. Block 0 wraps
+     * its icon, title and description in a Column first and
+     * block 1 wraps its forEach in a Column first (a Box
+     * stacks multiple children on top of each other); blocks
+     * 2 and 3 are single-child, so they need no wrap. This is
+     * a local fun inside PermissionIntroScreen, declared
+     * before the two layouts that use it — a Kotlin local fun
+     * must be declared before any lambda that references it.
+     */
+    @Composable
+    fun ExpressivePermissionIntroEnter(
+        index: Int,
+        content: @Composable () -> Unit
     ) {
-        Spacer(Modifier.height(16.dp))
-        AppIconImage(72.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(tr("先授權相機", lang), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            tr("掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。", lang),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(20.dp))
-        runtimeEntries.forEach { entry ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            progress.animateTo(1f, tween(300, delayMillis = index * 60))
+        }
+        Box(
+            modifier = Modifier.graphicsLayer {
+                alpha = progress.value
+                translationY = (1f - progress.value) * size.height.toFloat() / 4f
+            }
+        ) {
+            content()
+        }
+    }
+
+    /**
+     * Classic permission-intro page (v1.0.281 and earlier): the
+     * Column block moved out of the PermissionIntroScreen body
+     * verbatim, re-indented +4 (the old Column sat at 4 spaces
+     * in the screen body; this local layout fun sits at 4 and
+     * its Column at 8). Nothing in it changed. State and
+     * callbacks are captured from the enclosing screen body.
+     */
+    @Composable
+    fun ClassicPermissionIntroLayout() {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(16.dp))
+            AppIconImage(72.dp)
+            Spacer(Modifier.height(14.dp))
+            Text(tr("先授權相機", lang), style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr("掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。", lang),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(20.dp))
+            runtimeEntries.forEach { entry ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    ListItem(
+                        headlineContent = { Text(entry.title) },
+                        supportingContent = { Text(entry.description) },
+                        trailingContent = {
+                            val granted = statuses[entry.runtimePermission] == true
+                            Text(
+                                if (granted) tr("已授權", lang) else tr("未授權", lang),
+                                color = if (granted) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                    val missing = com.tuxunqr.android.data.FirstLaunchLogic
+                        .pendingRequests(
+                            PermissionCatalog.runtimePermissions(),
+                            statuses.filterValues { it }.keys
+                        )
+                    if (missing.isEmpty()) {
+                        finish()
+                    } else {
+                        queue = missing
+                        asking = true
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = MaterialTheme.shapes.extraLarge
             ) {
-                ListItem(
-                    headlineContent = { Text(entry.title) },
-                    supportingContent = { Text(entry.description) },
-                    trailingContent = {
-                        val granted = statuses[entry.runtimePermission] == true
+                Text(tr("授權相機", lang), style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = { finish() }) {
+                Text(tr("先跳過，進主頁", lang))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    /**
+     * New permission-intro page (v1.0.282, Material 3 Expressive
+     * 1.5.0): the same order and content the user fixed — the
+     * app icon, the "先授權相機" title, the description, the one
+     * permission card, and the grant / skip buttons — redrawn
+     * under MaterialExpressiveTheme with the expressive motion
+     * scheme, an emphasised title, the card on extraLarge, and
+     * both buttons on ButtonDefaults.shapes(), with a staggered
+     * entrance across four blocks. The colour scheme is the
+     * app's own current four-theme palette, passed straight
+     * through. The permission-queue chain, the declined list,
+     * the finish() order (permissionsIntroDone first, then
+     * onDone), and all haptics follow the old page exactly.
+     * The spacers sit outside the Enter blocks, in the outer
+     * Column, so the 24dp outer margin, the 20dp group gap,
+     * the 12dp button gap and the 16dp tail are exactly the
+     * old page's.
+     */
+    @Composable
+    fun ExpressivePermissionIntroLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ExpressivePermissionIntroEnter(0) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(Modifier.height(16.dp))
+                        AppIconImage(72.dp)
+                        Spacer(Modifier.height(14.dp))
+                        Text(tr("先授權相機", lang), style = MaterialTheme.typography.headlineMediumEmphasized)
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            if (granted) tr("已授權", lang) else tr("未授權", lang),
-                            color = if (granted) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelLarge
+                            tr("掃碼要用相機，所以先問你這一次。其他功能不用授權：從相冊挑圖走系統照片選擇器，你選哪張就只看哪張；存圖、震動、連 WiFi 都是系統自動給。不想給可以跳過，之後要用掃描時會再問你。", lang),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                )
+                }
+                Spacer(Modifier.height(20.dp))
+                ExpressivePermissionIntroEnter(1) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        runtimeEntries.forEach { entry ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            ) {
+                                ListItem(
+                                    headlineContent = { Text(entry.title) },
+                                    supportingContent = { Text(entry.description) },
+                                    trailingContent = {
+                                        val granted = statuses[entry.runtimePermission] == true
+                                        Text(
+                                            if (granted) tr("已授權", lang) else tr("未授權", lang),
+                                            color = if (granted) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                ExpressivePermissionIntroEnter(2) {
+                    Button(
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            val missing = com.tuxunqr.android.data.FirstLaunchLogic
+                                .pendingRequests(
+                                    PermissionCatalog.runtimePermissions(),
+                                    statuses.filterValues { it }.keys
+                                )
+                            if (missing.isEmpty()) {
+                                finish()
+                            } else {
+                                queue = missing
+                                asking = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(tr("授權相機", lang), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                ExpressivePermissionIntroEnter(3) {
+                    TextButton(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { finish() }
+                    ) {
+                        Text(tr("先跳過，進主頁", lang))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = {
-                com.tuxunqr.android.util.Feedback.lightTap(context)
-                val missing = com.tuxunqr.android.data.FirstLaunchLogic
-                    .pendingRequests(
-                        PermissionCatalog.runtimePermissions(),
-                        statuses.filterValues { it }.keys
-                    )
-                if (missing.isEmpty()) {
-                    finish()
-                } else {
-                    queue = missing
-                    asking = true
-                }
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = MaterialTheme.shapes.extraLarge
-        ) {
-            Text(tr("授權相機", lang), style = MaterialTheme.typography.titleMedium)
-        }
-        TextButton(onClick = { finish() }) {
-            Text(tr("先跳過，進主頁", lang))
-        }
-        Spacer(Modifier.height(16.dp))
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressivePermissionIntroLayout()
+    } else {
+        ClassicPermissionIntroLayout()
     }
 }
 

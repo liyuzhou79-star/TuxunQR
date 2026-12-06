@@ -380,6 +380,7 @@ fun TuxunQRApp() {
                         }
                     )
                     Screen.PermissionsIntro -> PermissionIntroScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         onDone = {
                             forward = true
