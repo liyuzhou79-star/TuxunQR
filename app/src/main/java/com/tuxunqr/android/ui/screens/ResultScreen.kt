@@ -1986,7 +1986,8 @@ fun ResultScreen(
                         .parse(content.url)?.host ?: content.url
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { confirmHttpOpen = false },
-                        title = { Text(tr("打開這個網址？", lang)) },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        title = { Text(tr("打開這個網址？", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                         text = {
                             Text(
                                 "$host\n\n" +
@@ -2008,7 +2009,8 @@ fun ResultScreen(
                         },
                         dismissButton = {
                             androidx.compose.material3.TextButton(
-                                onClick = { confirmHttpOpen = false }
+                                onClick = { confirmHttpOpen = false },
+                                shapes = ButtonDefaults.shapes()
                             ) { Text(tr("取消", lang)) }
                         }
                     )

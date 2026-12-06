@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -158,12 +158,12 @@ fun MultiCodePickLayer(
                 modifier = Modifier
                     .background(
                         Color.Black.copy(alpha = 0.55f),
-                        RoundedCornerShape(8.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onCancel) {
+            TextButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
                 Text(tr("取消", lang), color = Color.White)
             }
         }

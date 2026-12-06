@@ -1699,7 +1699,8 @@ fun SettingsDataScreen(
             if (confirmClear) {
                 AlertDialog(
                     onDismissRequest = { confirmClear = false },
-                    title = { Text(tr("清空全部記錄？", lang)) },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    title = { Text(tr("清空全部記錄？", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                     text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
                     confirmButton = {
                         Button(

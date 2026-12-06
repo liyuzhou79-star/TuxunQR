@@ -961,11 +961,13 @@ fun TuxunQRApp() {
             if (shareError) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { shareError = false },
+                    shape = MaterialTheme.shapes.extraLarge,
                     title = {
                         androidx.compose.material3.Text(
                             com.tuxunqr.android.data.tr(
                                 "沒找到碼", effectiveLanguage
-                            )
+                            ),
+                            style = MaterialTheme.typography.titleLargeEmphasized
                         )
                     },
                     text = {
@@ -981,7 +983,8 @@ fun TuxunQRApp() {
                     },
                     confirmButton = {
                         androidx.compose.material3.TextButton(
-                            onClick = { shareError = false }
+                            onClick = { shareError = false },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             androidx.compose.material3.Text(
                                 com.tuxunqr.android.data.tr(

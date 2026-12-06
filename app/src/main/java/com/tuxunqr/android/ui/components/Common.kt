@@ -356,7 +356,8 @@ fun NoteSection(
         var draft by remember { mutableStateOf(note) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text(tr("備註", lang)) },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text(tr("備註", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
@@ -384,7 +385,8 @@ fun NoteSection(
                         onSave(
                             com.tuxunqr.android.data.NoteLogic.normalize(draft)
                         )
-                    }
+                    },
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes()
                 ) { Text(tr("保存", lang)) }
             },
             dismissButton = {
@@ -394,11 +396,13 @@ fun NoteSection(
                             onClick = {
                                 editing = false
                                 onSave("")
-                            }
+                            },
+                            shapes = androidx.compose.material3.ButtonDefaults.shapes()
                         ) { Text(tr("清除備註", lang)) }
                     }
                     androidx.compose.material3.TextButton(
-                        onClick = { editing = false }
+                        onClick = { editing = false },
+                        shapes = androidx.compose.material3.ButtonDefaults.shapes()
                     ) { Text(tr("取消", lang)) }
                 }
             }

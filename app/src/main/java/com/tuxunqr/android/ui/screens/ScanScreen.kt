@@ -1971,7 +1971,8 @@ fun ScanScreen(
             gallerySummary?.let { summary ->
                 AlertDialog(
                     onDismissRequest = { gallerySummary = null },
-                    title = { Text(tr("導入結果", lang)) },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    title = { Text(tr("導入結果", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                     text = {
                         Column {
                             Text(
@@ -2045,7 +2046,8 @@ fun ScanScreen(
             if (confirmExit) {
                 AlertDialog(
                     onDismissRequest = { confirmExit = false },
-                    title = { Text(tr("結束連續掃描？", lang)) },
+                    shape = MaterialTheme.shapes.extraLarge,
+                    title = { Text(tr("結束連續掃描？", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                     text = { Text(tr("這一批量了 %s 件，還沒存進歷史。", lang).format(batch.size)) },
                     confirmButton = {
                         Button(
@@ -2064,8 +2066,8 @@ fun ScanScreen(
                                 dedupGate.reset()
                                 dedupSkipped = 0
                                 onBack()
-                            }) { Text(tr("放棄這批", lang)) }
-                            TextButton(onClick = { confirmExit = false }) { Text(tr("繼續掃", lang)) }
+                            }, shapes = ButtonDefaults.shapes()) { Text(tr("放棄這批", lang)) }
+                            TextButton(onClick = { confirmExit = false }, shapes = ButtonDefaults.shapes()) { Text(tr("繼續掃", lang)) }
                         }
                     }
                 )
@@ -2291,7 +2293,7 @@ private fun FrozenLayer(
                 modifier = Modifier
                     .background(
                         Color.Black.copy(alpha = 0.55f),
-                        RoundedCornerShape(8.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
@@ -2303,7 +2305,7 @@ private fun FrozenLayer(
                 modifier = Modifier
                     .background(
                         Color.Black.copy(alpha = 0.55f),
-                        RoundedCornerShape(8.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
@@ -2331,7 +2333,7 @@ private fun FrozenLayer(
                 modifier = Modifier
                     .background(
                         Color.Black.copy(alpha = 0.55f),
-                        RoundedCornerShape(8.dp)
+                        MaterialTheme.shapes.small
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
@@ -2629,21 +2631,22 @@ private fun BatchBar(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text(tr("導出本批", lang)) },
+            shape = MaterialTheme.shapes.extraLarge,
+            title = { Text(tr("導出本批", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
             text = { Text(tr("把這一批量到的 %s 條存成文件，格式、內容、時間都帶上。", lang).format(batch.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExportDialog = false
                     onExport("txt")
-                }) { Text("TXT") }
+                }, shapes = ButtonDefaults.shapes()) { Text("TXT") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         showExportDialog = false
                         onExport("csv")
-                    }) { Text("CSV") }
-                    TextButton(onClick = { showExportDialog = false }) { Text(tr("取消", lang)) }
+                    }, shapes = ButtonDefaults.shapes()) { Text("CSV") }
+                    TextButton(onClick = { showExportDialog = false }, shapes = ButtonDefaults.shapes()) { Text(tr("取消", lang)) }
                 }
             }
         )

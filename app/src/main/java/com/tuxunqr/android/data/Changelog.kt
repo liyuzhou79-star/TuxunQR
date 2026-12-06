@@ -23,6 +23,17 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.283",
+            section(
+                "M3E",
+                "M3E 第十七版：對話框與浮層按最新 M3E 打磨——15 處 AlertDialog 逐處核對，Expressive 與雙風格共用對話框形狀統一走 extraLarge、標題統一強調字階、按鈕全走 ButtonDefaults.shapes()；黑底提示條形狀改走 small token；經典版對話框、黑底看圖框、標記圓盤一律原樣",
+                "共用對話框（備註編輯、分享失敗、批量導出）與掃碼頁兩處對話框補齊形狀與標題；歷史／設置／結果頁 Expressive 對話框補齊形狀，標題已強調的不動；凍層與多碼挑選提示條改走同一 small 形狀",
+                "本版只換樣式層：形狀、標題字階、按鈕 shapes；行為、回調、文案、震動、入口一律不動；無數據遷移、不刪任何數據；其餘頁面一律不動",
+                "更新記錄 1.0.0 至本版共 284 條連續無缺號，205 條舊條目三語下一字不動；譯表 1237 條；全量測試 1980 例零回退",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.282",
             section(
                 "M3E",

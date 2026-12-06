@@ -1828,6 +1828,7 @@ fun HistoryScreen(
                 val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
                 AlertDialog(
                     onDismissRequest = { exportChoice = false },
+                    shape = MaterialTheme.shapes.extraLarge,
                     title = { Text(tr("導出歷史記錄", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
                     text = {
                         // Accessibility (v1.0.243): the three scope rows
@@ -1891,6 +1892,7 @@ fun HistoryScreen(
             if (confirmClear) {
                 AlertDialog(
                     onDismissRequest = { confirmClear = false },
+                    shape = MaterialTheme.shapes.extraLarge,
                     title = { Text(tr("清空全部記錄？", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
                     text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
                     confirmButton = {
