@@ -441,6 +441,15 @@ fun HistoryScreen(
                                     onClick = {
                                         val count = selectedIds.size
                                         onDeleteMany(selectedIds)
+                                        // A single-delete undo still
+                                        // pending for an entry in this
+                                        // batch must not outlive it: its
+                                        // snackbar promises a restore the
+                                        // bulk delete already made
+                                        // impossible (v1.0.289). Entries
+                                        // outside the batch keep their
+                                        // undo untouched.
+                                        if (pendingDelete?.id in selectedIds) pendingDelete = null
                                         selectedIds = emptySet()
                                         selectMode = false
                                         scope.launch {
@@ -1171,6 +1180,15 @@ fun HistoryScreen(
                                         onClick = {
                                             val count = selectedIds.size
                                             onDeleteMany(selectedIds)
+                                            // A single-delete undo still
+                                            // pending for an entry in this
+                                            // batch must not outlive it: its
+                                            // snackbar promises a restore the
+                                            // bulk delete already made
+                                            // impossible (v1.0.289). Entries
+                                            // outside the batch keep their
+                                            // undo untouched.
+                                            if (pendingDelete?.id in selectedIds) pendingDelete = null
                                             selectedIds = emptySet()
                                             selectMode = false
                                             scope.launch {

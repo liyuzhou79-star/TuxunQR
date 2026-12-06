@@ -24,8 +24,8 @@ android {
         applicationId = "com.tuxunqr.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 289
-        versionName = "1.0.288"
+        versionCode = 290
+        versionName = "1.0.289"
         resConfigs("en", "zh", "zh-rCN", "zh-rTW", "zh-rHK")
     }
 

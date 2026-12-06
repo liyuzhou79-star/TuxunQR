@@ -124,8 +124,19 @@ object HistoryLogic {
         // 500 times per keystroke was pure waste, and the gates
         // let the expensive detectors skip entries they provably
         // cannot hit.
-        val preparedQuery =
-            if (query.isBlank()) null else HistorySearchLogic.prepare(query, language)
+        // A query that normalises to nothing is no filter at
+        // all — not only an ASCII blank ("   ", isBlank) but
+        // also a lone full-width space (U+3000): isBlank() does
+        // not count it as whitespace, yet normalize() folds it
+        // to a plain space and trim() then empties it, so the
+        // old code built a prepared query whose normalised form
+        // was empty and matches() refused every entry. The page
+        // then showed "no matching records" for what the user
+        // typed as blank. prepare()/matches() keep their
+        // per-entry meaning; only this "filter or not" decision
+        // changes (v1.0.289).
+        val preparedQuery = HistorySearchLogic.prepare(query, language)
+            .takeIf { it.normalized.isNotEmpty() }
         val filtered = entries.filter { entry ->
             val modeOk = when (mode) {
                 Mode.ALL -> true
