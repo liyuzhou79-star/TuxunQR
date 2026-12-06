@@ -70,14 +70,14 @@ class Batch70HistoryTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(285, Changelog.ENTRIES.size)
-        assertEquals("1.0.284", Changelog.ENTRIES.first().version)
+        assertEquals(286, Changelog.ENTRIES.size)
+        assertEquals("1.0.285", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..284).map { "1.0.$it" }.toSet(),
+            (0..285).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.283", Changelog.previous().first().version)
+        assertEquals("1.0.284", Changelog.previous().first().version)
     }
 
     @Test
@@ -85,7 +85,7 @@ class Batch70HistoryTest {
         // 1011 (v1.0.228) + 4 new v1.0.229 changelog lines. The
         // export-dialog sentence swaps one table key for another
         // (net zero), so it does not move the count.
-        assertTrue(AppStrings.TABLE.size >= 1241)
+        assertEquals(1245, AppStrings.TABLE.size)
     }
 
     @Test

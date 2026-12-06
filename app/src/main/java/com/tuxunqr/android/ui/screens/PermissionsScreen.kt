@@ -522,7 +522,7 @@ fun PermissionsSettingsScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("權限", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("權限", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

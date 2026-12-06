@@ -1126,7 +1126,7 @@ fun ResultScreen(
             motionScheme = MotionScheme.expressive()
         ) {
             Scaffold(
-                topBar = { BackTopBar(tr("掃描結果", lang), onBack) },
+                topBar = { BackTopBar(tr("掃描結果", lang), onBack, expressive = true) },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 Column(
@@ -1539,7 +1539,7 @@ fun ResultScreen(
                                 Column {
                                     Text(
                                         tr("這條記錄", lang),
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(
                                             start = 16.dp, top = 16.dp, end = 16.dp
@@ -1549,6 +1549,7 @@ fun ResultScreen(
                                         com.tuxunqr.android.ui.components.PinSection(
                                             pinned = pinned,
                                             bare = true,
+                                            expressive = true,
                                             onToggle = { now ->
                                                 onPinnedChange(now)
                                                 scope.launch {
@@ -1568,6 +1569,7 @@ fun ResultScreen(
                                         com.tuxunqr.android.ui.components.NoteSection(
                                             note = note,
                                             bare = true,
+                                            expressive = true,
                                             onSave = { saved ->
                                                 onNoteChange(saved)
                                                 scope.launch {
@@ -2228,7 +2230,7 @@ private fun UnlockPane(
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    Scaffold(topBar = { BackTopBar(tr("加密內容", lang), onBack) }) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("加密內容", lang), onBack, expressive = expressive) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -2251,7 +2253,7 @@ private fun UnlockPane(
                         Spacer(Modifier.width(10.dp))
                         Text(
                             tr("這段內容加了密", lang),
-                            style = MaterialTheme.typography.titleMedium
+                            style = if (expressive) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium
                         )
                     }
                     Spacer(Modifier.height(6.dp))

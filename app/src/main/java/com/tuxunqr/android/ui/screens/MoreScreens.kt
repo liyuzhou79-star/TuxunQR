@@ -134,7 +134,7 @@ fun MoreScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("更多功能", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -416,7 +416,7 @@ fun ThemesScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("主題", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("主題", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -701,7 +701,7 @@ fun AboutScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

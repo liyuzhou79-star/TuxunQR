@@ -1146,7 +1146,7 @@ fun HistoryScreen(
             motionScheme = MotionScheme.expressive()
         ) {
             Scaffold(
-                topBar = { BackTopBar(tr("歷史記錄", lang), onBack) },
+                topBar = { BackTopBar(tr("歷史記錄", lang), onBack, expressive = true) },
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (selectMode) {
@@ -1160,7 +1160,7 @@ fun HistoryScreen(
                             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                                 Text(
                                     tr("已選 %s 條", lang).format(selectedIds.size),
-                                    style = MaterialTheme.typography.titleSmall
+                                    style = MaterialTheme.typography.titleSmallEmphasized
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -2040,7 +2040,7 @@ private fun EmptyHistory(
         Spacer(Modifier.height(12.dp))
         Text(
             if (filtered) tr("沒有符合條件的記錄", lang) else tr("還沒有記錄", lang),
-            style = MaterialTheme.typography.titleMedium
+            style = if (expressive) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium
         )
         Spacer(Modifier.height(6.dp))
         Text(

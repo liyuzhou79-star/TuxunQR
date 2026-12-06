@@ -2683,7 +2683,7 @@ private fun CameraFailedCard(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(tr("相機打不開", lang), style = MaterialTheme.typography.titleLarge)
+                Text(tr("相機打不開", lang), style = if (expressive) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     tr("相機沒能啟動（%s）。可以再試一次，或者先從相冊導入圖片識別。", lang).format(reason),
@@ -2768,7 +2768,7 @@ private fun NoPermissionContent(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(tr("需要相機權限", lang), style = MaterialTheme.typography.titleLarge)
+                Text(tr("需要相機權限", lang), style = if (expressive) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     tr("掃描要用相機對著 QR 碼。畫面只在本機識別，不上傳、不保存，放心授權。\n", lang) +

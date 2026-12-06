@@ -118,7 +118,7 @@ fun FaqScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("常見問題", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("常見問題", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

@@ -125,7 +125,7 @@ fun FeatureGuideScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("功能導覽", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("功能導覽", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

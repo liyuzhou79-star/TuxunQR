@@ -71,11 +71,11 @@ fun AppIconImage(size: Dp, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackTopBar(title: String, onBack: () -> Unit) {
+fun BackTopBar(title: String, onBack: () -> Unit, expressive: Boolean = false) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        title = { Text(title, style = if (expressive) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleLarge) },
         navigationIcon = {
             IconButton(onClick = {
                 // One wiring point gives every page's back
@@ -226,7 +226,8 @@ fun ThemeCard(
 fun PinSection(
     pinned: Boolean,
     onToggle: (Boolean) -> Unit,
-    bare: Boolean = false
+    bare: Boolean = false,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -273,7 +274,7 @@ fun PinSection(
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
+            shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
@@ -295,7 +296,8 @@ fun PinSection(
 fun NoteSection(
     note: String,
     onSave: (String) -> Unit,
-    bare: Boolean = false
+    bare: Boolean = false,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -344,7 +346,7 @@ fun NoteSection(
                 editing = true
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
+            shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )

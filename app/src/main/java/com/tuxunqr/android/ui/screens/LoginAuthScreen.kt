@@ -358,7 +358,7 @@ fun LoginAuthScreen(
             motionScheme = MotionScheme.expressive()
         ) {
             Scaffold(
-                topBar = { BackTopBar(tr("登錄授權碼", lang), onBack) },
+                topBar = { BackTopBar(tr("登錄授權碼", lang), onBack, expressive = true) },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 Column(
@@ -523,7 +523,7 @@ fun LoginAuthScreen(
                                 Column {
                                     Text(
                                         tr("這條記錄", lang),
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
                                         color = MaterialTheme.colorScheme
                                             .onSurfaceVariant,
                                         modifier = Modifier.padding(
@@ -534,6 +534,7 @@ fun LoginAuthScreen(
                                         com.tuxunqr.android.ui.components.PinSection(
                                             pinned = pinned,
                                             bare = true,
+                                            expressive = true,
                                             onToggle = { now ->
                                                 onPinnedChange(now)
                                                 scope.launch {
@@ -553,6 +554,7 @@ fun LoginAuthScreen(
                                         com.tuxunqr.android.ui.components.NoteSection(
                                             note = note,
                                             bare = true,
+                                            expressive = true,
                                             onSave = { saved ->
                                                 onNoteChange(saved)
                                                 scope.launch {

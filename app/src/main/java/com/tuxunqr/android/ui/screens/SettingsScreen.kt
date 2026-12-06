@@ -132,7 +132,7 @@ fun SettingsScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("設置", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -493,7 +493,7 @@ fun SettingsScanScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("掃描", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("掃描", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -729,7 +729,7 @@ fun SettingsScanHabitsScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("掃描習慣", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("掃描習慣", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -886,7 +886,7 @@ fun SettingsCreateScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("製作", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("製作", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1110,7 +1110,7 @@ fun SettingsGeneralScreen(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
         ) {
-            Scaffold(topBar = { BackTopBar(tr("通用", lang), onBack) }) { padding ->
+            Scaffold(topBar = { BackTopBar(tr("通用", lang), onBack, expressive = true) }) { padding ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1497,7 +1497,7 @@ fun SettingsDataScreen(
             motionScheme = MotionScheme.expressive()
         ) {
             Scaffold(
-                topBar = { BackTopBar(tr("數據", lang), onBack) },
+                topBar = { BackTopBar(tr("數據", lang), onBack, expressive = true) },
                 snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }
             ) { padding ->
                 Column(

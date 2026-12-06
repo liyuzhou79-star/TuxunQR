@@ -1685,7 +1685,7 @@ fun CreateScreen(
             motionScheme = MotionScheme.expressive()
         ) {
             Scaffold(
-                topBar = { BackTopBar(tr("製作QR", lang), onBack) },
+                topBar = { BackTopBar(tr("製作QR", lang), onBack, expressive = true) },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 // The page body is built as two sections so wide windows
@@ -3465,7 +3465,8 @@ fun QrViewScreen(
                             isBarcode -> tr("查看條碼", lang)
                             else -> tr("查看 QR 碼", lang)
                         },
-                        onBack
+                        onBack,
+                        expressive = true
                     )
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
@@ -3518,6 +3519,7 @@ fun QrViewScreen(
                         ExpressiveQrViewEnter(3) {
                             com.tuxunqr.android.ui.components.PinSection(
                                 pinned = pinned,
+                                expressive = true,
                                 onToggle = { now ->
                                     onPinnedChange(now)
                                     scope.launch {
@@ -3536,6 +3538,7 @@ fun QrViewScreen(
                         ExpressiveQrViewEnter(4) {
                             com.tuxunqr.android.ui.components.NoteSection(
                                 note = note,
+                                expressive = true,
                                 onSave = { saved ->
                                     onNoteChange(saved)
                                     scope.launch {
