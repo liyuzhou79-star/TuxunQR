@@ -7,12 +7,9 @@ import com.tuxunqr.android.data.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -87,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1922,23 +1920,32 @@ fun HistoryScreen(
 }
 
 /**
- * Staggered entrance for one history block (v1.0.270): same
- * shape as SettingsScreen's ExpressiveSettingsEnter — fade in
- * plus a short rise, 300ms, 60ms more delay per block. Runs
- * once when the history page opens, never on state changes.
+ * Staggered entrance for one history block (v1.0.270, reworked
+ * v1.0.279 for the collapse): same look as before — fade in plus
+ * a short rise, 300ms, 60ms more delay per block, runs once when
+ * the history page opens — but collapse-proof. The v1.0.270
+ * version drove the entrance through AnimatedVisibility +
+ * MutableTransitionState, which folds to zero height after a state
+ * change (.274 theme-page lesson, .275 fix). This version lays the
+ * content out at full size always and only animates drawing: an
+ * Animatable progress drives alpha and a graphicsLayer rise, so
+ * even if the animation re-runs the layout can only fade in again,
+ * never collapse.
  */
 @Composable
 private fun ExpressiveHistoryEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }

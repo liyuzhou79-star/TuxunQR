@@ -9,17 +9,16 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +48,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -519,22 +518,32 @@ private fun rememberExpressivePressScale(
 }
 
 /**
- * One staggered entrance block for the expressive home page:
- * fades and slides up once when the home page appears, each
- * block 60ms after the previous one.
+ * One staggered entrance block for the expressive home page
+ * (reworked v1.0.279 for the collapse): same look as before —
+ * fade in plus a short rise, 300ms, 60ms more delay per block,
+ * runs once when the home page appears — but collapse-proof.
+ * The old version drove the entrance through AnimatedVisibility
+ * + MutableTransitionState, which folds to zero height after a
+ * state change (.274 theme-page lesson, .275 fix). This version
+ * lays the content out at full size always and only animates
+ * drawing: an Animatable progress drives alpha and a
+ * graphicsLayer rise, so even if the animation re-runs the layout
+ * can only fade in again, never collapse.
  */
 @Composable
 private fun ExpressiveEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }

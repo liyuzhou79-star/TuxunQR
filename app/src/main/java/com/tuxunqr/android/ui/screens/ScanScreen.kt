@@ -27,13 +27,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -2342,10 +2340,18 @@ private fun FrozenLayer(
 }
 
 /**
- * One staggered entrance block for the expressive scan page:
- * fades and slides up once when the scan page appears, each
- * block 60ms after the previous one. The camera preview itself
- * is never wrapped — it must appear instantly.
+ * One staggered entrance block for the expressive scan page
+ * (reworked v1.0.279 for the collapse): same look as before —
+ * fade in plus a short rise, 300ms, 60ms more delay per block,
+ * runs once when the scan page appears — but collapse-proof.
+ * The old version drove the entrance through AnimatedVisibility
+ * + MutableTransitionState, which folds to zero height after a
+ * state change (.274 theme-page lesson, .275 fix). This version
+ * lays the content out at full size always and only animates
+ * drawing: an Animatable progress drives alpha and a
+ * graphicsLayer rise, so even if the animation re-runs the layout
+ * can only fade in again, never collapse. The camera preview
+ * itself is never wrapped — it must appear instantly.
  */
 @Composable
 private fun ExpressiveScanEnter(
@@ -2353,14 +2359,15 @@ private fun ExpressiveScanEnter(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        modifier = modifier,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }

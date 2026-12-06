@@ -5,12 +5,10 @@ package com.tuxunqr.android.ui.screens
 import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.data.tr
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -1867,72 +1866,97 @@ fun ResultScreen(
                     }
                     ExpressiveResultEnter(10) {
                     if (showRecreate && recreateBitmap != null) {
-                            Spacer(Modifier.height(12.dp))
-                            ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
-                            if (com.tuxunqr.android.qr.ImageSizeLogic
-                                    .isOneDimensional(recreateFormat)
-                            ) {
-                                BarcodeHeightRow(
-                                    tier = barcodeHeight,
-                                    onSelect = { tier ->
-                                        barcodeHeight = tier
-                                        val fmt = recreateFormat ?: return@BarcodeHeightRow
-                                        scope.launch {
-                                            val bmp = kotlinx.coroutines.withContext(
-                                                kotlinx.coroutines.Dispatchers.IO
-                                            ) {
-                                                com.tuxunqr.android.util.CodeRender.render(
-                                                    content.raw, fmt, heightTier = tier
-                                                )
-                                            }
-                                            if (bmp != null) recreateBitmap = bmp
-                                        }
-                                    }
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        val bmp = recreateBitmap
-                                            ?: return@FilledTonalButton
-                                        val fileName = com.tuxunqr.android.util.FileNames
-                                            .codeImageFileName(System.currentTimeMillis())
-                                        when (
-                                            val result = Actions.saveBitmapToDownloads(
-                                                context,
-                                                com.tuxunqr.android.util.CodeRender
-                                                    .exitBitmap(
-                                                        bmp,
-                                                        recreateFormat ?: "QR_CODE",
-                                                        com.tuxunqr.android.qr
-                                                            .ImageSizeLogic.DEFAULT_SIZE,
-                                                        barcodeHeight
-                                                    ),
-                                                fileName
-                                            , lang)
-                                        ) {
-                                            is Actions.SaveImageResult.Ok ->
-                                                scope.launch {
-                                                    snackbar.showSnackbar(
-                                                        tr("已保存到下載目錄：%s", lang).format(result.fileName)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(12.dp))
+                                ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
+                                if (com.tuxunqr.android.qr.ImageSizeLogic
+                                        .isOneDimensional(recreateFormat)
+                                ) {
+                                    BarcodeHeightRow(
+                                        tier = barcodeHeight,
+                                        onSelect = { tier ->
+                                            barcodeHeight = tier
+                                            val fmt = recreateFormat ?: return@BarcodeHeightRow
+                                            scope.launch {
+                                                val bmp = kotlinx.coroutines.withContext(
+                                                    kotlinx.coroutines.Dispatchers.IO
+                                                ) {
+                                                    com.tuxunqr.android.util.CodeRender.render(
+                                                        content.raw, fmt, heightTier = tier
                                                     )
                                                 }
-                                            is Actions.SaveImageResult.Failed ->
-                                                scope.launch {
-                                                    com.tuxunqr.android.util.Feedback
-                                                        .error(context)
-                                                    snackbar.showSnackbar(result.reason)
-                                                }
+                                                if (bmp != null) recreateBitmap = bmp
+                                            }
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                                    shapes = ButtonDefaults.shapes()
-                                ) { Text(tr("保存同款碼", lang)) }
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val bmp = recreateBitmap
+                                                ?: return@FilledTonalButton
+                                            val fileName = com.tuxunqr.android.util.FileNames
+                                                .codeImageFileName(System.currentTimeMillis())
+                                            when (
+                                                val result = Actions.saveBitmapToDownloads(
+                                                    context,
+                                                    com.tuxunqr.android.util.CodeRender
+                                                        .exitBitmap(
+                                                            bmp,
+                                                            recreateFormat ?: "QR_CODE",
+                                                            com.tuxunqr.android.qr
+                                                                .ImageSizeLogic.DEFAULT_SIZE,
+                                                            barcodeHeight
+                                                        ),
+                                                    fileName
+                                                , lang)
+                                            ) {
+                                                is Actions.SaveImageResult.Ok ->
+                                                    scope.launch {
+                                                        snackbar.showSnackbar(
+                                                            tr("已保存到下載目錄：%s", lang).format(result.fileName)
+                                                        )
+                                                    }
+                                                is Actions.SaveImageResult.Failed ->
+                                                    scope.launch {
+                                                        com.tuxunqr.android.util.Feedback
+                                                            .error(context)
+                                                        snackbar.showSnackbar(result.reason)
+                                                    }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                        shapes = ButtonDefaults.shapes()
+                                    ) { Text(tr("保存同款碼", lang)) }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val bmp = recreateBitmap
+                                                ?: return@FilledTonalButton
+                                            if (!Actions.shareBitmap(
+                                                    context,
+                                                    com.tuxunqr.android.util.CodeRender
+                                                        .exitBitmap(
+                                                            bmp,
+                                                            recreateFormat ?: "QR_CODE",
+                                                            com.tuxunqr.android.qr
+                                                                .ImageSizeLogic.DEFAULT_SIZE,
+                                                            barcodeHeight
+                                                        )
+                                                , lang)
+                                            ) {
+                                                scope.launch {
+                                                    snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                        shapes = ButtonDefaults.shapes()
+                                    ) { Text(tr("分享同款碼", lang)) }
+                                }
                                 FilledTonalButton(
                                     onClick = {
-                                        val bmp = recreateBitmap
-                                            ?: return@FilledTonalButton
-                                        if (!Actions.shareBitmap(
+                                        val bmp = recreateBitmap ?: return@FilledTonalButton
+                                        if (!com.tuxunqr.android.util.CodePrint.print(
                                                 context,
                                                 com.tuxunqr.android.util.CodeRender
                                                     .exitBitmap(
@@ -1945,37 +1969,14 @@ fun ResultScreen(
                                             , lang)
                                         ) {
                                             scope.launch {
-                                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                                snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                                             }
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                                     shapes = ButtonDefaults.shapes()
-                                ) { Text(tr("分享同款碼", lang)) }
+                                ) { Text(tr("打印同款碼", lang)) }
                             }
-                            FilledTonalButton(
-                                onClick = {
-                                    val bmp = recreateBitmap ?: return@FilledTonalButton
-                                    if (!com.tuxunqr.android.util.CodePrint.print(
-                                            context,
-                                            com.tuxunqr.android.util.CodeRender
-                                                .exitBitmap(
-                                                    bmp,
-                                                    recreateFormat ?: "QR_CODE",
-                                                    com.tuxunqr.android.qr
-                                                        .ImageSizeLogic.DEFAULT_SIZE,
-                                                    barcodeHeight
-                                                )
-                                        , lang)
-                                    ) {
-                                        scope.launch {
-                                            snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                                shapes = ButtonDefaults.shapes()
-                            ) { Text(tr("打印同款碼", lang)) }
                         }
                     }
                     Spacer(Modifier.height(24.dp))
@@ -2025,9 +2026,17 @@ fun ResultScreen(
 
 
 /**
- * One staggered entrance block for the expressive result page:
- * fades and slides up once when the result page appears, each
- * block 60ms after the previous one. Same shape as the home
+ * One staggered entrance block for the expressive result page
+ * (reworked v1.0.279 for the collapse): same look as before —
+ * fade in plus a short rise, 300ms, 60ms more delay per block,
+ * runs once when the result page appears — but collapse-proof.
+ * The old version drove the entrance through AnimatedVisibility
+ * + MutableTransitionState, which folds to zero height after a
+ * state change (.274 theme-page lesson, .275 fix). This version
+ * lays the content out at full size always and only animates
+ * drawing: an Animatable progress drives alpha and a
+ * graphicsLayer rise, so even if the animation re-runs the layout
+ * can only fade in again, never collapse. Same shape as the home
  * (.266) and scan (.267) pages.
  */
 @Composable
@@ -2035,13 +2044,15 @@ private fun ExpressiveResultEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }

@@ -12,15 +12,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -65,6 +65,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1721,124 +1722,130 @@ fun CreateScreen(
                     }
                     ExpressiveCreateEnter(1) {
                         if (batchSupported) {
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
-                                    Text(
-                                        tr("每行一個內容，一次生成多個", lang),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            tr("每行一個內容，一次生成多個", lang),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = batchMode,
+                                        // Accessibility (v1.0.219): this row is not
+                                        // clickable, so an unnamed switch would
+                                        // announce bare "switch" — name it like the
+                                        // v1.0.118 switches.
+                                        modifier = Modifier.semantics {
+                                            contentDescription = tr("批量生成", lang)
+                                        },
+                                        onCheckedChange = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            batchMode = it
+                                            clearBatchResults()
+                                            formError = null
+                                        }
                                     )
                                 }
-                                Switch(
-                                    checked = batchMode,
-                                    // Accessibility (v1.0.219): this row is not
-                                    // clickable, so an unnamed switch would
-                                    // announce bare "switch" — name it like the
-                                    // v1.0.118 switches.
-                                    modifier = Modifier.semantics {
-                                        contentDescription = tr("批量生成", lang)
-                                    },
-                                    onCheckedChange = {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        batchMode = it
-                                        clearBatchResults()
-                                        formError = null
-                                    }
-                                )
                             }
                         }
                     }
                     ExpressiveCreateEnter(2) {
                         if (batchMode && batchSupported) {
-                            Spacer(Modifier.height(12.dp))
-                            FilledTonalButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    batchImportLauncher.launch(arrayOf("text/plain"))
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(tr("從文件導入", lang)) }
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(12.dp))
+                                FilledTonalButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        batchImportLauncher.launch(arrayOf("text/plain"))
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(tr("從文件導入", lang)) }
+                            }
                         }
                     }
                     ExpressiveCreateEnter(3) {
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmallEmphasized)
-                            Spacer(Modifier.weight(1f))
-                            androidx.compose.material3.TextButton(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = {
-                                    // The encrypted type never templates
-                                    // (v1.0.107): its fields are not in the
-                                    // draft at all, so a saved template would
-                                    // restore an empty form and lie about it.
-                                    if (type == CreateType.SECRET) {
-                                        scope.launch {
-                                            snackbar.showSnackbar(
-                                                tr("加密文字不存模板：內容和密碼都不落盤", lang)
-                                            )
-                                        }
-                                    } else {
-                                        onSaveTemplate(snapshotDraft())
-                                        scope.launch {
-                                            snackbar.showSnackbar(tr("已存為模板", lang))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Spacer(Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmallEmphasized)
+                                Spacer(Modifier.weight(1f))
+                                androidx.compose.material3.TextButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = {
+                                        // The encrypted type never templates
+                                        // (v1.0.107): its fields are not in the
+                                        // draft at all, so a saved template would
+                                        // restore an empty form and lie about it.
+                                        if (type == CreateType.SECRET) {
+                                            scope.launch {
+                                                snackbar.showSnackbar(
+                                                    tr("加密文字不存模板：內容和密碼都不落盤", lang)
+                                                )
+                                            }
+                                        } else {
+                                            onSaveTemplate(snapshotDraft())
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已存為模板", lang))
+                                            }
                                         }
                                     }
-                                }
-                            ) { Text(tr("存為模板", lang)) }
-                        }
-                        if (templates.isEmpty()) {
-                            Text(
-                                tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(templates, key = { it.id }) { template ->
-                                    Card(
-                                        onClick = {
-                                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                                            applyDraft(template.draft)
-                                            scope.launch {
-                                                snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
-                                            }
-                                        },
-                                        shape = MaterialTheme.shapes.extraLarge,
-                                        colors = CardDefaults.cardColors(
-                                            containerColor =
-                                                MaterialTheme.colorScheme.surfaceContainerLow
-                                        )
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                template.name,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                modifier = Modifier.padding(
-                                                    start = 12.dp, top = 8.dp, bottom = 8.dp
-                                                )
+                                ) { Text(tr("存為模板", lang)) }
+                            }
+                            if (templates.isEmpty()) {
+                                Text(
+                                    tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(templates, key = { it.id }) { template ->
+                                        Card(
+                                            onClick = {
+                                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                                applyDraft(template.draft)
+                                                scope.launch {
+                                                    snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
+                                                }
+                                            },
+                                            shape = MaterialTheme.shapes.extraLarge,
+                                            colors = CardDefaults.cardColors(
+                                                containerColor =
+                                                    MaterialTheme.colorScheme.surfaceContainerLow
                                             )
-                                            androidx.compose.material3.IconButton(
-                                                onClick = {
-                                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                                    onDeleteTemplate(template.id)
-                                                },
-                                                modifier = Modifier.size(36.dp)
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Filled.Close,
-                                                    contentDescription = tr("刪除模板「%s」", lang).format(template.name),
-                                                    modifier = Modifier.size(18.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    template.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    modifier = Modifier.padding(
+                                                        start = 12.dp, top = 8.dp, bottom = 8.dp
+                                                    )
                                                 )
+                                                androidx.compose.material3.IconButton(
+                                                    onClick = {
+                                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                                        onDeleteTemplate(template.id)
+                                                    },
+                                                    modifier = Modifier.size(36.dp)
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Filled.Close,
+                                                        contentDescription = tr("刪除模板「%s」", lang).format(template.name),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -2096,41 +2103,45 @@ fun CreateScreen(
 
                     ExpressiveCreateEnter(5) {
                         if (formError != null) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                formError!!,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    formError!!,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
 
                     ExpressiveCreateEnter(6) {
                         if (capacityEstimate != null) {
-                            Spacer(Modifier.height(12.dp))
                             val estimate = capacityEstimate
-                            Text(
-                                when (estimate.status) {
-                                    com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
-                                        tr("內容超出這張碼的容量上限（最多約 ", lang) +
-                                            "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
-                                            tr(" 字節），刪短一點再試", lang)
-                                    com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
-                                        tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
-                                            tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
-                                    else ->
-                                        tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
-                                            tr("（%s 級糾錯）", lang).format(ecChoice)
-                                },
-                                color = when (estimate.status) {
-                                    com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
-                                        MaterialTheme.colorScheme.error
-                                    com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
-                                        MaterialTheme.colorScheme.tertiary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    when (estimate.status) {
+                                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                            tr("內容超出這張碼的容量上限（最多約 ", lang) +
+                                                "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
+                                                tr(" 字節），刪短一點再試", lang)
+                                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                                tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
+                                        else ->
+                                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                                tr("（%s 級糾錯）", lang).format(ecChoice)
+                                    },
+                                    color = when (estimate.status) {
+                                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                            MaterialTheme.colorScheme.error
+                                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                            MaterialTheme.colorScheme.tertiary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                     ExpressiveCreateEnter(7) {
@@ -2140,17 +2151,19 @@ fun CreateScreen(
                             val limit = com.tuxunqr.android.qr.CapacityLogic
                                 .barcodeLimit(barcodeFormat)
                             if (limit != null) {
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
-                                        tr(" 字，這種條碼上限 %s 字", lang).format(limit),
-                                    color = if (barcodeOverLimit) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
+                                            tr(" 字，這種條碼上限 %s 字", lang).format(limit),
+                                        color = if (barcodeOverLimit) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
@@ -2367,7 +2380,6 @@ fun CreateScreen(
                     val planned = batchResults
                     ExpressiveCreateEnter(11) {
                         if (planned != null) {
-                            Spacer(Modifier.height(24.dp))
                             // Render this batch in the format it was planned
                             // with (v1.0.93 snapshot), never the dropdown's
                             // current value. The fallback only covers the
@@ -2405,133 +2417,138 @@ fun CreateScreen(
                                     }
                                 }
                             }
-                            Text(
-                                tr("生成了 %s 個", lang).format(okCount) +
-                                    if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
-                                style = MaterialTheme.typography.titleMediumEmphasized
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
-                            if (type == CreateType.BARCODE) {
-                                Spacer(Modifier.height(12.dp))
-                                BarcodeHeightRow(
-                                    tier = barcodeHeight,
-                                    onSelect = { barcodeHeight = it }, expressive = true
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(24.dp))
+                                Text(
+                                    tr("生成了 %s 個", lang).format(okCount) +
+                                        if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
+                                    style = MaterialTheme.typography.titleMediumEmphasized
                                 )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    val format = resultFormat
-                                    savingAll = true
-                                    scope.launch {
-                                        val message = kotlinx.coroutines.withContext(
-                                            kotlinx.coroutines.Dispatchers.IO
-                                        ) {
-                                            var saved = 0
-                                            var failed = 0
-                                            var index = 0
-                                            val now = System.currentTimeMillis()
-                                            planned.forEachIndexed { planIndex, item ->
-                                                if (item !is com.tuxunqr.android.qr
-                                                        .BatchGenerateLogic.Planned.Ok
-                                                ) {
-                                                    return@forEachIndexed
-                                                }
-                                                // The batch's one render
-                                                // pass (v1.0.159), not a
-                                                // fresh encode per item.
-                                                val bmp = batchBitmaps[planIndex]
-                                                val ok = bmp != null && Actions
-                                                    .saveBitmapToDownloads(
-                                                        context,
-                                                        com.tuxunqr.android.util.CodeRender
-                                                            .exitBitmap(
-                                                                bmp, format, saveSize,
-                                                                barcodeHeight
-                                                            ),
-                                                        FileNames.codeImageFileName(now, index)
-                                                    , lang) is Actions.SaveImageResult.Ok
-                                                if (ok) saved++ else failed++
-                                                index++
-                                            }
-                                            if (failed == 0) {
-                                                tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
-                                            } else {
-                                                tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
-                                            }
-                                        }
-                                        savingAll = false
-                                        snackbar.showSnackbar(message)
+                                Spacer(Modifier.height(12.dp))
+                                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
+                                if (type == CreateType.BARCODE) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Spacer(Modifier.height(12.dp))
+                                        BarcodeHeightRow(
+                                            tier = barcodeHeight,
+                                            onSelect = { barcodeHeight = it }, expressive = true
+                                        )
                                     }
-                                },
-                                enabled = okCount > 0 && !savingAll,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                shapes = ButtonDefaults.shapes()
-                            ) {
-                                Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    val format = resultFormat
-                                    sharingAll = true
-                                    scope.launch {
-                                        // Same exit channel as save-all
-                                        // (the batch's one render pass +
-                                        // exitBitmap, v1.0.159); batch images
-                                        // carry no caption, same as batch saves.
-                                        // All-or-nothing exactly as before: a
-                                        // single failed render fails the share.
-                                        val shared = kotlinx.coroutines.withContext(
-                                            kotlinx.coroutines.Dispatchers.IO
-                                        ) {
-                                            val rendered = planned.mapIndexedNotNull { index, item ->
-                                                if (item is com.tuxunqr.android.qr
-                                                        .BatchGenerateLogic.Planned.Ok
-                                                ) {
-                                                    batchBitmaps[index]
-                                                } else {
-                                                    null
-                                                }
-                                            }
-                                            rendered.size == okCount &&
-                                                Actions.shareBitmaps(
-                                                    context,
-                                                    rendered.map { bmp ->
-                                                        com.tuxunqr.android.util.CodeRender
-                                                            .exitBitmap(
-                                                                bmp, format, saveSize,
-                                                                barcodeHeight
-                                                            )
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        val format = resultFormat
+                                        savingAll = true
+                                        scope.launch {
+                                            val message = kotlinx.coroutines.withContext(
+                                                kotlinx.coroutines.Dispatchers.IO
+                                            ) {
+                                                var saved = 0
+                                                var failed = 0
+                                                var index = 0
+                                                val now = System.currentTimeMillis()
+                                                planned.forEachIndexed { planIndex, item ->
+                                                    if (item !is com.tuxunqr.android.qr
+                                                            .BatchGenerateLogic.Planned.Ok
+                                                    ) {
+                                                        return@forEachIndexed
                                                     }
-                                                , lang)
+                                                    // The batch's one render
+                                                    // pass (v1.0.159), not a
+                                                    // fresh encode per item.
+                                                    val bmp = batchBitmaps[planIndex]
+                                                    val ok = bmp != null && Actions
+                                                        .saveBitmapToDownloads(
+                                                            context,
+                                                            com.tuxunqr.android.util.CodeRender
+                                                                .exitBitmap(
+                                                                    bmp, format, saveSize,
+                                                                    barcodeHeight
+                                                                ),
+                                                            FileNames.codeImageFileName(now, index)
+                                                        , lang) is Actions.SaveImageResult.Ok
+                                                    if (ok) saved++ else failed++
+                                                    index++
+                                                }
+                                                if (failed == 0) {
+                                                    tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
+                                                } else {
+                                                    tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
+                                                }
+                                            }
+                                            savingAll = false
+                                            snackbar.showSnackbar(message)
                                         }
-                                        sharingAll = false
-                                        if (!shared) {
-                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                    },
+                                    enabled = okCount > 0 && !savingAll,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) {
+                                    Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Button(
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        val format = resultFormat
+                                        sharingAll = true
+                                        scope.launch {
+                                            // Same exit channel as save-all
+                                            // (the batch's one render pass +
+                                            // exitBitmap, v1.0.159); batch images
+                                            // carry no caption, same as batch saves.
+                                            // All-or-nothing exactly as before: a
+                                            // single failed render fails the share.
+                                            val shared = kotlinx.coroutines.withContext(
+                                                kotlinx.coroutines.Dispatchers.IO
+                                            ) {
+                                                val rendered = planned.mapIndexedNotNull { index, item ->
+                                                    if (item is com.tuxunqr.android.qr
+                                                            .BatchGenerateLogic.Planned.Ok
+                                                    ) {
+                                                        batchBitmaps[index]
+                                                    } else {
+                                                        null
+                                                    }
+                                                }
+                                                rendered.size == okCount &&
+                                                    Actions.shareBitmaps(
+                                                        context,
+                                                        rendered.map { bmp ->
+                                                            com.tuxunqr.android.util.CodeRender
+                                                                .exitBitmap(
+                                                                    bmp, format, saveSize,
+                                                                    barcodeHeight
+                                                                )
+                                                        }
+                                                    , lang)
+                                            }
+                                            sharingAll = false
+                                            if (!shared) {
+                                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                            }
                                         }
+                                    },
+                                    enabled = com.tuxunqr.android.qr.BatchShareLogic
+                                        .canShare(okCount) && !sharingAll && !savingAll,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) {
+                                    Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    planned.forEachIndexed { index, item ->
+                                        BatchResultCard(
+                                            item = item,
+                                            bitmap = batchBitmaps[index],
+                                            format = resultFormat,
+                                            saveSize = saveSize,
+                                            barcodeHeight = barcodeHeight, expressive = true
+                                        )
                                     }
-                                },
-                                enabled = com.tuxunqr.android.qr.BatchShareLogic
-                                    .canShare(okCount) && !sharingAll && !savingAll,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                shapes = ButtonDefaults.shapes()
-                            ) {
-                                Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
-                            }
-                            Spacer(Modifier.height(16.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                planned.forEachIndexed { index, item ->
-                                    BatchResultCard(
-                                        item = item,
-                                        bitmap = batchBitmaps[index],
-                                        format = resultFormat,
-                                        saveSize = saveSize,
-                                        barcodeHeight = barcodeHeight, expressive = true
-                                    )
                                 }
                             }
                         }
@@ -2580,23 +2597,32 @@ fun CreateScreen(
 }
 
 /**
- * Staggered entrance for one create block (v1.0.271): same
- * shape as HistoryScreen's ExpressiveHistoryEnter — fade in
- * plus a short rise, 300ms, 60ms more delay per block. Runs
- * once when the create page opens, never on state changes.
+ * Staggered entrance for one create block (v1.0.271, reworked
+ * v1.0.279 for the collapse): same look as before — fade in plus
+ * a short rise, 300ms, 60ms more delay per block, runs once when
+ * the create page opens — but collapse-proof. The v1.0.271 version
+ * drove the entrance through AnimatedVisibility +
+ * MutableTransitionState, which folds to zero height after a state
+ * change (.274 theme-page lesson, .275 fix). This version lays the
+ * content out at full size always and only animates drawing: an
+ * Animatable progress drives alpha and a graphicsLayer rise, so
+ * even if the animation re-runs the layout can only fade in again,
+ * never collapse.
  */
 @Composable
 private fun ExpressiveCreateEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }
