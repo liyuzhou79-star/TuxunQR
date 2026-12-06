@@ -719,6 +719,7 @@ fun TuxunQRApp() {
                             HistoryNavBus.todayRequest.consume()
                         }
                         HistoryScreen(
+                        uiStyle = uiStyle,
                         initialFavoritesOnly = favoritesSeed,
                         initialTodayOnly = todaySeed,
                         entries = history,

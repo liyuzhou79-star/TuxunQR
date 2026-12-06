@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.ui.LocalAppLanguage
@@ -7,6 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -50,7 +56,9 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -59,6 +67,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -85,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.HistoryEntry
 import com.tuxunqr.android.data.HistoryExport
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.components.BackTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,6 +122,7 @@ private enum class HistoryFilter(val label: String) {
  */
 @Composable
 fun HistoryScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     entries: List<HistoryEntry>,
     onImportBackup: (List<HistoryEntry>) -> Int,
     backupSettings: com.tuxunqr.android.data.SettingsSnapshot,
@@ -399,725 +411,1545 @@ fun HistoryScreen(
         }
     }
 
-    Scaffold(
-        topBar = { BackTopBar(tr("歷史記錄", lang), onBack) },
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (selectMode) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(
-                            tr("已選 %s 條", lang).format(selectedIds.size),
-                            style = MaterialTheme.typography.titleSmall
+    /**
+     * Classic history page (v1.0.269 and earlier): the Scaffold
+     * block moved out of the HistoryScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicHistoryLayout() {
+        Scaffold(
+            topBar = { BackTopBar(tr("歷史記錄", lang), onBack) },
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (selectMode) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    val count = selectedIds.size
-                                    onDeleteMany(selectedIds)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("已刪除 %s 條記錄", lang).format(count))
-                                    }
-                                },
-                                enabled = selectedIds.isNotEmpty()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(
+                                tr("已選 %s 條", lang).format(selectedIds.size),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    tr("批量刪除", lang),
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                TextButton(
+                                    onClick = {
+                                        val count = selectedIds.size
+                                        onDeleteMany(selectedIds)
+                                        selectedIds = emptySet()
+                                        selectMode = false
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已刪除 %s 條記錄", lang).format(count))
+                                        }
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) {
+                                    Text(
+                                        tr("批量刪除", lang),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        // Opens the export dialog with
+                                        // the SELECTED scope preselected;
+                                        // exporting is read-only, so the
+                                        // selection survives it (v1.0.96).
+                                        exportScope = HistoryExport.ExportScope.SELECTED
+                                        exportChoice = true
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) { Text(tr("導出所選", lang)) }
+                                TextButton(onClick = {
+                                    selectMode = false
+                                    selectedIds = emptySet()
+                                }) { Text(tr("退出多選", lang)) }
                             }
-                            TextButton(
-                                onClick = {
-                                    // Opens the export dialog with
-                                    // the SELECTED scope preselected;
-                                    // exporting is read-only, so the
-                                    // selection survives it (v1.0.96).
-                                    exportScope = HistoryExport.ExportScope.SELECTED
-                                    exportChoice = true
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) { Text(tr("導出所選", lang)) }
-                            TextButton(onClick = {
-                                selectMode = false
-                                selectedIds = emptySet()
-                            }) { Text(tr("退出多選", lang)) }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    onSetFavoriteMany(selectedIds, true)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) { Text(tr("批量收藏", lang)) }
-                            TextButton(
-                                onClick = {
-                                    onSetFavoriteMany(selectedIds, false)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) { Text(tr("取消收藏", lang)) }
-                            TextButton(
-                                onClick = {
-                                    onSetPinnedMany(selectedIds, true)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) { Text(tr("批量置頂", lang)) }
-                            TextButton(
-                                onClick = {
-                                    onSetPinnedMany(selectedIds, false)
-                                    selectedIds = emptySet()
-                                    selectMode = false
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) { Text(tr("取消置頂", lang)) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        onSetFavoriteMany(selectedIds, true)
+                                        selectedIds = emptySet()
+                                        selectMode = false
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) { Text(tr("批量收藏", lang)) }
+                                TextButton(
+                                    onClick = {
+                                        onSetFavoriteMany(selectedIds, false)
+                                        selectedIds = emptySet()
+                                        selectMode = false
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) { Text(tr("取消收藏", lang)) }
+                                TextButton(
+                                    onClick = {
+                                        onSetPinnedMany(selectedIds, true)
+                                        selectedIds = emptySet()
+                                        selectMode = false
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) { Text(tr("批量置頂", lang)) }
+                                TextButton(
+                                    onClick = {
+                                        onSetPinnedMany(selectedIds, false)
+                                        selectedIds = emptySet()
+                                        selectMode = false
+                                    },
+                                    enabled = selectedIds.isNotEmpty()
+                                ) { Text(tr("取消置頂", lang)) }
+                            }
                         }
                     }
                 }
             }
-        }
-    ) { padding ->
-        // One single scrollable container for the whole page
-        // (v1.0.179): the stats card, search field, filter rows and
-        // action rows are leading items of the same LazyColumn that
-        // carries the entries. They used to be a fixed Column header
-        // above the list — with the per-format distribution unbounded
-        // (one row per format present) the header alone could exceed
-        // the screen and squeeze the entries into a sliver, or off
-        // the screen entirely at small heights. Blocks below keep
-        // their original indentation inside their item wrappers.
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (entries.isNotEmpty()) {
-              item(key = "history-stats") {
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+        ) { padding ->
+            // One single scrollable container for the whole page
+            // (v1.0.179): the stats card, search field, filter rows and
+            // action rows are leading items of the same LazyColumn that
+            // carries the entries. They used to be a fixed Column header
+            // above the list — with the per-format distribution unbounded
+            // (one row per format present) the header alone could exceed
+            // the screen and squeeze the entries into a sliver, or off
+            // the screen entirely at small heights. Blocks below keep
+            // their original indentation inside their item wrappers.
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (entries.isNotEmpty()) {
+                  item(key = "history-stats") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
                     ) {
-                        StatCell(tr("總數", lang), stats.total)
-                        StatCell(tr("收藏", lang), stats.favorites)
-                        StatCell(tr("今日", lang), stats.today)
-                    }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    WeeklyChart(weekSeries)
-                    if (formatDist.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            StatCell(tr("總數", lang), stats.total)
+                            StatCell(tr("收藏", lang), stats.favorites)
+                            StatCell(tr("今日", lang), stats.today)
+                        }
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
-                        FormatDistribution(formatDist)
+                        WeeklyChart(weekSeries)
+                        if (formatDist.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                            FormatDistribution(formatDist)
+                        }
+                    }
+                  }
+                }
+                item(key = "history-search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(tr("搜索記錄", lang)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                )
+                }
+                item(key = "history-type-chips") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(HistoryFilter.entries) { item ->
+                        FilterChip(
+                            selected = filter == item,
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                filter = item
+                            },
+                            label = { Text(item.displayName(lang)) }
+                        )
                     }
                 }
-              }
-            }
-            item(key = "history-search") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(tr("搜索記錄", lang)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            )
-            }
-            item(key = "history-type-chips") {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(HistoryFilter.entries) { item ->
-                    FilterChip(
-                        selected = filter == item,
-                        onClick = {
-                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                            filter = item
-                        },
-                        label = { Text(item.displayName(lang)) }
-                    )
                 }
-            }
-            }
-            if (formatOptions.isNotEmpty()) {
-              item(key = "history-format-chips") {
+                if (formatOptions.isNotEmpty()) {
+                  item(key = "history-format-chips") {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = effectiveFormat == null,
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback
+                                        .lightTap(context)
+                                    formatFilter = null
+                                },
+                                label = { Text(tr("全部格式", lang)) }
+                            )
+                        }
+                        items(formatOptions) { format ->
+                            FilterChip(
+                                selected = effectiveFormat == format,
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback
+                                        .lightTap(context)
+                                    formatFilter = format
+                                },
+                                label = {
+                                    Text(
+                                        com.tuxunqr.android.qr.FormatNames
+                                            .displayName(format, lang)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                  }
+                }
+                item(key = "history-time-chips") {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth()
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    item {
+                    items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
                         FilterChip(
-                            selected = effectiveFormat == null,
+                            selected = timeRange == range,
                             onClick = {
-                                com.tuxunqr.android.util.Feedback
-                                    .lightTap(context)
-                                formatFilter = null
-                            },
-                            label = { Text(tr("全部格式", lang)) }
-                        )
-                    }
-                    items(formatOptions) { format ->
-                        FilterChip(
-                            selected = effectiveFormat == format,
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback
-                                    .lightTap(context)
-                                formatFilter = format
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                timeRange = range
                             },
                             label = {
                                 Text(
-                                    com.tuxunqr.android.qr.FormatNames
-                                        .displayName(format, lang)
+                                    when (range) {
+                                        com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL ->
+                                            tr("全部時間", lang)
+                                        com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY ->
+                                            tr("今天", lang)
+                                        com.tuxunqr.android.data.HistoryLogic.TimeRange.LAST_7_DAYS ->
+                                            tr("近 7 天", lang)
+                                    }
                                 )
                             }
                         )
                     }
                 }
-              }
-            }
-            item(key = "history-time-chips") {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
-                    FilterChip(
-                        selected = timeRange == range,
-                        onClick = {
-                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                            timeRange = range
-                        },
-                        label = {
-                            Text(
-                                when (range) {
-                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL ->
-                                        tr("全部時間", lang)
-                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY ->
-                                        tr("今天", lang)
-                                    com.tuxunqr.android.data.HistoryLogic.TimeRange.LAST_7_DAYS ->
-                                        tr("近 7 天", lang)
-                                }
-                            )
-                        }
-                    )
                 }
-            }
-            }
-            item(key = "history-sort-chips") {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
-                    FilterChip(
-                        selected = sortOrder == order,
-                        onClick = {
-                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                            sortOrder = order
-                        },
-                        label = {
-                            Text(
-                                when (order) {
-                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST ->
-                                        tr("最新優先", lang)
-                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.OLDEST ->
-                                        tr("最早優先", lang)
-                                    com.tuxunqr.android.data.HistoryLogic.SortOrder.FAVORITES_FIRST ->
-                                        tr("收藏優先", lang)
-                                }
-                            )
-                        }
-                    )
-                }
-            }
-            }
-            item(key = "history-backup-row") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    onClick = {
-                        backupLauncher.launch(
-                            com.tuxunqr.android.util.FileNames.backupFileName(
-                                System.currentTimeMillis()
-                            )
-                        )
-                    },
-                    enabled = entries.isNotEmpty()
+                item(key = "history-sort-chips") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Filled.Backup, contentDescription = null)
-                    Text(tr("備份", lang))
+                    items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
+                        FilterChip(
+                            selected = sortOrder == order,
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                sortOrder = order
+                            },
+                            label = {
+                                Text(
+                                    when (order) {
+                                        com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST ->
+                                            tr("最新優先", lang)
+                                        com.tuxunqr.android.data.HistoryLogic.SortOrder.OLDEST ->
+                                            tr("最早優先", lang)
+                                        com.tuxunqr.android.data.HistoryLogic.SortOrder.FAVORITES_FIRST ->
+                                            tr("收藏優先", lang)
+                                    }
+                                )
+                            }
+                        )
+                    }
                 }
-                TextButton(onClick = {
-                    restoreLauncher.launch(
-                        arrayOf("application/json", "text/plain", "*/*")
-                    )
-                }) {
-                    Icon(Icons.Filled.Restore, contentDescription = null)
-                    Text(tr("恢復", lang))
                 }
-            }
-            }
-            if (entries.isNotEmpty()) {
-              item(key = "history-ops-row") {
+                item(key = "history-backup-row") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
+                    TextButton(
+                        onClick = {
+                            backupLauncher.launch(
+                                com.tuxunqr.android.util.FileNames.backupFileName(
+                                    System.currentTimeMillis()
+                                )
+                            )
+                        },
+                        enabled = entries.isNotEmpty()
+                    ) {
+                        Icon(Icons.Filled.Backup, contentDescription = null)
+                        Text(tr("備份", lang))
+                    }
                     TextButton(onClick = {
-                        // A SELECTED scope left over from a finished
-                        // multi-select session must not strand this
-                        // dialog on an empty, disabled scope.
-                        if (exportScope == HistoryExport.ExportScope.SELECTED &&
-                            selectedIds.isEmpty()
-                        ) {
-                            exportScope = HistoryExport.ExportScope.ALL
-                        }
-                        exportChoice = true
+                        restoreLauncher.launch(
+                            arrayOf("application/json", "text/plain", "*/*")
+                        )
                     }) {
-                        Icon(Icons.Filled.FileUpload, contentDescription = null)
-                        Text(tr("導出", lang))
+                        Icon(Icons.Filled.Restore, contentDescription = null)
+                        Text(tr("恢復", lang))
                     }
-                    TextButton(onClick = { confirmClear = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = null)
-                        Text(tr("清空全部", lang))
+                }
+                }
+                if (entries.isNotEmpty()) {
+                  item(key = "history-ops-row") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = {
+                            // A SELECTED scope left over from a finished
+                            // multi-select session must not strand this
+                            // dialog on an empty, disabled scope.
+                            if (exportScope == HistoryExport.ExportScope.SELECTED &&
+                                selectedIds.isEmpty()
+                            ) {
+                                exportScope = HistoryExport.ExportScope.ALL
+                            }
+                            exportChoice = true
+                        }) {
+                            Icon(Icons.Filled.FileUpload, contentDescription = null)
+                            Text(tr("導出", lang))
+                        }
+                        TextButton(onClick = { confirmClear = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = null)
+                            Text(tr("清空全部", lang))
+                        }
+                        if (!selectMode) {
+                            TextButton(onClick = { selectMode = true }) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                                Text(tr("多選", lang))
+                            }
+                        }
                     }
-                    if (!selectMode) {
-                        TextButton(onClick = { selectMode = true }) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                            Text(tr("多選", lang))
+                  }
+                }
+                if (visible.isEmpty()) {
+                  item(key = "history-empty") {
+                    Box(Modifier.fillParentMaxHeight(0.75f)) {
+                    EmptyHistory(
+                        modifier = Modifier.fillMaxSize(),
+                        onScan = onScan,
+                        kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
+                            entries.size, visible.size
+                        ),
+                        onClearFilters = {
+                            query = ""
+                            filter = HistoryFilter.ALL
+                            formatFilter = null
+                            timeRange = com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
+                        }
+                    )
+                    }
+                  }
+                } else {
+                        // Group headers only make sense in newest-first
+                        // order; other sorts render one flat list.
+                        if (sortOrder ==
+                            com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST
+                        ) {
+                        if (pinnedEntries.isNotEmpty()) {
+                            item(key = "group-pinned") {
+                                GroupHeader(tr("置頂", lang), pinnedEntries.size)
+                            }
+                            items(pinnedEntries, key = { it.id }) { entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    modifier = Modifier.animateItem(),
+                                    selectionMode = selectMode,
+                                    selected = entry.id in selectedIds,
+                                    onClick = {
+                                        if (selectMode) {
+                                            selectedIds = if (entry.id in selectedIds) {
+                                                selectedIds - entry.id
+                                            } else {
+                                                selectedIds + entry.id
+                                            }
+                                        } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                            onOpenCreate(entry)
+                                        } else {
+                                            onOpenScan(entry)
+                                        }
+                                    },
+                                    onDelete = {
+                                        pendingDelete?.let { onDelete(it) }
+                                        pendingDelete = entry
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(entry) },
+                                    onTogglePinned = { onTogglePinned(entry) },
+                                    onRecreate = { onRecreate(entry) },
+                                    onCopyContent = {
+                                        com.tuxunqr.android.util.Actions
+                                            .copyText(
+                                            context,
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .textFor(entry, lang),
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .isSensitive(entry)
+                                        )
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已複製", lang))
+                                        }
+                                    },
+                                    onShareContent = {
+                                        // Same share text as the result
+                                        // page: structured entries share
+                                        // readable lines, not the raw
+                                        // machine payload.
+                                        com.tuxunqr.android.util.Actions
+                                            .shareText(
+                                                context,
+                                                com.tuxunqr.android.qr.ShareTextLogic
+                                                    .textFor(
+                                                        com.tuxunqr.android.qr
+                                                            .classifyContent(
+                                                                entry.content,
+                                                                entry.format
+                                                            ),
+                                                        entry.format,
+                                                        entry.note,
+                                                        lang
+                                                    ),
+                                                    lang
+                                                )
+                                    }
+                                )
+                            }
+                        }
+                        if (todayEntries.isNotEmpty()) {
+                            item(key = "group-today") {
+                                GroupHeader(tr("今天", lang), todayEntries.size)
+                            }
+                            items(todayEntries, key = { it.id }) { entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    modifier = Modifier.animateItem(),
+                                    selectionMode = selectMode,
+                                    selected = entry.id in selectedIds,
+                                    onClick = {
+                                        if (selectMode) {
+                                            selectedIds = if (entry.id in selectedIds) {
+                                                selectedIds - entry.id
+                                            } else {
+                                                selectedIds + entry.id
+                                            }
+                                        } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                            onOpenCreate(entry)
+                                        } else {
+                                            onOpenScan(entry)
+                                        }
+                                    },
+                                    onDelete = {
+                                        pendingDelete?.let { onDelete(it) }
+                                        pendingDelete = entry
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(entry) },
+                                    onTogglePinned = { onTogglePinned(entry) },
+                                    onRecreate = { onRecreate(entry) },
+                                    onCopyContent = {
+                                        com.tuxunqr.android.util.Actions
+                                            .copyText(
+                                            context,
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .textFor(entry, lang),
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .isSensitive(entry)
+                                        )
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已複製", lang))
+                                        }
+                                    },
+                                    onShareContent = {
+                                        // Same share text as the result
+                                        // page: structured entries share
+                                        // readable lines, not the raw
+                                        // machine payload.
+                                        com.tuxunqr.android.util.Actions
+                                            .shareText(
+                                                context,
+                                                com.tuxunqr.android.qr.ShareTextLogic
+                                                    .textFor(
+                                                        com.tuxunqr.android.qr
+                                                            .classifyContent(
+                                                                entry.content,
+                                                                entry.format
+                                                            ),
+                                                        entry.format,
+                                                        entry.note,
+                                                        lang
+                                                    ),
+                                                    lang
+                                                )
+                                    }
+                                )
+                            }
+                        }
+                        if (earlierEntries.isNotEmpty()) {
+                            item(key = "group-earlier") {
+                                GroupHeader(tr("更早", lang), earlierEntries.size)
+                            }
+                            items(earlierEntries, key = { it.id }) { entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    modifier = Modifier.animateItem(),
+                                    selectionMode = selectMode,
+                                    selected = entry.id in selectedIds,
+                                    onClick = {
+                                        if (selectMode) {
+                                            selectedIds = if (entry.id in selectedIds) {
+                                                selectedIds - entry.id
+                                            } else {
+                                                selectedIds + entry.id
+                                            }
+                                        } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                            onOpenCreate(entry)
+                                        } else {
+                                            onOpenScan(entry)
+                                        }
+                                    },
+                                    onDelete = {
+                                        pendingDelete?.let { onDelete(it) }
+                                        pendingDelete = entry
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(entry) },
+                                    onTogglePinned = { onTogglePinned(entry) },
+                                    onRecreate = { onRecreate(entry) },
+                                    onCopyContent = {
+                                        com.tuxunqr.android.util.Actions
+                                            .copyText(
+                                            context,
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .textFor(entry, lang),
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .isSensitive(entry)
+                                        )
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已複製", lang))
+                                        }
+                                    },
+                                    onShareContent = {
+                                        // Same share text as the result
+                                        // page: structured entries share
+                                        // readable lines, not the raw
+                                        // machine payload.
+                                        com.tuxunqr.android.util.Actions
+                                            .shareText(
+                                                context,
+                                                com.tuxunqr.android.qr.ShareTextLogic
+                                                    .textFor(
+                                                        com.tuxunqr.android.qr
+                                                            .classifyContent(
+                                                                entry.content,
+                                                                entry.format
+                                                            ),
+                                                        entry.format,
+                                                        entry.note,
+                                                        lang
+                                                    ),
+                                                    lang
+                                                )
+                                    }
+                                )
+                            }
+                        }
+                        } else {
+                            items(visible, key = { it.id }) { entry ->
+                                HistoryRow(
+                                    entry = entry,
+                                    modifier = Modifier.animateItem(),
+                                    selectionMode = selectMode,
+                                    selected = entry.id in selectedIds,
+                                    onClick = {
+                                        if (selectMode) {
+                                            selectedIds = if (entry.id in selectedIds) {
+                                                selectedIds - entry.id
+                                            } else {
+                                                selectedIds + entry.id
+                                            }
+                                        } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                            onOpenCreate(entry)
+                                        } else {
+                                            onOpenScan(entry)
+                                        }
+                                    },
+                                    onDelete = {
+                                        pendingDelete?.let { onDelete(it) }
+                                        pendingDelete = entry
+                                    },
+                                    onToggleFavorite = { onToggleFavorite(entry) },
+                                    onTogglePinned = { onTogglePinned(entry) },
+                                    onRecreate = { onRecreate(entry) },
+                                    onCopyContent = {
+                                        com.tuxunqr.android.util.Actions
+                                            .copyText(
+                                            context,
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .textFor(entry, lang),
+                                            com.tuxunqr.android.data.HistoryCopyLogic
+                                                .isSensitive(entry)
+                                        )
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已複製", lang))
+                                        }
+                                    },
+                                    onShareContent = {
+                                        // Same share text as the result
+                                        // page: structured entries share
+                                        // readable lines, not the raw
+                                        // machine payload.
+                                        com.tuxunqr.android.util.Actions
+                                            .shareText(
+                                                context,
+                                                com.tuxunqr.android.qr.ShareTextLogic
+                                                    .textFor(
+                                                        com.tuxunqr.android.qr
+                                                            .classifyContent(
+                                                                entry.content,
+                                                                entry.format
+                                                            ),
+                                                        entry.format,
+                                                        entry.note,
+                                                        lang
+                                                    ),
+                                                    lang
+                                                )
+                                    }
+                                )
+                            }
+                        }
+                }
+            }
+        }
+
+        if (exportChoice) {
+            val chosenRows = HistoryExport.rowsForScope(
+                entries, visible, exportScope, selectedIds
+            )
+            // Checked-but-currently-filtered-out ids do not export;
+            // the SELECTED row's count and enabled state follow the
+            // rows that would actually be written.
+            val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
+            AlertDialog(
+                onDismissRequest = { exportChoice = false },
+                title = { Text(tr("導出歷史記錄", lang)) },
+                text = {
+                    // Accessibility (v1.0.243): the three scope rows
+                    // below are one radio group — mark it so TalkBack
+                    // can announce "item X of 3".
+                    Column(modifier = Modifier.selectableGroup()) {
+                        Text(tr("選一種格式，接著挑保存位置。內容包括類型、格式、內容、時間和收藏，有備註時也會帶上備註。", lang))
+                        Spacer(Modifier.height(12.dp))
+                        ExportScopeRow(
+                            label = tr("全部記錄（%s 條）", lang).format(entries.size),
+                            selected = exportScope == HistoryExport.ExportScope.ALL,
+                            enabled = true,
+                            onClick = { exportScope = HistoryExport.ExportScope.ALL }
+                        )
+                        ExportScopeRow(
+                            label = tr("目前篩選結果（%s 條）", lang).format(visible.size),
+                            selected = exportScope == HistoryExport.ExportScope.FILTERED,
+                            enabled = visible.isNotEmpty(),
+                            onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
+                        )
+                        ExportScopeRow(
+                            label = tr("所選記錄（%s 條）", lang).format(selectedRowCount),
+                            selected = exportScope == HistoryExport.ExportScope.SELECTED,
+                            enabled = selectedRowCount > 0,
+                            onClick = { exportScope = HistoryExport.ExportScope.SELECTED }
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            exportChoice = false
+                            pendingExportRows = chosenRows
+                            pendingExportExt = "csv"
+                            exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
+                        },
+                        enabled = chosenRows.isNotEmpty()
+                    ) { Text("CSV") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(
+                            onClick = {
+                                exportChoice = false
+                                pendingExportRows = chosenRows
+                                pendingExportExt = "txt"
+                                exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
+                            },
+                            enabled = chosenRows.isNotEmpty()
+                        ) { Text("TXT") }
+                        TextButton(onClick = { exportChoice = false }) { Text(tr("取消", lang)) }
+                    }
+                }
+            )
+        }
+
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text(tr("清空全部記錄？", lang)) },
+                text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
+                confirmButton = {
+                    Button(onClick = {
+                        confirmClear = false
+                        pendingDelete = null
+                        onClear()
+                    }) { Text(tr("清空", lang)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) { Text(tr("取消", lang)) }
+                }
+            )
+        }
+    }
+
+    /**
+     * New history page (v1.0.270, Material 3 Expressive 1.5.0):
+     * the same order and content the user fixed — stats card,
+     * search, four filter rows, backup / export rows, grouped
+     * list and the two dialogs — redrawn under
+     * MaterialExpressiveTheme with the expressive motion scheme,
+     * emphasised titles, extra-large card shapes and a
+     * staggered entrance. The colour scheme is the app's own
+     * current four-theme palette, passed straight through.
+     */
+    @Composable
+    fun ExpressiveHistoryLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(
+                topBar = { BackTopBar(tr("歷史記錄", lang), onBack) },
+                snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
+                    if (selectMode) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                Text(
+                                    tr("已選 %s 條", lang).format(selectedIds.size),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            val count = selectedIds.size
+                                            onDeleteMany(selectedIds)
+                                            selectedIds = emptySet()
+                                            selectMode = false
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已刪除 %s 條記錄", lang).format(count))
+                                            }
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) {
+                                        Text(
+                                            tr("批量刪除", lang),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            // Opens the export dialog with
+                                            // the SELECTED scope preselected;
+                                            // exporting is read-only, so the
+                                            // selection survives it (v1.0.96).
+                                            exportScope = HistoryExport.ExportScope.SELECTED
+                                            exportChoice = true
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) { Text(tr("導出所選", lang)) }
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                        selectMode = false
+                                        selectedIds = emptySet()
+                                    }) { Text(tr("退出多選", lang)) }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            onSetFavoriteMany(selectedIds, true)
+                                            selectedIds = emptySet()
+                                            selectMode = false
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) { Text(tr("批量收藏", lang)) }
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            onSetFavoriteMany(selectedIds, false)
+                                            selectedIds = emptySet()
+                                            selectMode = false
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) { Text(tr("取消收藏", lang)) }
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            onSetPinnedMany(selectedIds, true)
+                                            selectedIds = emptySet()
+                                            selectMode = false
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) { Text(tr("批量置頂", lang)) }
+                                    TextButton(
+                                        shapes = ButtonDefaults.shapes(),
+                                        onClick = {
+                                            onSetPinnedMany(selectedIds, false)
+                                            selectedIds = emptySet()
+                                            selectMode = false
+                                        },
+                                        enabled = selectedIds.isNotEmpty()
+                                    ) { Text(tr("取消置頂", lang)) }
+                                }
+                            }
                         }
                     }
                 }
-              }
+            ) { padding ->
+                // One single scrollable container for the whole page
+                // (v1.0.179): the stats card, search field, filter rows and
+                // action rows are leading items of the same LazyColumn that
+                // carries the entries. They used to be a fixed Column header
+                // above the list — with the per-format distribution unbounded
+                // (one row per format present) the header alone could exceed
+                // the screen and squeeze the entries into a sliver, or off
+                // the screen entirely at small heights. Blocks below keep
+                // their original indentation inside their item wrappers.
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (entries.isNotEmpty()) {
+                      item(key = "history-stats") {
+                        ExpressiveHistoryEnter(0) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                StatCell(tr("總數", lang), stats.total, expressive = true)
+                                StatCell(tr("收藏", lang), stats.favorites, expressive = true)
+                                StatCell(tr("今日", lang), stats.today, expressive = true)
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                            WeeklyChart(weekSeries)
+                            if (formatDist.isNotEmpty()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                                FormatDistribution(formatDist)
+                            }
+                        }
+                        }
+                      }
+                    }
+                    item(key = "history-search") {
+                    ExpressiveHistoryEnter(1) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text(tr("搜索記錄", lang)) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
+                    }
+                    }
+                    item(key = "history-type-chips") {
+                    ExpressiveHistoryEnter(2) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(HistoryFilter.entries) { item ->
+                            FilterChip(
+                                selected = filter == item,
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    filter = item
+                                },
+                                label = { Text(item.displayName(lang)) }
+                            )
+                        }
+                    }
+                    }
+                    }
+                    if (formatOptions.isNotEmpty()) {
+                      item(key = "history-format-chips") {
+                        ExpressiveHistoryEnter(3) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                FilterChip(
+                                    selected = effectiveFormat == null,
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback
+                                            .lightTap(context)
+                                        formatFilter = null
+                                    },
+                                    label = { Text(tr("全部格式", lang)) }
+                                )
+                            }
+                            items(formatOptions) { format ->
+                                FilterChip(
+                                    selected = effectiveFormat == format,
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback
+                                            .lightTap(context)
+                                        formatFilter = format
+                                    },
+                                    label = {
+                                        Text(
+                                            com.tuxunqr.android.qr.FormatNames
+                                                .displayName(format, lang)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        }
+                      }
+                    }
+                    item(key = "history-time-chips") {
+                    ExpressiveHistoryEnter(4) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
+                            FilterChip(
+                                selected = timeRange == range,
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    timeRange = range
+                                },
+                                label = {
+                                    Text(
+                                        when (range) {
+                                            com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL ->
+                                                tr("全部時間", lang)
+                                            com.tuxunqr.android.data.HistoryLogic.TimeRange.TODAY ->
+                                                tr("今天", lang)
+                                            com.tuxunqr.android.data.HistoryLogic.TimeRange.LAST_7_DAYS ->
+                                                tr("近 7 天", lang)
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    }
+                    }
+                    item(key = "history-sort-chips") {
+                    ExpressiveHistoryEnter(5) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
+                            FilterChip(
+                                selected = sortOrder == order,
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    sortOrder = order
+                                },
+                                label = {
+                                    Text(
+                                        when (order) {
+                                            com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST ->
+                                                tr("最新優先", lang)
+                                            com.tuxunqr.android.data.HistoryLogic.SortOrder.OLDEST ->
+                                                tr("最早優先", lang)
+                                            com.tuxunqr.android.data.HistoryLogic.SortOrder.FAVORITES_FIRST ->
+                                                tr("收藏優先", lang)
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    }
+                    }
+                    item(key = "history-backup-row") {
+                    ExpressiveHistoryEnter(6) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = {
+                                backupLauncher.launch(
+                                    com.tuxunqr.android.util.FileNames.backupFileName(
+                                        System.currentTimeMillis()
+                                    )
+                                )
+                            },
+                            enabled = entries.isNotEmpty()
+                        ) {
+                            Icon(Icons.Filled.Backup, contentDescription = null)
+                            Text(tr("備份", lang))
+                        }
+                        TextButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = {
+                            restoreLauncher.launch(
+                                arrayOf("application/json", "text/plain", "*/*")
+                            )
+                        }) {
+                            Icon(Icons.Filled.Restore, contentDescription = null)
+                            Text(tr("恢復", lang))
+                        }
+                    }
+                    }
+                    }
+                    if (entries.isNotEmpty()) {
+                      item(key = "history-ops-row") {
+                        ExpressiveHistoryEnter(7) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                // A SELECTED scope left over from a finished
+                                // multi-select session must not strand this
+                                // dialog on an empty, disabled scope.
+                                if (exportScope == HistoryExport.ExportScope.SELECTED &&
+                                    selectedIds.isEmpty()
+                                ) {
+                                    exportScope = HistoryExport.ExportScope.ALL
+                                }
+                                exportChoice = true
+                            }) {
+                                Icon(Icons.Filled.FileUpload, contentDescription = null)
+                                Text(tr("導出", lang))
+                            }
+                            TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { confirmClear = true }) {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                                Text(tr("清空全部", lang))
+                            }
+                            if (!selectMode) {
+                                TextButton(
+                                    shapes = ButtonDefaults.shapes(),
+                                    onClick = { selectMode = true }) {
+                                    Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                                    Text(tr("多選", lang))
+                                }
+                            }
+                        }
+                        }
+                      }
+                    }
+                    if (visible.isEmpty()) {
+                      item(key = "history-empty") {
+                        ExpressiveHistoryEnter(8) {
+                        Box(Modifier.fillParentMaxHeight(0.75f)) {
+                        EmptyHistory(
+                            modifier = Modifier.fillMaxSize(),
+                            onScan = onScan,
+                            kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
+                                entries.size, visible.size
+                            ),
+                            onClearFilters = {
+                                query = ""
+                                filter = HistoryFilter.ALL
+                                formatFilter = null
+                                timeRange = com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
+                            }
+                        )
+                        }
+                        }
+                      }
+                    } else {
+                            // Group headers only make sense in newest-first
+                            // order; other sorts render one flat list.
+                            if (sortOrder ==
+                                com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST
+                            ) {
+                            if (pinnedEntries.isNotEmpty()) {
+                                item(key = "group-pinned") {
+                                    ExpressiveHistoryEnter(9) {
+                                    GroupHeader(tr("置頂", lang), pinnedEntries.size, expressive = true)
+                                    }
+                                }
+                                items(pinnedEntries, key = { it.id }) { entry ->
+                                    HistoryRow(
+                                        entry = entry,
+                                expressive = true,
+                                        modifier = Modifier.animateItem(),
+                                        selectionMode = selectMode,
+                                        selected = entry.id in selectedIds,
+                                        onClick = {
+                                            if (selectMode) {
+                                                selectedIds = if (entry.id in selectedIds) {
+                                                    selectedIds - entry.id
+                                                } else {
+                                                    selectedIds + entry.id
+                                                }
+                                            } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                                onOpenCreate(entry)
+                                            } else {
+                                                onOpenScan(entry)
+                                            }
+                                        },
+                                        onDelete = {
+                                            pendingDelete?.let { onDelete(it) }
+                                            pendingDelete = entry
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(entry) },
+                                        onTogglePinned = { onTogglePinned(entry) },
+                                        onRecreate = { onRecreate(entry) },
+                                        onCopyContent = {
+                                            com.tuxunqr.android.util.Actions
+                                                .copyText(
+                                                context,
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .textFor(entry, lang),
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .isSensitive(entry)
+                                            )
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已複製", lang))
+                                            }
+                                        },
+                                        onShareContent = {
+                                            // Same share text as the result
+                                            // page: structured entries share
+                                            // readable lines, not the raw
+                                            // machine payload.
+                                            com.tuxunqr.android.util.Actions
+                                                .shareText(
+                                                    context,
+                                                    com.tuxunqr.android.qr.ShareTextLogic
+                                                        .textFor(
+                                                            com.tuxunqr.android.qr
+                                                                .classifyContent(
+                                                                    entry.content,
+                                                                    entry.format
+                                                                ),
+                                                            entry.format,
+                                                            entry.note,
+                                                            lang
+                                                        ),
+                                                        lang
+                                                    )
+                                        }
+                                    )
+                                }
+                            }
+                            if (todayEntries.isNotEmpty()) {
+                                item(key = "group-today") {
+                                    ExpressiveHistoryEnter(10) {
+                                    GroupHeader(tr("今天", lang), todayEntries.size, expressive = true)
+                                    }
+                                }
+                                items(todayEntries, key = { it.id }) { entry ->
+                                    HistoryRow(
+                                        entry = entry,
+                                expressive = true,
+                                        modifier = Modifier.animateItem(),
+                                        selectionMode = selectMode,
+                                        selected = entry.id in selectedIds,
+                                        onClick = {
+                                            if (selectMode) {
+                                                selectedIds = if (entry.id in selectedIds) {
+                                                    selectedIds - entry.id
+                                                } else {
+                                                    selectedIds + entry.id
+                                                }
+                                            } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                                onOpenCreate(entry)
+                                            } else {
+                                                onOpenScan(entry)
+                                            }
+                                        },
+                                        onDelete = {
+                                            pendingDelete?.let { onDelete(it) }
+                                            pendingDelete = entry
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(entry) },
+                                        onTogglePinned = { onTogglePinned(entry) },
+                                        onRecreate = { onRecreate(entry) },
+                                        onCopyContent = {
+                                            com.tuxunqr.android.util.Actions
+                                                .copyText(
+                                                context,
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .textFor(entry, lang),
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .isSensitive(entry)
+                                            )
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已複製", lang))
+                                            }
+                                        },
+                                        onShareContent = {
+                                            // Same share text as the result
+                                            // page: structured entries share
+                                            // readable lines, not the raw
+                                            // machine payload.
+                                            com.tuxunqr.android.util.Actions
+                                                .shareText(
+                                                    context,
+                                                    com.tuxunqr.android.qr.ShareTextLogic
+                                                        .textFor(
+                                                            com.tuxunqr.android.qr
+                                                                .classifyContent(
+                                                                    entry.content,
+                                                                    entry.format
+                                                                ),
+                                                            entry.format,
+                                                            entry.note,
+                                                            lang
+                                                        ),
+                                                        lang
+                                                    )
+                                        }
+                                    )
+                                }
+                            }
+                            if (earlierEntries.isNotEmpty()) {
+                                item(key = "group-earlier") {
+                                    ExpressiveHistoryEnter(11) {
+                                    GroupHeader(tr("更早", lang), earlierEntries.size, expressive = true)
+                                    }
+                                }
+                                items(earlierEntries, key = { it.id }) { entry ->
+                                    HistoryRow(
+                                        entry = entry,
+                                expressive = true,
+                                        modifier = Modifier.animateItem(),
+                                        selectionMode = selectMode,
+                                        selected = entry.id in selectedIds,
+                                        onClick = {
+                                            if (selectMode) {
+                                                selectedIds = if (entry.id in selectedIds) {
+                                                    selectedIds - entry.id
+                                                } else {
+                                                    selectedIds + entry.id
+                                                }
+                                            } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                                onOpenCreate(entry)
+                                            } else {
+                                                onOpenScan(entry)
+                                            }
+                                        },
+                                        onDelete = {
+                                            pendingDelete?.let { onDelete(it) }
+                                            pendingDelete = entry
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(entry) },
+                                        onTogglePinned = { onTogglePinned(entry) },
+                                        onRecreate = { onRecreate(entry) },
+                                        onCopyContent = {
+                                            com.tuxunqr.android.util.Actions
+                                                .copyText(
+                                                context,
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .textFor(entry, lang),
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .isSensitive(entry)
+                                            )
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已複製", lang))
+                                            }
+                                        },
+                                        onShareContent = {
+                                            // Same share text as the result
+                                            // page: structured entries share
+                                            // readable lines, not the raw
+                                            // machine payload.
+                                            com.tuxunqr.android.util.Actions
+                                                .shareText(
+                                                    context,
+                                                    com.tuxunqr.android.qr.ShareTextLogic
+                                                        .textFor(
+                                                            com.tuxunqr.android.qr
+                                                                .classifyContent(
+                                                                    entry.content,
+                                                                    entry.format
+                                                                ),
+                                                            entry.format,
+                                                            entry.note,
+                                                            lang
+                                                        ),
+                                                        lang
+                                                    )
+                                        }
+                                    )
+                                }
+                            }
+                            } else {
+                                items(visible, key = { it.id }) { entry ->
+                                    HistoryRow(
+                                        entry = entry,
+                                expressive = true,
+                                        modifier = Modifier.animateItem(),
+                                        selectionMode = selectMode,
+                                        selected = entry.id in selectedIds,
+                                        onClick = {
+                                            if (selectMode) {
+                                                selectedIds = if (entry.id in selectedIds) {
+                                                    selectedIds - entry.id
+                                                } else {
+                                                    selectedIds + entry.id
+                                                }
+                                            } else if (entry.kind == HistoryEntry.KIND_CREATE) {
+                                                onOpenCreate(entry)
+                                            } else {
+                                                onOpenScan(entry)
+                                            }
+                                        },
+                                        onDelete = {
+                                            pendingDelete?.let { onDelete(it) }
+                                            pendingDelete = entry
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(entry) },
+                                        onTogglePinned = { onTogglePinned(entry) },
+                                        onRecreate = { onRecreate(entry) },
+                                        onCopyContent = {
+                                            com.tuxunqr.android.util.Actions
+                                                .copyText(
+                                                context,
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .textFor(entry, lang),
+                                                com.tuxunqr.android.data.HistoryCopyLogic
+                                                    .isSensitive(entry)
+                                            )
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已複製", lang))
+                                            }
+                                        },
+                                        onShareContent = {
+                                            // Same share text as the result
+                                            // page: structured entries share
+                                            // readable lines, not the raw
+                                            // machine payload.
+                                            com.tuxunqr.android.util.Actions
+                                                .shareText(
+                                                    context,
+                                                    com.tuxunqr.android.qr.ShareTextLogic
+                                                        .textFor(
+                                                            com.tuxunqr.android.qr
+                                                                .classifyContent(
+                                                                    entry.content,
+                                                                    entry.format
+                                                                ),
+                                                            entry.format,
+                                                            entry.note,
+                                                            lang
+                                                        ),
+                                                        lang
+                                                    )
+                                        }
+                                    )
+                                }
+                            }
+                    }
+                }
             }
-            if (visible.isEmpty()) {
-              item(key = "history-empty") {
-                Box(Modifier.fillParentMaxHeight(0.75f)) {
-                EmptyHistory(
-                    modifier = Modifier.fillMaxSize(),
-                    onScan = onScan,
-                    kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
-                        entries.size, visible.size
-                    ),
-                    onClearFilters = {
-                        query = ""
-                        filter = HistoryFilter.ALL
-                        formatFilter = null
-                        timeRange = com.tuxunqr.android.data.HistoryLogic.TimeRange.ALL
+
+            if (exportChoice) {
+                val chosenRows = HistoryExport.rowsForScope(
+                    entries, visible, exportScope, selectedIds
+                )
+                // Checked-but-currently-filtered-out ids do not export;
+                // the SELECTED row's count and enabled state follow the
+                // rows that would actually be written.
+                val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
+                AlertDialog(
+                    onDismissRequest = { exportChoice = false },
+                    title = { Text(tr("導出歷史記錄", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
+                    text = {
+                        // Accessibility (v1.0.243): the three scope rows
+                        // below are one radio group — mark it so TalkBack
+                        // can announce "item X of 3".
+                        Column(modifier = Modifier.selectableGroup()) {
+                            Text(tr("選一種格式，接著挑保存位置。內容包括類型、格式、內容、時間和收藏，有備註時也會帶上備註。", lang))
+                            Spacer(Modifier.height(12.dp))
+                            ExportScopeRow(
+                                label = tr("全部記錄（%s 條）", lang).format(entries.size),
+                                selected = exportScope == HistoryExport.ExportScope.ALL,
+                                enabled = true,
+                                onClick = { exportScope = HistoryExport.ExportScope.ALL }
+                            )
+                            ExportScopeRow(
+                                label = tr("目前篩選結果（%s 條）", lang).format(visible.size),
+                                selected = exportScope == HistoryExport.ExportScope.FILTERED,
+                                enabled = visible.isNotEmpty(),
+                                onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
+                            )
+                            ExportScopeRow(
+                                label = tr("所選記錄（%s 條）", lang).format(selectedRowCount),
+                                selected = exportScope == HistoryExport.ExportScope.SELECTED,
+                                enabled = selectedRowCount > 0,
+                                onClick = { exportScope = HistoryExport.ExportScope.SELECTED }
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = {
+                                exportChoice = false
+                                pendingExportRows = chosenRows
+                                pendingExportExt = "csv"
+                                exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
+                            },
+                            enabled = chosenRows.isNotEmpty()
+                        ) { Text("CSV") }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    exportChoice = false
+                                    pendingExportRows = chosenRows
+                                    pendingExportExt = "txt"
+                                    exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
+                                },
+                                enabled = chosenRows.isNotEmpty()
+                            ) { Text("TXT") }
+                            TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { exportChoice = false }) { Text(tr("取消", lang)) }
+                        }
                     }
                 )
-                }
-              }
-            } else {
-                    // Group headers only make sense in newest-first
-                    // order; other sorts render one flat list.
-                    if (sortOrder ==
-                        com.tuxunqr.android.data.HistoryLogic.SortOrder.NEWEST
-                    ) {
-                    if (pinnedEntries.isNotEmpty()) {
-                        item(key = "group-pinned") {
-                            GroupHeader(tr("置頂", lang), pinnedEntries.size)
-                        }
-                        items(pinnedEntries, key = { it.id }) { entry ->
-                            HistoryRow(
-                                entry = entry,
-                                modifier = Modifier.animateItem(),
-                                selectionMode = selectMode,
-                                selected = entry.id in selectedIds,
-                                onClick = {
-                                    if (selectMode) {
-                                        selectedIds = if (entry.id in selectedIds) {
-                                            selectedIds - entry.id
-                                        } else {
-                                            selectedIds + entry.id
-                                        }
-                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                        onOpenCreate(entry)
-                                    } else {
-                                        onOpenScan(entry)
-                                    }
-                                },
-                                onDelete = {
-                                    pendingDelete?.let { onDelete(it) }
-                                    pendingDelete = entry
-                                },
-                                onToggleFavorite = { onToggleFavorite(entry) },
-                                onTogglePinned = { onTogglePinned(entry) },
-                                onRecreate = { onRecreate(entry) },
-                                onCopyContent = {
-                                    com.tuxunqr.android.util.Actions
-                                        .copyText(
-                                        context,
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry, lang),
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .isSensitive(entry)
-                                    )
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("已複製", lang))
-                                    }
-                                },
-                                onShareContent = {
-                                    // Same share text as the result
-                                    // page: structured entries share
-                                    // readable lines, not the raw
-                                    // machine payload.
-                                    com.tuxunqr.android.util.Actions
-                                        .shareText(
-                                            context,
-                                            com.tuxunqr.android.qr.ShareTextLogic
-                                                .textFor(
-                                                    com.tuxunqr.android.qr
-                                                        .classifyContent(
-                                                            entry.content,
-                                                            entry.format
-                                                        ),
-                                                    entry.format,
-                                                    entry.note,
-                                                    lang
-                                                ),
-                                                lang
-                                            )
-                                }
-                            )
-                        }
+            }
+
+            if (confirmClear) {
+                AlertDialog(
+                    onDismissRequest = { confirmClear = false },
+                    title = { Text(tr("清空全部記錄？", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
+                    text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
+                    confirmButton = {
+                        Button(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = {
+                            confirmClear = false
+                            pendingDelete = null
+                            onClear()
+                        }) { Text(tr("清空", lang)) }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = { confirmClear = false }) { Text(tr("取消", lang)) }
                     }
-                    if (todayEntries.isNotEmpty()) {
-                        item(key = "group-today") {
-                            GroupHeader(tr("今天", lang), todayEntries.size)
-                        }
-                        items(todayEntries, key = { it.id }) { entry ->
-                            HistoryRow(
-                                entry = entry,
-                                modifier = Modifier.animateItem(),
-                                selectionMode = selectMode,
-                                selected = entry.id in selectedIds,
-                                onClick = {
-                                    if (selectMode) {
-                                        selectedIds = if (entry.id in selectedIds) {
-                                            selectedIds - entry.id
-                                        } else {
-                                            selectedIds + entry.id
-                                        }
-                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                        onOpenCreate(entry)
-                                    } else {
-                                        onOpenScan(entry)
-                                    }
-                                },
-                                onDelete = {
-                                    pendingDelete?.let { onDelete(it) }
-                                    pendingDelete = entry
-                                },
-                                onToggleFavorite = { onToggleFavorite(entry) },
-                                onTogglePinned = { onTogglePinned(entry) },
-                                onRecreate = { onRecreate(entry) },
-                                onCopyContent = {
-                                    com.tuxunqr.android.util.Actions
-                                        .copyText(
-                                        context,
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry, lang),
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .isSensitive(entry)
-                                    )
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("已複製", lang))
-                                    }
-                                },
-                                onShareContent = {
-                                    // Same share text as the result
-                                    // page: structured entries share
-                                    // readable lines, not the raw
-                                    // machine payload.
-                                    com.tuxunqr.android.util.Actions
-                                        .shareText(
-                                            context,
-                                            com.tuxunqr.android.qr.ShareTextLogic
-                                                .textFor(
-                                                    com.tuxunqr.android.qr
-                                                        .classifyContent(
-                                                            entry.content,
-                                                            entry.format
-                                                        ),
-                                                    entry.format,
-                                                    entry.note,
-                                                    lang
-                                                ),
-                                                lang
-                                            )
-                                }
-                            )
-                        }
-                    }
-                    if (earlierEntries.isNotEmpty()) {
-                        item(key = "group-earlier") {
-                            GroupHeader(tr("更早", lang), earlierEntries.size)
-                        }
-                        items(earlierEntries, key = { it.id }) { entry ->
-                            HistoryRow(
-                                entry = entry,
-                                modifier = Modifier.animateItem(),
-                                selectionMode = selectMode,
-                                selected = entry.id in selectedIds,
-                                onClick = {
-                                    if (selectMode) {
-                                        selectedIds = if (entry.id in selectedIds) {
-                                            selectedIds - entry.id
-                                        } else {
-                                            selectedIds + entry.id
-                                        }
-                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                        onOpenCreate(entry)
-                                    } else {
-                                        onOpenScan(entry)
-                                    }
-                                },
-                                onDelete = {
-                                    pendingDelete?.let { onDelete(it) }
-                                    pendingDelete = entry
-                                },
-                                onToggleFavorite = { onToggleFavorite(entry) },
-                                onTogglePinned = { onTogglePinned(entry) },
-                                onRecreate = { onRecreate(entry) },
-                                onCopyContent = {
-                                    com.tuxunqr.android.util.Actions
-                                        .copyText(
-                                        context,
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry, lang),
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .isSensitive(entry)
-                                    )
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("已複製", lang))
-                                    }
-                                },
-                                onShareContent = {
-                                    // Same share text as the result
-                                    // page: structured entries share
-                                    // readable lines, not the raw
-                                    // machine payload.
-                                    com.tuxunqr.android.util.Actions
-                                        .shareText(
-                                            context,
-                                            com.tuxunqr.android.qr.ShareTextLogic
-                                                .textFor(
-                                                    com.tuxunqr.android.qr
-                                                        .classifyContent(
-                                                            entry.content,
-                                                            entry.format
-                                                        ),
-                                                    entry.format,
-                                                    entry.note,
-                                                    lang
-                                                ),
-                                                lang
-                                            )
-                                }
-                            )
-                        }
-                    }
-                    } else {
-                        items(visible, key = { it.id }) { entry ->
-                            HistoryRow(
-                                entry = entry,
-                                modifier = Modifier.animateItem(),
-                                selectionMode = selectMode,
-                                selected = entry.id in selectedIds,
-                                onClick = {
-                                    if (selectMode) {
-                                        selectedIds = if (entry.id in selectedIds) {
-                                            selectedIds - entry.id
-                                        } else {
-                                            selectedIds + entry.id
-                                        }
-                                    } else if (entry.kind == HistoryEntry.KIND_CREATE) {
-                                        onOpenCreate(entry)
-                                    } else {
-                                        onOpenScan(entry)
-                                    }
-                                },
-                                onDelete = {
-                                    pendingDelete?.let { onDelete(it) }
-                                    pendingDelete = entry
-                                },
-                                onToggleFavorite = { onToggleFavorite(entry) },
-                                onTogglePinned = { onTogglePinned(entry) },
-                                onRecreate = { onRecreate(entry) },
-                                onCopyContent = {
-                                    com.tuxunqr.android.util.Actions
-                                        .copyText(
-                                        context,
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .textFor(entry, lang),
-                                        com.tuxunqr.android.data.HistoryCopyLogic
-                                            .isSensitive(entry)
-                                    )
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("已複製", lang))
-                                    }
-                                },
-                                onShareContent = {
-                                    // Same share text as the result
-                                    // page: structured entries share
-                                    // readable lines, not the raw
-                                    // machine payload.
-                                    com.tuxunqr.android.util.Actions
-                                        .shareText(
-                                            context,
-                                            com.tuxunqr.android.qr.ShareTextLogic
-                                                .textFor(
-                                                    com.tuxunqr.android.qr
-                                                        .classifyContent(
-                                                            entry.content,
-                                                            entry.format
-                                                        ),
-                                                    entry.format,
-                                                    entry.note,
-                                                    lang
-                                                ),
-                                                lang
-                                            )
-                                }
-                            )
-                        }
-                    }
+                )
             }
         }
     }
 
-    if (exportChoice) {
-        val chosenRows = HistoryExport.rowsForScope(
-            entries, visible, exportScope, selectedIds
-        )
-        // Checked-but-currently-filtered-out ids do not export;
-        // the SELECTED row's count and enabled state follow the
-        // rows that would actually be written.
-        val selectedRowCount = HistoryExport.selectedRows(visible, selectedIds).size
-        AlertDialog(
-            onDismissRequest = { exportChoice = false },
-            title = { Text(tr("導出歷史記錄", lang)) },
-            text = {
-                // Accessibility (v1.0.243): the three scope rows
-                // below are one radio group — mark it so TalkBack
-                // can announce "item X of 3".
-                Column(modifier = Modifier.selectableGroup()) {
-                    Text(tr("選一種格式，接著挑保存位置。內容包括類型、格式、內容、時間和收藏，有備註時也會帶上備註。", lang))
-                    Spacer(Modifier.height(12.dp))
-                    ExportScopeRow(
-                        label = tr("全部記錄（%s 條）", lang).format(entries.size),
-                        selected = exportScope == HistoryExport.ExportScope.ALL,
-                        enabled = true,
-                        onClick = { exportScope = HistoryExport.ExportScope.ALL }
-                    )
-                    ExportScopeRow(
-                        label = tr("目前篩選結果（%s 條）", lang).format(visible.size),
-                        selected = exportScope == HistoryExport.ExportScope.FILTERED,
-                        enabled = visible.isNotEmpty(),
-                        onClick = { exportScope = HistoryExport.ExportScope.FILTERED }
-                    )
-                    ExportScopeRow(
-                        label = tr("所選記錄（%s 條）", lang).format(selectedRowCount),
-                        selected = exportScope == HistoryExport.ExportScope.SELECTED,
-                        enabled = selectedRowCount > 0,
-                        onClick = { exportScope = HistoryExport.ExportScope.SELECTED }
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        exportChoice = false
-                        pendingExportRows = chosenRows
-                        pendingExportExt = "csv"
-                        exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "csv"))
-                    },
-                    enabled = chosenRows.isNotEmpty()
-                ) { Text("CSV") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            exportChoice = false
-                            pendingExportRows = chosenRows
-                            pendingExportExt = "txt"
-                            exportLauncher.launch(HistoryExport.exportFileName(System.currentTimeMillis(), "txt"))
-                        },
-                        enabled = chosenRows.isNotEmpty()
-                    ) { Text("TXT") }
-                    TextButton(onClick = { exportChoice = false }) { Text(tr("取消", lang)) }
-                }
-            }
-        )
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveHistoryLayout()
+    } else {
+        ClassicHistoryLayout()
     }
+}
 
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(tr("清空全部記錄？", lang)) },
-            text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
-            confirmButton = {
-                Button(onClick = {
-                    confirmClear = false
-                    pendingDelete = null
-                    onClear()
-                }) { Text(tr("清空", lang)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text(tr("取消", lang)) }
-            }
-        )
+/**
+ * Staggered entrance for one history block (v1.0.270): same
+ * shape as SettingsScreen's ExpressiveSettingsEnter — fade in
+ * plus a short rise, 300ms, 60ms more delay per block. Runs
+ * once when the history page opens, never on state changes.
+ */
+@Composable
+private fun ExpressiveHistoryEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
     }
 }
 
 @Composable
-private fun GroupHeader(label: String, count: Int) {
+private fun GroupHeader(label: String, count: Int, expressive: Boolean = false) {
     val lang = LocalAppLanguage.current
     Text(
         tr("%s · %s 條", lang).format(label, count),
-        style = MaterialTheme.typography.titleSmall,
+        style = if (expressive) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
     )
@@ -1405,9 +2237,9 @@ private fun FormatDistribution(
 }
 
 @Composable
-private fun StatCell(label: String, value: Int) {
+private fun StatCell(label: String, value: Int, expressive: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("$value", style = MaterialTheme.typography.titleLarge)
+        Text("$value", style = if (expressive) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.titleLarge)
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
@@ -1426,6 +2258,7 @@ private fun HistoryRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
+    expressive: Boolean = false,
     onTogglePinned: () -> Unit = {},
     onRecreate: () -> Unit = {},
     onCopyContent: () -> Unit = {},
@@ -1459,7 +2292,7 @@ private fun HistoryRow(
                     }
                 }
             ),
-            shape = MaterialTheme.shapes.large,
+            shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
