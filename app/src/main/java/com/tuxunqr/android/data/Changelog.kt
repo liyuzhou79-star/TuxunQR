@@ -23,6 +23,17 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.279",
+            section(
+                "M3E",
+                "M3E 專修版：全倉 22 塊多子女 Enter 塊逐個包 Column——塊內各行 12dp 間距、組內標題與卡片之間 4dp；14 個 AnimatedVisibility 式 Enter helper 一併換成 collapse-proof 寫法；文案、顏色、形狀、按鈕、回調、震動一律原樣",
+                "主題頁與導覽頁優先修：外觀模式／界面風格／主題色三組與導覽四組整組不再重疊，點按後不縮、不疊；經典 UI 下各頁一字不動",
+                "本版只修結構不換行為：22 塊包 Column 防重疊、14 個 helper 換 collapse-proof 防折疊；其餘 75 處調用點、文案、回調、震動一律原樣，不做數據遷移、不刪任何數據",
+                "更新記錄 1.0.0 至本版共 280 條連續無缺號，205 條舊條目三語下一字不動；譯表 1221 條；全量測試 1956 例零回退",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.278",
             section(
                 "M3E",

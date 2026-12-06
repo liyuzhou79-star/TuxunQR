@@ -53,12 +53,12 @@ class Batch83CreatePasswordTest {
 
     @Test
     fun changelog253Continuous() {
-        assertEquals(279, Changelog.ENTRIES.size)
-        assertEquals("1.0.278", Changelog.ENTRIES.first().version)
+        assertEquals(280, Changelog.ENTRIES.size)
+        assertEquals("1.0.279", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.278, no gaps.
+        // v1.0.0 through v1.0.279, no gaps.
         assertEquals(
-            (0..278).map { "1.0.$it" }.toSet(),
+            (0..279).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -68,7 +68,7 @@ class Batch83CreatePasswordTest {
         // 1103 (v1.0.251) + 4 new v1.0.252 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertEquals(1217, AppStrings.TABLE.size)
+        assertEquals(1221, AppStrings.TABLE.size)
     }
 
     @Test
