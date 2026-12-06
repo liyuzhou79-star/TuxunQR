@@ -914,6 +914,7 @@ fun TuxunQRApp() {
                         onFaq = { navigate(Screen.Faq) }
                     )
                     Screen.Faq -> com.tuxunqr.android.ui.screens.FaqScreen(
+                        uiStyle = uiStyle,
                         onBack = { back() }
                     )
                 }
