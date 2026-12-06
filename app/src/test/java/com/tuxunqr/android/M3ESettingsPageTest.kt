@@ -29,7 +29,7 @@ import org.junit.Test
  *
  * Third-batch rule: the translation table size is pinned
  * with a >= guard here and in every other suite file
- * (1185), the exact number only in the closing version (.272).
+ * (1189), the exact number only in the closing version (.272).
  */
 class M3ESettingsPageTest {
 
@@ -38,15 +38,15 @@ class M3ESettingsPageTest {
 
     @Test
     fun changelog270Continuous() {
-        assertEquals(271, Changelog.ENTRIES.size)
-        assertEquals("1.0.270", Changelog.ENTRIES.first().version)
+        assertEquals(272, Changelog.ENTRIES.size)
+        assertEquals("1.0.271", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.270, no gaps.
+        // v1.0.0 through v1.0.271, no gaps.
         assertEquals(
-            (0..270).map { "1.0.$it" }.toSet(),
+            (0..271).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.269", Changelog.previous().first().version)
+        assertEquals("1.0.270", Changelog.previous().first().version)
     }
 
     @Test
@@ -54,9 +54,9 @@ class M3ESettingsPageTest {
         // 1177 (v1.0.268) + 4 new v1.0.269 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Third batch (.270): >= guard (1185) again, exact
+        // Third batch (.271): >= guard (1189) again, exact
         // number only in the closing version (.272).
-        assertTrue(AppStrings.TABLE.size >= 1185)
+        assertTrue(AppStrings.TABLE.size >= 1189)
     }
 
     @Test

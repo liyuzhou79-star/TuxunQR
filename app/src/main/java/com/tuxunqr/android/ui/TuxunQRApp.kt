@@ -607,6 +607,7 @@ fun TuxunQRApp() {
                         }
                     }
                     is Screen.Create -> CreateScreen(
+                        uiStyle = uiStyle,
                         prefill = screen.prefill,
                         defaultEcLevel = settings.defaultEcLevel,
                         recentTypeKeys = settings.recentCreateTypes,

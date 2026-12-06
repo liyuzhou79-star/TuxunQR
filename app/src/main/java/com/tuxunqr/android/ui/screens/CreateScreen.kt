@@ -1,7 +1,10 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.tr
+import com.tuxunqr.android.data.UiStyle
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -9,6 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -35,10 +41,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -46,6 +54,8 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -120,6 +130,7 @@ private fun ecLevelOf(name: String): ErrorCorrectionLevel = when (name) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     prefill: String? = null,
     defaultEcLevel: String = "M",
     initialDraft: com.tuxunqr.android.data.CreateDraft? = null,
@@ -787,573 +798,717 @@ fun CreateScreen(
         }
     }
 
-    Scaffold(
-        topBar = { BackTopBar(tr("製作QR", lang), onBack) },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        // The page body is built as two sections so wide windows
-        // can split them into two columns (form left, preview
-        // right); narrow windows stack them in one scrolling
-        // column, in the original order, unchanged.
-        val formSection: @Composable () -> Unit = {
-            // Type row order is fixed when the page opens: types
-            // used most recently come first (v1.0.63), the rest
-            // keep the enum order. Recording a use never reshuffles
-            // the row under the user's finger — the new order
-            // applies on the next visit.
-            val orderedCreateTypes = remember(recentTypeKeys) {
-                com.tuxunqr.android.qr.RecentCreateTypes.orderedTypes(
-                    CreateType.entries.map { it.name }, recentTypeKeys
-                ).map { CreateType.valueOf(it) }
-            }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(orderedCreateTypes) { item ->
-                    FilterChip(
-                        selected = type == item,
+    /**
+     * Classic create page (v1.0.270 and earlier): the Scaffold
+     * block moved out of the CreateScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicCreateLayout() {
+        Scaffold(
+            topBar = { BackTopBar(tr("製作QR", lang), onBack) },
+            snackbarHost = { SnackbarHost(snackbar) }
+        ) { padding ->
+            // The page body is built as two sections so wide windows
+            // can split them into two columns (form left, preview
+            // right); narrow windows stack them in one scrolling
+            // column, in the original order, unchanged.
+            val formSection: @Composable () -> Unit = {
+                // Type row order is fixed when the page opens: types
+                // used most recently come first (v1.0.63), the rest
+                // keep the enum order. Recording a use never reshuffles
+                // the row under the user's finger — the new order
+                // applies on the next visit.
+                val orderedCreateTypes = remember(recentTypeKeys) {
+                    com.tuxunqr.android.qr.RecentCreateTypes.orderedTypes(
+                        CreateType.entries.map { it.name }, recentTypeKeys
+                    ).map { CreateType.valueOf(it) }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(orderedCreateTypes) { item ->
+                        FilterChip(
+                            selected = type == item,
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                type = item
+                                generatedPayload = null
+                                formError = null
+                                clearBatchResults()
+                            },
+                            label = { Text(item.displayName(lang)) }
+                        )
+                    }
+                }
+                if (batchSupported) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                tr("每行一個內容，一次生成多個", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = batchMode,
+                            // Accessibility (v1.0.219): this row is not
+                            // clickable, so an unnamed switch would
+                            // announce bare "switch" — name it like the
+                            // v1.0.118 switches.
+                            modifier = Modifier.semantics {
+                                contentDescription = tr("批量生成", lang)
+                            },
+                            onCheckedChange = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                batchMode = it
+                                clearBatchResults()
+                                formError = null
+                            }
+                        )
+                    }
+                }
+                if (batchMode && batchSupported) {
+                    Spacer(Modifier.height(12.dp))
+                    FilledTonalButton(
                         onClick = {
                             com.tuxunqr.android.util.Feedback.lightTap(context)
-                            type = item
-                            generatedPayload = null
-                            formError = null
-                            clearBatchResults()
+                            batchImportLauncher.launch(arrayOf("text/plain"))
                         },
-                        label = { Text(item.displayName(lang)) }
-                    )
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(tr("從文件導入", lang)) }
                 }
-            }
-            if (batchSupported) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            tr("每行一個內容，一次生成多個", lang),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = batchMode,
-                        // Accessibility (v1.0.219): this row is not
-                        // clickable, so an unnamed switch would
-                        // announce bare "switch" — name it like the
-                        // v1.0.118 switches.
-                        modifier = Modifier.semantics {
-                            contentDescription = tr("批量生成", lang)
-                        },
-                        onCheckedChange = {
-                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                            batchMode = it
-                            clearBatchResults()
-                            formError = null
-                        }
-                    )
-                }
-            }
-            if (batchMode && batchSupported) {
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(
-                    onClick = {
-                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                        batchImportLauncher.launch(arrayOf("text/plain"))
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(tr("從文件導入", lang)) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.weight(1f))
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        // The encrypted type never templates
-                        // (v1.0.107): its fields are not in the
-                        // draft at all, so a saved template would
-                        // restore an empty form and lie about it.
-                        if (type == CreateType.SECRET) {
-                            scope.launch {
-                                snackbar.showSnackbar(
-                                    tr("加密文字不存模板：內容和密碼都不落盤", lang)
-                                )
-                            }
-                        } else {
-                            onSaveTemplate(snapshotDraft())
-                            scope.launch {
-                                snackbar.showSnackbar(tr("已存為模板", lang))
-                            }
-                        }
-                    }
-                ) { Text(tr("存為模板", lang)) }
-            }
-            if (templates.isEmpty()) {
-                Text(
-                    tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(templates, key = { it.id }) { template ->
-                        Card(
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                applyDraft(template.draft)
+                    Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            // The encrypted type never templates
+                            // (v1.0.107): its fields are not in the
+                            // draft at all, so a saved template would
+                            // restore an empty form and lie about it.
+                            if (type == CreateType.SECRET) {
                                 scope.launch {
-                                    snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
+                                    snackbar.showSnackbar(
+                                        tr("加密文字不存模板：內容和密碼都不落盤", lang)
+                                    )
                                 }
-                            },
-                            shape = MaterialTheme.shapes.large,
-                            colors = CardDefaults.cardColors(
-                                containerColor =
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                            )
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    template.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(
-                                        start = 12.dp, top = 8.dp, bottom = 8.dp
-                                    )
+                            } else {
+                                onSaveTemplate(snapshotDraft())
+                                scope.launch {
+                                    snackbar.showSnackbar(tr("已存為模板", lang))
+                                }
+                            }
+                        }
+                    ) { Text(tr("存為模板", lang)) }
+                }
+                if (templates.isEmpty()) {
+                    Text(
+                        tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(templates, key = { it.id }) { template ->
+                            Card(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    applyDraft(template.draft)
+                                    scope.launch {
+                                        snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
+                                    }
+                                },
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surfaceContainerLow
                                 )
-                                androidx.compose.material3.IconButton(
-                                    onClick = {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        onDeleteTemplate(template.id)
-                                    },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    androidx.compose.material3.Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = tr("刪除模板「%s」", lang).format(template.name),
-                                        modifier = Modifier.size(18.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        template.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(
+                                            start = 12.dp, top = 8.dp, bottom = 8.dp
+                                        )
                                     )
+                                    androidx.compose.material3.IconButton(
+                                        onClick = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            onDeleteTemplate(template.id)
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        androidx.compose.material3.Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = tr("刪除模板「%s」", lang).format(template.name),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(20.dp))
 
-            AnimatedContent(
-                targetState = type,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "createForm"
-            ) { current ->
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (current) {
-                        CreateType.TEXT -> {
-                            Field(
-                                value = text,
-                                onValueChange = { text = it; clearBatchResults() },
-                                label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
-                                multiLine = true
-                            )
-                        }
-                        CreateType.URL -> {
-                            Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
-                            formHints.filter { it.field == "url" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                        }
-                        CreateType.WIFI -> {
-                            Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
-                            Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
-                            SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
-                            formHints.filter { it.field == "wifiPassword" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                            FormSwitchRow(
-                                label = tr("隱藏網絡", lang),
-                                description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
-                                checked = wifiHidden,
-                                onCheckedChange = { wifiHidden = it }
-                            )
-                        }
-                        CreateType.CONTACT -> {
-                            Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
-                            Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
-                            formHints.filter { it.field == "phone" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                            Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
-                            Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
-                            formHints.filter { it.field == "email" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                            Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
-                            Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
-                            Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
-                            Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
-                        }
-                        CreateType.PHONE -> {
-                            Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
-                            formHints.filter { it.field == "telNumber" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                        }
-                        CreateType.EMAIL -> {
-                            Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
-                            formHints.filter { it.field == "mailAddress" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                            Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
-                            Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
-                        }
-                        CreateType.SMS -> {
-                            Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
-                            formHints.filter { it.field == "smsNumber" }.forEach {
-                                ValidationHintLine(it)
-                            }
-                            Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
-                        }
-                        CreateType.LOCATION -> {
-                            Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
-                            Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
-                            Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
-                            if (locationError != null) {
-                                Text(
-                                    locationError!!,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                        CreateType.EVENT -> {
-                            Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
-                            FormSwitchRow(
-                                label = tr("全天事件", lang),
-                                description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
-                                checked = eventAllDay,
-                                onCheckedChange = { eventAllDay = it }
-                            )
-                            Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
-                            Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
-                            Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
-                            Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
-                            if (eventError != null) {
-                                Text(
-                                    eventError!!,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                        CreateType.SECRET -> {
-                            Field(
-                                value = secretText,
-                                onValueChange = { secretText = it },
-                                label = if (secretFormNoise &&
-                                    !secretNoiseEncrypt
-                                ) {
-                                    tr("要藏起來的內容", lang)
-                                } else {
-                                    tr("要加密的內容", lang)
-                                },
-                                multiLine = true
-                            )
-                            Row(
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = !secretFormNoise,
-                                    onClick = {
-                                        com.tuxunqr.android.util
-                                            .Feedback.lightTap(context)
-                                        secretFormNoise = false
-                                    },
-                                    label = { Text(tr("普通 QR", lang)) }
-                                )
-                                FilterChip(
-                                    selected = secretFormNoise,
-                                    onClick = {
-                                        com.tuxunqr.android.util
-                                            .Feedback.lightTap(context)
-                                        secretFormNoise = true
-                                    },
-                                    label = { Text(tr("噪點碼", lang)) }
-                                )
-                            }
-                            if (secretFormNoise) {
-                                Row(
-                                    verticalAlignment =
-                                        Alignment.CenterVertically
-                                ) {
-                                    Switch(
-                                        checked = secretNoiseEncrypt,
-                                        onCheckedChange = {
-                                            com.tuxunqr.android.util
-                                                .Feedback.lightTap(context)
-                                            secretNoiseEncrypt = it
-                                        },
-                                        modifier = Modifier.semantics {
-                                            contentDescription =
-                                                tr("加密（需要密碼）", lang)
-                                        }
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        tr("加密（需要密碼）", lang),
-                                        style = MaterialTheme.typography
-                                            .bodyMedium
-                                    )
-                                }
-                            }
-                            if (!secretFormNoise || secretNoiseEncrypt) {
+                AnimatedContent(
+                    targetState = type,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "createForm"
+                ) { current ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (current) {
+                            CreateType.TEXT -> {
                                 Field(
-                                    value = secretPassword,
-                                    onValueChange = {
-                                        secretPassword = it
-                                    },
-                                    label = tr("密碼", lang)
+                                    value = text,
+                                    onValueChange = { text = it; clearBatchResults() },
+                                    label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
+                                    multiLine = true
                                 )
                             }
-                            Text(
-                                when {
-                                    !secretFormNoise ->
-                                        tr("生成的是普通 QR：任何 App ", lang) +
-                                            tr("都能掃，但看到的只是", lang) +
-                                            tr("一串密文，只有知道密碼", lang) +
-                                            tr("的人能解開。密碼和內容", lang) +
-                                            tr("不會存進草稿或模板。", lang)
-                                    secretNoiseEncrypt ->
-                                        tr("噪點碼沒有定位角，整幅是", lang) +
-                                            tr("噪點樣方塊：別的掃碼 ", lang) +
-                                            tr("App 認不出這是碼，只有", lang) +
-                                            tr("本 App 能讀，讀出後一樣", lang) +
-                                            tr("要輸密碼。噪點碼裝得下", lang) +
-                                            tr("的內容不多（最多約 ", lang) +
-                                            tr("244 個英文字節的明文）。", lang)
-                                    else ->
-                                        tr("噪點碼不加密只有偽裝、", lang) +
-                                            tr("沒有真加密：拿到本 ", lang) +
-                                            tr("App 的人掃了就能直接", lang) +
-                                            tr("看內容，別拿它當保險箱。", lang)
-                                },
-                                color = MaterialTheme.colorScheme
-                                    .onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        CreateType.BARCODE -> {
-                            BarcodeFormatDropdown(
-                                selected = barcodeFormat,
-                                onSelect = {
-                                    barcodeFormat = it
-                                    // In batch mode the old plan belongs
-                                    // to the old format — clear it, same
-                                    // rule as editing the input (v1.0.93).
-                                    if (batchMode) clearBatchResults()
+                            CreateType.URL -> {
+                                Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
+                                formHints.filter { it.field == "url" }.forEach {
+                                    ValidationHintLine(it)
                                 }
-                            )
-                            Field(
-                                value = barcodeInput,
-                                onValueChange = { barcodeInput = it; clearBatchResults() },
-                                label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
-                                multiLine = batchMode
-                            )
-                            if (!batchMode) {
-                                when (val v = barcodeValidation) {
-                                    is BarcodeValidation.Error -> Text(
-                                        v.message,
+                            }
+                            CreateType.WIFI -> {
+                                Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
+                                Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
+                                SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
+                                formHints.filter { it.field == "wifiPassword" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                                FormSwitchRow(
+                                    label = tr("隱藏網絡", lang),
+                                    description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
+                                    checked = wifiHidden,
+                                    onCheckedChange = { wifiHidden = it }
+                                )
+                            }
+                            CreateType.CONTACT -> {
+                                Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
+                                Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
+                                formHints.filter { it.field == "phone" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                                Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
+                                Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
+                                formHints.filter { it.field == "email" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                                Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
+                                Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
+                                Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
+                                Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
+                            }
+                            CreateType.PHONE -> {
+                                Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
+                                formHints.filter { it.field == "telNumber" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                            }
+                            CreateType.EMAIL -> {
+                                Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
+                                formHints.filter { it.field == "mailAddress" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                                Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
+                                Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
+                            }
+                            CreateType.SMS -> {
+                                Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
+                                formHints.filter { it.field == "smsNumber" }.forEach {
+                                    ValidationHintLine(it)
+                                }
+                                Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
+                            }
+                            CreateType.LOCATION -> {
+                                Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
+                                Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
+                                Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
+                                if (locationError != null) {
+                                    Text(
+                                        locationError!!,
                                         color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
-                                        Text(
-                                            if (barcodeFormat == "CODABAR") {
-                                                tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
-                                            } else {
-                                                tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
+                                }
+                            }
+                            CreateType.EVENT -> {
+                                Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
+                                FormSwitchRow(
+                                    label = tr("全天事件", lang),
+                                    description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
+                                    checked = eventAllDay,
+                                    onCheckedChange = { eventAllDay = it }
+                                )
+                                Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
+                                Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
+                                Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
+                                Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
+                                if (eventError != null) {
+                                    Text(
+                                        eventError!!,
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                            CreateType.SECRET -> {
+                                Field(
+                                    value = secretText,
+                                    onValueChange = { secretText = it },
+                                    label = if (secretFormNoise &&
+                                        !secretNoiseEncrypt
+                                    ) {
+                                        tr("要藏起來的內容", lang)
+                                    } else {
+                                        tr("要加密的內容", lang)
+                                    },
+                                    multiLine = true
+                                )
+                                Row(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = !secretFormNoise,
+                                        onClick = {
+                                            com.tuxunqr.android.util
+                                                .Feedback.lightTap(context)
+                                            secretFormNoise = false
+                                        },
+                                        label = { Text(tr("普通 QR", lang)) }
+                                    )
+                                    FilterChip(
+                                        selected = secretFormNoise,
+                                        onClick = {
+                                            com.tuxunqr.android.util
+                                                .Feedback.lightTap(context)
+                                            secretFormNoise = true
+                                        },
+                                        label = { Text(tr("噪點碼", lang)) }
+                                    )
+                                }
+                                if (secretFormNoise) {
+                                    Row(
+                                        verticalAlignment =
+                                            Alignment.CenterVertically
+                                    ) {
+                                        Switch(
+                                            checked = secretNoiseEncrypt,
+                                            onCheckedChange = {
+                                                com.tuxunqr.android.util
+                                                    .Feedback.lightTap(context)
+                                                secretNoiseEncrypt = it
                                             },
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium
+                                            modifier = Modifier.semantics {
+                                                contentDescription =
+                                                    tr("加密（需要密碼）", lang)
+                                            }
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            tr("加密（需要密碼）", lang),
+                                            style = MaterialTheme.typography
+                                                .bodyMedium
                                         )
                                     }
-                                    null -> Unit
+                                }
+                                if (!secretFormNoise || secretNoiseEncrypt) {
+                                    Field(
+                                        value = secretPassword,
+                                        onValueChange = {
+                                            secretPassword = it
+                                        },
+                                        label = tr("密碼", lang)
+                                    )
+                                }
+                                Text(
+                                    when {
+                                        !secretFormNoise ->
+                                            tr("生成的是普通 QR：任何 App ", lang) +
+                                                tr("都能掃，但看到的只是", lang) +
+                                                tr("一串密文，只有知道密碼", lang) +
+                                                tr("的人能解開。密碼和內容", lang) +
+                                                tr("不會存進草稿或模板。", lang)
+                                        secretNoiseEncrypt ->
+                                            tr("噪點碼沒有定位角，整幅是", lang) +
+                                                tr("噪點樣方塊：別的掃碼 ", lang) +
+                                                tr("App 認不出這是碼，只有", lang) +
+                                                tr("本 App 能讀，讀出後一樣", lang) +
+                                                tr("要輸密碼。噪點碼裝得下", lang) +
+                                                tr("的內容不多（最多約 ", lang) +
+                                                tr("244 個英文字節的明文）。", lang)
+                                        else ->
+                                            tr("噪點碼不加密只有偽裝、", lang) +
+                                                tr("沒有真加密：拿到本 ", lang) +
+                                                tr("App 的人掃了就能直接", lang) +
+                                                tr("看內容，別拿它當保險箱。", lang)
+                                    },
+                                    color = MaterialTheme.colorScheme
+                                        .onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            CreateType.BARCODE -> {
+                                BarcodeFormatDropdown(
+                                    selected = barcodeFormat,
+                                    onSelect = {
+                                        barcodeFormat = it
+                                        // In batch mode the old plan belongs
+                                        // to the old format — clear it, same
+                                        // rule as editing the input (v1.0.93).
+                                        if (batchMode) clearBatchResults()
+                                    }
+                                )
+                                Field(
+                                    value = barcodeInput,
+                                    onValueChange = { barcodeInput = it; clearBatchResults() },
+                                    label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
+                                    multiLine = batchMode
+                                )
+                                if (!batchMode) {
+                                    when (val v = barcodeValidation) {
+                                        is BarcodeValidation.Error -> Text(
+                                            v.message,
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                            Text(
+                                                if (barcodeFormat == "CODABAR") {
+                                                    tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
+                                                } else {
+                                                    tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
+                                                },
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                        null -> Unit
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (formError != null) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    formError!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            if (capacityEstimate != null) {
-                Spacer(Modifier.height(12.dp))
-                val estimate = capacityEstimate
-                Text(
-                    when (estimate.status) {
-                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
-                            tr("內容超出這張碼的容量上限（最多約 ", lang) +
-                                "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
-                                tr(" 字節），刪短一點再試", lang)
-                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
-                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
-                                tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
-                        else ->
-                            tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
-                                tr("（%s 級糾錯）", lang).format(ecChoice)
-                    },
-                    color = when (estimate.status) {
-                        com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
-                            MaterialTheme.colorScheme.error
-                        com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
-                            MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            if (type == CreateType.BARCODE && !(batchMode && batchSupported) &&
-                barcodeInput.isNotBlank()
-            ) {
-                val limit = com.tuxunqr.android.qr.CapacityLogic
-                    .barcodeLimit(barcodeFormat)
-                if (limit != null) {
+                if (formError != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
-                            tr(" 字，這種條碼上限 %s 字", lang).format(limit),
-                        color = if (barcodeOverLimit) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        formError!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                if (capacityEstimate != null) {
+                    Spacer(Modifier.height(12.dp))
+                    val estimate = capacityEstimate
+                    Text(
+                        when (estimate.status) {
+                            com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                tr("內容超出這張碼的容量上限（最多約 ", lang) +
+                                    "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
+                                    tr(" 字節），刪短一點再試", lang)
+                            com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                    tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
+                            else ->
+                                tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                    tr("（%s 級糾錯）", lang).format(ecChoice)
+                        },
+                        color = when (estimate.status) {
+                            com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                MaterialTheme.colorScheme.error
+                            com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-            }
+                if (type == CreateType.BARCODE && !(batchMode && batchSupported) &&
+                    barcodeInput.isNotBlank()
+                ) {
+                    val limit = com.tuxunqr.android.qr.CapacityLogic
+                        .barcodeLimit(barcodeFormat)
+                    if (limit != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
+                                tr(" 字，這種條碼上限 %s 字", lang).format(limit),
+                            color = if (barcodeOverLimit) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
 
-            // Fill-in example (v1.0.40): one tap fills this type's
-            // form with a ready-to-generate example through the
-            // same applyDraft channel templates use. The user's
-            // appearance picks stay untouched, and the snackbar's
-            // undo restores the form exactly as it was.
-            // No fill-in example for the encrypted type
-            // (v1.0.107): an example would need a preset password,
-            // which teaches exactly the wrong habit.
-            if (!(batchMode && batchSupported) &&
-                type != CreateType.SECRET
-            ) {
-                Spacer(Modifier.height(16.dp))
-                FilledTonalButton(
+                // Fill-in example (v1.0.40): one tap fills this type's
+                // form with a ready-to-generate example through the
+                // same applyDraft channel templates use. The user's
+                // appearance picks stay untouched, and the snackbar's
+                // undo restores the form exactly as it was.
+                // No fill-in example for the encrypted type
+                // (v1.0.107): an example would need a preset password,
+                // which teaches exactly the wrong habit.
+                if (!(batchMode && batchSupported) &&
+                    type != CreateType.SECRET
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            val before = snapshotDraft()
+                            val startMs = System.currentTimeMillis() +
+                                7L * 24 * 3_600_000L
+                            val example = com.tuxunqr.android.qr.CreateExamples
+                                .forType(
+                                    type.name,
+                                    com.tuxunqr.android.qr.EventTimeLogic
+                                        .format(startMs),
+                                    com.tuxunqr.android.qr.EventTimeLogic
+                                        .format(
+                                            startMs +
+                                                com.tuxunqr.android.qr
+                                                    .EventTimeLogic.ONE_HOUR_MS
+                                        ),
+                                    lang
+                                )
+                            applyDraft(
+                                example.copy(
+                                    fgChoice = fgChoice,
+                                    ecChoice = ecChoice,
+                                    centerIcon = centerIcon,
+                                    saveSize = saveSize,
+                                    batchMode = batchMode
+                                )
+                            )
+                            scope.launch {
+                                val result = snackbar.showSnackbar(
+                                    message = tr("已填入範例，可以改成你自己的內容", lang),
+                                    actionLabel = tr("撤銷", lang),
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    applyDraft(before)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text(tr("填入範例", lang)) }
+                }
+
+                Spacer(Modifier.height(20.dp))
+                val generateInteraction = remember { MutableInteractionSource() }
+                val generateScale = rememberPressScale(generateInteraction)
+                Button(
                     onClick = {
                         com.tuxunqr.android.util.Feedback.lightTap(context)
-                        val before = snapshotDraft()
-                        val startMs = System.currentTimeMillis() +
-                            7L * 24 * 3_600_000L
-                        val example = com.tuxunqr.android.qr.CreateExamples
-                            .forType(
-                                type.name,
-                                com.tuxunqr.android.qr.EventTimeLogic
-                                    .format(startMs),
-                                com.tuxunqr.android.qr.EventTimeLogic
-                                    .format(
-                                        startMs +
-                                            com.tuxunqr.android.qr
-                                                .EventTimeLogic.ONE_HOUR_MS
-                                    ),
-                                lang
-                            )
-                        applyDraft(
-                            example.copy(
-                                fgChoice = fgChoice,
-                                ecChoice = ecChoice,
-                                centerIcon = centerIcon,
-                                saveSize = saveSize,
-                                batchMode = batchMode
-                            )
-                        )
-                        scope.launch {
-                            val result = snackbar.showSnackbar(
-                                message = tr("已填入範例，可以改成你自己的內容", lang),
-                                actionLabel = tr("撤銷", lang),
-                                duration = SnackbarDuration.Short
-                            )
-                            if (result == SnackbarResult.ActionPerformed) {
-                                applyDraft(before)
-                            }
-                        }
+                        generate()
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = canGenerateWithCapacity,
+                    interactionSource = generateInteraction,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .graphicsLayer {
+                            scaleX = generateScale
+                            scaleY = generateScale
+                        },
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text(tr("填入範例", lang)) }
+                ) {
+                    Text(
+                        when {
+                            batchMode && batchSupported -> tr("批量生成", lang)
+                            type == CreateType.BARCODE -> tr("生成條碼", lang)
+                            else -> tr("生成 QR 碼", lang)
+                        },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
             }
 
-            Spacer(Modifier.height(20.dp))
-            val generateInteraction = remember { MutableInteractionSource() }
-            val generateScale = rememberPressScale(generateInteraction)
-            Button(
-                onClick = {
-                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                    generate()
-                },
-                enabled = canGenerateWithCapacity,
-                interactionSource = generateInteraction,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .graphicsLayer {
-                        scaleX = generateScale
-                        scaleY = generateScale
-                    },
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text(
-                    when {
-                        batchMode && batchSupported -> tr("批量生成", lang)
-                        type == CreateType.BARCODE -> tr("生成條碼", lang)
-                        else -> tr("生成 QR 碼", lang)
-                    },
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-        }
-
-        val previewSection: @Composable () -> Unit = {
-            AnimatedVisibility(
-                visible = generatedBitmap != null,
-                enter = scaleIn(initialScale = 0.85f) + fadeIn()
-            ) {
-                Column {
-                    Spacer(Modifier.height(24.dp))
-                    if (generatedFormat == "QR_CODE") {
-                        QrAppearanceOptions(
-                            fgChoice = fgChoice,
-                            onFgChoice = { fgChoice = it },
-                            ecChoice = ecChoice,
-                            onEcChoice = { ecChoice = it },
-                            centerIcon = centerIcon,
-                            onCenterIcon = { centerIcon = it }
+            val previewSection: @Composable () -> Unit = {
+                AnimatedVisibility(
+                    visible = generatedBitmap != null,
+                    enter = scaleIn(initialScale = 0.85f) + fadeIn()
+                ) {
+                    Column {
+                        Spacer(Modifier.height(24.dp))
+                        if (generatedFormat == "QR_CODE") {
+                            QrAppearanceOptions(
+                                fgChoice = fgChoice,
+                                onFgChoice = { fgChoice = it },
+                                ecChoice = ecChoice,
+                                onEcChoice = { ecChoice = it },
+                                centerIcon = centerIcon,
+                                onCenterIcon = { centerIcon = it }
+                            )
+                            Spacer(Modifier.height(16.dp))
+                        }
+                        ZoomableCodeCard(
+                            bitmap = generatedBitmap,
+                            wide = com.tuxunqr.android.qr.ImageSizeLogic
+                                .isOneDimensional(generatedFormat)
                         )
                         Spacer(Modifier.height(16.dp))
+                        SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                        if (com.tuxunqr.android.qr.ImageSizeLogic
+                                .isOneDimensional(generatedFormat)
+                        ) {
+                            Spacer(Modifier.height(12.dp))
+                            BarcodeHeightRow(
+                                tier = barcodeHeight,
+                                onSelect = { barcodeHeight = it }
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = caption,
+                            onValueChange = { caption = it },
+                            label = { Text(tr("圖片標題（可選）", lang)) },
+                            supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = generatedBitmap ?: return@FilledTonalButton
+                                    val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                                    when (val result = Actions.saveBitmapToDownloads(
+                                        context,
+                                        com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                            bmp, generatedFormat, saveSize,
+                                            barcodeHeight, caption
+                                        ),
+                                        fileName
+                                    , lang)) {
+                                        is Actions.SaveImageResult.Ok ->
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                            }
+                                        is Actions.SaveImageResult.Failed ->
+                                            scope.launch {
+                                                com.tuxunqr.android.util.Feedback.error(context)
+                                                snackbar.showSnackbar(result.reason)
+                                            }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                shape = MaterialTheme.shapes.extraLarge
+                            ) { Text(tr("保存到下載", lang)) }
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = generatedBitmap
+                                        ?: return@FilledTonalButton
+                                    if (!Actions.shareBitmap(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, generatedFormat, saveSize,
+                                                    barcodeHeight, caption
+                                                )
+                                        , lang)
+                                    ) {
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                shape = MaterialTheme.shapes.extraLarge
+                            ) { Text(tr("分享", lang)) }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                val bmp = generatedBitmap ?: return@FilledTonalButton
+                                val toPrint = com.tuxunqr.android.util.CodeRender
+                                    .exitBitmap(
+                                        bmp, generatedFormat, saveSize, barcodeHeight
+                                    )
+                                if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
+                                    scope.launch {
+                                        snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text(tr("打印", lang)) }
                     }
-                    ZoomableCodeCard(
-                        bitmap = generatedBitmap,
-                        wide = com.tuxunqr.android.qr.ImageSizeLogic
-                            .isOneDimensional(generatedFormat)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
-                    if (com.tuxunqr.android.qr.ImageSizeLogic
-                            .isOneDimensional(generatedFormat)
+                }
+
+                val planned = batchResults
+                if (planned != null) {
+                    Spacer(Modifier.height(24.dp))
+                    // Render this batch in the format it was planned
+                    // with (v1.0.93 snapshot), never the dropdown's
+                    // current value. The fallback only covers the
+                    // theoretical null; snapshot and results are born
+                    // and cleared together.
+                    val resultFormat = batchResultFormat
+                        ?: if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                    val okCount = planned.count {
+                        it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                    }
+                    // Render the batch once, here (v1.0.159): the
+                    // cards, save-all and share-all all read from
+                    // this one list. Before, each card rendered its
+                    // own preview and save-all / share-all encoded
+                    // every item again from scratch — a measured
+                    // extra full render pass per action (batch-52
+                    // bench: one pass over 20 mixed codes ≈ 23 ms
+                    // of pure encode+pixel work on a desktop JVM).
+                    // Same inputs as the cards used, so the bitmaps
+                    // — and therefore every saved/shared file — are
+                    // the very same objects as before.
+                    val batchBitmaps = remember(
+                        planned, resultFormat, ecChoice, barcodeHeight
                     ) {
+                        planned.map { item ->
+                            if (item is com.tuxunqr.android.qr
+                                    .BatchGenerateLogic.Planned.Ok
+                            ) {
+                                renderCodeBitmap(
+                                    item.payload, resultFormat,
+                                    ecLevelOf(ecChoice), barcodeHeight
+                                )
+                            } else {
+                                null
+                            }
+                        }
+                    }
+                    Text(
+                        tr("生成了 %s 個", lang).format(okCount) +
+                            if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
+                    if (type == CreateType.BARCODE) {
                         Spacer(Modifier.height(12.dp))
                         BarcodeHeightRow(
                             tier = barcodeHeight,
@@ -1361,290 +1516,1089 @@ fun CreateScreen(
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = caption,
-                        onValueChange = { caption = it },
-                        label = { Text(tr("圖片標題（可選）", lang)) },
-                        supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                val bmp = generatedBitmap ?: return@FilledTonalButton
-                                val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
-                                when (val result = Actions.saveBitmapToDownloads(
-                                    context,
-                                    com.tuxunqr.android.util.CodeRender.exitBitmap(
-                                        bmp, generatedFormat, saveSize,
-                                        barcodeHeight, caption
-                                    ),
-                                    fileName
-                                , lang)) {
-                                    is Actions.SaveImageResult.Ok ->
-                                        scope.launch {
-                                            snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
-                                        }
-                                    is Actions.SaveImageResult.Failed ->
-                                        scope.launch {
-                                            com.tuxunqr.android.util.Feedback.error(context)
-                                            snackbar.showSnackbar(result.reason)
-                                        }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text(tr("保存到下載", lang)) }
-                        FilledTonalButton(
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                val bmp = generatedBitmap
-                                    ?: return@FilledTonalButton
-                                if (!Actions.shareBitmap(
-                                        context,
-                                        com.tuxunqr.android.util.CodeRender
-                                            .exitBitmap(
-                                                bmp, generatedFormat, saveSize,
-                                                barcodeHeight, caption
-                                            )
-                                    , lang)
-                                ) {
-                                    scope.launch {
-                                        snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text(tr("分享", lang)) }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    FilledTonalButton(
+                    Button(
                         onClick = {
                             com.tuxunqr.android.util.Feedback.lightTap(context)
-                            val bmp = generatedBitmap ?: return@FilledTonalButton
-                            val toPrint = com.tuxunqr.android.util.CodeRender
-                                .exitBitmap(
-                                    bmp, generatedFormat, saveSize, barcodeHeight
-                                )
-                            if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
-                                scope.launch {
-                                    snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                            val format = resultFormat
+                            savingAll = true
+                            scope.launch {
+                                val message = kotlinx.coroutines.withContext(
+                                    kotlinx.coroutines.Dispatchers.IO
+                                ) {
+                                    var saved = 0
+                                    var failed = 0
+                                    var index = 0
+                                    val now = System.currentTimeMillis()
+                                    planned.forEachIndexed { planIndex, item ->
+                                        if (item !is com.tuxunqr.android.qr
+                                                .BatchGenerateLogic.Planned.Ok
+                                        ) {
+                                            return@forEachIndexed
+                                        }
+                                        // The batch's one render
+                                        // pass (v1.0.159), not a
+                                        // fresh encode per item.
+                                        val bmp = batchBitmaps[planIndex]
+                                        val ok = bmp != null && Actions
+                                            .saveBitmapToDownloads(
+                                                context,
+                                                com.tuxunqr.android.util.CodeRender
+                                                    .exitBitmap(
+                                                        bmp, format, saveSize,
+                                                        barcodeHeight
+                                                    ),
+                                                FileNames.codeImageFileName(now, index)
+                                            , lang) is Actions.SaveImageResult.Ok
+                                        if (ok) saved++ else failed++
+                                        index++
+                                    }
+                                    if (failed == 0) {
+                                        tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
+                                    } else {
+                                        tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
+                                    }
+                                }
+                                savingAll = false
+                                snackbar.showSnackbar(message)
+                            }
+                        },
+                        enabled = okCount > 0 && !savingAll,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            val format = resultFormat
+                            sharingAll = true
+                            scope.launch {
+                                // Same exit channel as save-all
+                                // (the batch's one render pass +
+                                // exitBitmap, v1.0.159); batch images
+                                // carry no caption, same as batch saves.
+                                // All-or-nothing exactly as before: a
+                                // single failed render fails the share.
+                                val shared = kotlinx.coroutines.withContext(
+                                    kotlinx.coroutines.Dispatchers.IO
+                                ) {
+                                    val rendered = planned.mapIndexedNotNull { index, item ->
+                                        if (item is com.tuxunqr.android.qr
+                                                .BatchGenerateLogic.Planned.Ok
+                                        ) {
+                                            batchBitmaps[index]
+                                        } else {
+                                            null
+                                        }
+                                    }
+                                    rendered.size == okCount &&
+                                        Actions.shareBitmaps(
+                                            context,
+                                            rendered.map { bmp ->
+                                                com.tuxunqr.android.util.CodeRender
+                                                    .exitBitmap(
+                                                        bmp, format, saveSize,
+                                                        barcodeHeight
+                                                    )
+                                            }
+                                        , lang)
+                                }
+                                sharingAll = false
+                                if (!shared) {
+                                    snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
                                 }
                             }
                         },
+                        enabled = com.tuxunqr.android.qr.BatchShareLogic
+                            .canShare(okCount) && !sharingAll && !savingAll,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = MaterialTheme.shapes.extraLarge
-                    ) { Text(tr("打印", lang)) }
-                }
-            }
-
-            val planned = batchResults
-            if (planned != null) {
-                Spacer(Modifier.height(24.dp))
-                // Render this batch in the format it was planned
-                // with (v1.0.93 snapshot), never the dropdown's
-                // current value. The fallback only covers the
-                // theoretical null; snapshot and results are born
-                // and cleared together.
-                val resultFormat = batchResultFormat
-                    ?: if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
-                val okCount = planned.count {
-                    it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
-                }
-                // Render the batch once, here (v1.0.159): the
-                // cards, save-all and share-all all read from
-                // this one list. Before, each card rendered its
-                // own preview and save-all / share-all encoded
-                // every item again from scratch — a measured
-                // extra full render pass per action (batch-52
-                // bench: one pass over 20 mixed codes ≈ 23 ms
-                // of pure encode+pixel work on a desktop JVM).
-                // Same inputs as the cards used, so the bitmaps
-                // — and therefore every saved/shared file — are
-                // the very same objects as before.
-                val batchBitmaps = remember(
-                    planned, resultFormat, ecChoice, barcodeHeight
-                ) {
-                    planned.map { item ->
-                        if (item is com.tuxunqr.android.qr
-                                .BatchGenerateLogic.Planned.Ok
-                        ) {
-                            renderCodeBitmap(
-                                item.payload, resultFormat,
-                                ecLevelOf(ecChoice), barcodeHeight
+                    ) {
+                        Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        planned.forEachIndexed { index, item ->
+                            BatchResultCard(
+                                item = item,
+                                bitmap = batchBitmaps[index],
+                                format = resultFormat,
+                                saveSize = saveSize,
+                                barcodeHeight = barcodeHeight
                             )
-                        } else {
-                            null
                         }
                     }
                 }
-                Text(
-                    tr("生成了 %s 個", lang).format(okCount) +
-                        if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(Modifier.height(12.dp))
-                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
-                if (type == CreateType.BARCODE) {
-                    Spacer(Modifier.height(12.dp))
-                    BarcodeHeightRow(
-                        tier = barcodeHeight,
-                        onSelect = { barcodeHeight = it }
-                    )
+                Spacer(Modifier.height(24.dp))
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().padding(padding)
+            ) {
+                if (com.tuxunqr.android.qr.LayoutLogic.isWide(maxWidth.value.toInt())) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.weight(1.1f).fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.Top
+                        ) { formSection() }
+                        Column(
+                            modifier = Modifier.weight(0.9f).fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.Top
+                        ) { previewSection() }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp)
+                    ) {
+                        formSection()
+                        previewSection()
+                    }
                 }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                        val format = resultFormat
-                        savingAll = true
-                        scope.launch {
-                            val message = kotlinx.coroutines.withContext(
-                                kotlinx.coroutines.Dispatchers.IO
+            }
+        }
+    }
+
+    /**
+     * New create page (v1.0.271, Material 3 Expressive 1.5.0):
+     * the same order and content the user fixed — eleven form
+     * types, format dropdown, single preview, barcode height
+     * tiers, batch generation, drafts / templates and the
+     * three encrypted forms — redrawn under
+     * MaterialExpressiveTheme with the expressive motion scheme,
+     * emphasised titles, extra-large card shapes and a
+     * staggered entrance. The colour scheme is the app's own
+     * current four-theme palette, passed straight through.
+     */
+    @Composable
+    fun ExpressiveCreateLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(
+                topBar = { BackTopBar(tr("製作QR", lang), onBack) },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                // The page body is built as two sections so wide windows
+                // can split them into two columns (form left, preview
+                // right); narrow windows stack them in one scrolling
+                // column, in the original order, unchanged.
+                val formSection: @Composable () -> Unit = {
+                    // Type row order is fixed when the page opens: types
+                    // used most recently come first (v1.0.63), the rest
+                    // keep the enum order. Recording a use never reshuffles
+                    // the row under the user's finger — the new order
+                    // applies on the next visit.
+                    val orderedCreateTypes = remember(recentTypeKeys) {
+                        com.tuxunqr.android.qr.RecentCreateTypes.orderedTypes(
+                            CreateType.entries.map { it.name }, recentTypeKeys
+                        ).map { CreateType.valueOf(it) }
+                    }
+                    ExpressiveCreateEnter(0) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(orderedCreateTypes) { item ->
+                                FilterChip(
+                                    selected = type == item,
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        type = item
+                                        generatedPayload = null
+                                        formError = null
+                                        clearBatchResults()
+                                    },
+                                    label = { Text(item.displayName(lang)) }
+                                )
+                            }
+                        }
+                    }
+                    ExpressiveCreateEnter(1) {
+                        if (batchSupported) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                var saved = 0
-                                var failed = 0
-                                var index = 0
-                                val now = System.currentTimeMillis()
-                                planned.forEachIndexed { planIndex, item ->
-                                    if (item !is com.tuxunqr.android.qr
-                                            .BatchGenerateLogic.Planned.Ok
-                                    ) {
-                                        return@forEachIndexed
-                                    }
-                                    // The batch's one render
-                                    // pass (v1.0.159), not a
-                                    // fresh encode per item.
-                                    val bmp = batchBitmaps[planIndex]
-                                    val ok = bmp != null && Actions
-                                        .saveBitmapToDownloads(
-                                            context,
-                                            com.tuxunqr.android.util.CodeRender
-                                                .exitBitmap(
-                                                    bmp, format, saveSize,
-                                                    barcodeHeight
-                                                ),
-                                            FileNames.codeImageFileName(now, index)
-                                        , lang) is Actions.SaveImageResult.Ok
-                                    if (ok) saved++ else failed++
-                                    index++
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(tr("批量生成", lang), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        tr("每行一個內容，一次生成多個", lang),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                if (failed == 0) {
-                                    tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
-                                } else {
-                                    tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
+                                Switch(
+                                    checked = batchMode,
+                                    // Accessibility (v1.0.219): this row is not
+                                    // clickable, so an unnamed switch would
+                                    // announce bare "switch" — name it like the
+                                    // v1.0.118 switches.
+                                    modifier = Modifier.semantics {
+                                        contentDescription = tr("批量生成", lang)
+                                    },
+                                    onCheckedChange = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        batchMode = it
+                                        clearBatchResults()
+                                        formError = null
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    ExpressiveCreateEnter(2) {
+                        if (batchMode && batchSupported) {
+                            Spacer(Modifier.height(12.dp))
+                            FilledTonalButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    batchImportLauncher.launch(arrayOf("text/plain"))
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(tr("從文件導入", lang)) }
+                        }
+                    }
+                    ExpressiveCreateEnter(3) {
+                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(tr("常用模板", lang), style = MaterialTheme.typography.titleSmallEmphasized)
+                            Spacer(Modifier.weight(1f))
+                            androidx.compose.material3.TextButton(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = {
+                                    // The encrypted type never templates
+                                    // (v1.0.107): its fields are not in the
+                                    // draft at all, so a saved template would
+                                    // restore an empty form and lie about it.
+                                    if (type == CreateType.SECRET) {
+                                        scope.launch {
+                                            snackbar.showSnackbar(
+                                                tr("加密文字不存模板：內容和密碼都不落盤", lang)
+                                            )
+                                        }
+                                    } else {
+                                        onSaveTemplate(snapshotDraft())
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("已存為模板", lang))
+                                        }
+                                    }
+                                }
+                            ) { Text(tr("存為模板", lang)) }
+                        }
+                        if (templates.isEmpty()) {
+                            Text(
+                                tr("把常做的內容存成模板，下次點一下就填好整張表單。", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(templates, key = { it.id }) { template ->
+                                    Card(
+                                        onClick = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            applyDraft(template.draft)
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已套用模板「%s」", lang).format(template.name))
+                                            }
+                                        },
+                                        shape = MaterialTheme.shapes.extraLarge,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.surfaceContainerLow
+                                        )
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                template.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.padding(
+                                                    start = 12.dp, top = 8.dp, bottom = 8.dp
+                                                )
+                                            )
+                                            androidx.compose.material3.IconButton(
+                                                onClick = {
+                                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                                    onDeleteTemplate(template.id)
+                                                },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                androidx.compose.material3.Icon(
+                                                    Icons.Filled.Close,
+                                                    contentDescription = tr("刪除模板「%s」", lang).format(template.name),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            savingAll = false
-                            snackbar.showSnackbar(message)
                         }
-                    },
-                    enabled = okCount > 0 && !savingAll,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
+                    }
+                    Spacer(Modifier.height(20.dp))
+
+                    ExpressiveCreateEnter(4) {
+                        AnimatedContent(
+                            targetState = type,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "createForm"
+                        ) { current ->
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                when (current) {
+                                    CreateType.TEXT -> {
+                                        Field(
+                                            value = text,
+                                            onValueChange = { text = it; clearBatchResults() },
+                                            label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
+                                            multiLine = true
+                                        )
+                                    }
+                                    CreateType.URL -> {
+                                        Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
+                                        formHints.filter { it.field == "url" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                    }
+                                    CreateType.WIFI -> {
+                                        Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
+                                        Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
+                                        SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
+                                        formHints.filter { it.field == "wifiPassword" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                        FormSwitchRow(
+                                            label = tr("隱藏網絡", lang),
+                                            description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
+                                            checked = wifiHidden,
+                                            onCheckedChange = { wifiHidden = it }
+                                        )
+                                    }
+                                    CreateType.CONTACT -> {
+                                        Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
+                                        Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
+                                        formHints.filter { it.field == "phone" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                        Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
+                                        Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
+                                        formHints.filter { it.field == "email" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                        Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
+                                        Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
+                                        Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
+                                        Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
+                                    }
+                                    CreateType.PHONE -> {
+                                        Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
+                                        formHints.filter { it.field == "telNumber" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                    }
+                                    CreateType.EMAIL -> {
+                                        Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
+                                        formHints.filter { it.field == "mailAddress" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                        Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
+                                        Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
+                                    }
+                                    CreateType.SMS -> {
+                                        Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
+                                        formHints.filter { it.field == "smsNumber" }.forEach {
+                                            ValidationHintLine(it)
+                                        }
+                                        Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
+                                    }
+                                    CreateType.LOCATION -> {
+                                        Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
+                                        Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
+                                        Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
+                                        if (locationError != null) {
+                                            Text(
+                                                locationError!!,
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                    }
+                                    CreateType.EVENT -> {
+                                        Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
+                                        FormSwitchRow(
+                                            label = tr("全天事件", lang),
+                                            description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
+                                            checked = eventAllDay,
+                                            onCheckedChange = { eventAllDay = it }
+                                        )
+                                        Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
+                                        Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
+                                        Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
+                                        Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
+                                        if (eventError != null) {
+                                            Text(
+                                                eventError!!,
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                    }
+                                    CreateType.SECRET -> {
+                                        Field(
+                                            value = secretText,
+                                            onValueChange = { secretText = it },
+                                            label = if (secretFormNoise &&
+                                                !secretNoiseEncrypt
+                                            ) {
+                                                tr("要藏起來的內容", lang)
+                                            } else {
+                                                tr("要加密的內容", lang)
+                                            },
+                                            multiLine = true
+                                        )
+                                        Row(
+                                            horizontalArrangement =
+                                                Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            FilterChip(
+                                                selected = !secretFormNoise,
+                                                onClick = {
+                                                    com.tuxunqr.android.util
+                                                        .Feedback.lightTap(context)
+                                                    secretFormNoise = false
+                                                },
+                                                label = { Text(tr("普通 QR", lang)) }
+                                            )
+                                            FilterChip(
+                                                selected = secretFormNoise,
+                                                onClick = {
+                                                    com.tuxunqr.android.util
+                                                        .Feedback.lightTap(context)
+                                                    secretFormNoise = true
+                                                },
+                                                label = { Text(tr("噪點碼", lang)) }
+                                            )
+                                        }
+                                        if (secretFormNoise) {
+                                            Row(
+                                                verticalAlignment =
+                                                    Alignment.CenterVertically
+                                            ) {
+                                                Switch(
+                                                    checked = secretNoiseEncrypt,
+                                                    onCheckedChange = {
+                                                        com.tuxunqr.android.util
+                                                            .Feedback.lightTap(context)
+                                                        secretNoiseEncrypt = it
+                                                    },
+                                                    modifier = Modifier.semantics {
+                                                        contentDescription =
+                                                            tr("加密（需要密碼）", lang)
+                                                    }
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    tr("加密（需要密碼）", lang),
+                                                    style = MaterialTheme.typography
+                                                        .bodyMedium
+                                                )
+                                            }
+                                        }
+                                        if (!secretFormNoise || secretNoiseEncrypt) {
+                                            Field(
+                                                value = secretPassword,
+                                                onValueChange = {
+                                                    secretPassword = it
+                                                },
+                                                label = tr("密碼", lang)
+                                            )
+                                        }
+                                        Text(
+                                            when {
+                                                !secretFormNoise ->
+                                                    tr("生成的是普通 QR：任何 App ", lang) +
+                                                        tr("都能掃，但看到的只是", lang) +
+                                                        tr("一串密文，只有知道密碼", lang) +
+                                                        tr("的人能解開。密碼和內容", lang) +
+                                                        tr("不會存進草稿或模板。", lang)
+                                                secretNoiseEncrypt ->
+                                                    tr("噪點碼沒有定位角，整幅是", lang) +
+                                                        tr("噪點樣方塊：別的掃碼 ", lang) +
+                                                        tr("App 認不出這是碼，只有", lang) +
+                                                        tr("本 App 能讀，讀出後一樣", lang) +
+                                                        tr("要輸密碼。噪點碼裝得下", lang) +
+                                                        tr("的內容不多（最多約 ", lang) +
+                                                        tr("244 個英文字節的明文）。", lang)
+                                                else ->
+                                                    tr("噪點碼不加密只有偽裝、", lang) +
+                                                        tr("沒有真加密：拿到本 ", lang) +
+                                                        tr("App 的人掃了就能直接", lang) +
+                                                        tr("看內容，別拿它當保險箱。", lang)
+                                            },
+                                            color = MaterialTheme.colorScheme
+                                                .onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                    CreateType.BARCODE -> {
+                                        BarcodeFormatDropdown(
+                                            selected = barcodeFormat,
+                                            onSelect = {
+                                                barcodeFormat = it
+                                                // In batch mode the old plan belongs
+                                                // to the old format — clear it, same
+                                                // rule as editing the input (v1.0.93).
+                                                if (batchMode) clearBatchResults()
+                                            }
+                                        )
+                                        Field(
+                                            value = barcodeInput,
+                                            onValueChange = { barcodeInput = it; clearBatchResults() },
+                                            label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
+                                            multiLine = batchMode
+                                        )
+                                        if (!batchMode) {
+                                            when (val v = barcodeValidation) {
+                                                is BarcodeValidation.Error -> Text(
+                                                    v.message,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                                is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                                    Text(
+                                                        if (barcodeFormat == "CODABAR") {
+                                                            tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
+                                                        } else {
+                                                            tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
+                                                        },
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                }
+                                                null -> Unit
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ExpressiveCreateEnter(5) {
+                        if (formError != null) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                formError!!,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+
+                    ExpressiveCreateEnter(6) {
+                        if (capacityEstimate != null) {
+                            Spacer(Modifier.height(12.dp))
+                            val estimate = capacityEstimate
+                            Text(
+                                when (estimate.status) {
+                                    com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                        tr("內容超出這張碼的容量上限（最多約 ", lang) +
+                                            "${com.tuxunqr.android.qr.CapacityLogic.maxBytes(ecChoice)}" +
+                                            tr(" 字節），刪短一點再試", lang)
+                                    com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                        tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                            tr("（%s 級糾錯），快到上限了", lang).format(ecChoice)
+                                    else ->
+                                        tr("內容約佔這張碼容量的 %s%%", lang).format(estimate.usagePercent) +
+                                            tr("（%s 級糾錯）", lang).format(ecChoice)
+                                },
+                                color = when (estimate.status) {
+                                    com.tuxunqr.android.qr.CapacityLogic.Status.OVER ->
+                                        MaterialTheme.colorScheme.error
+                                    com.tuxunqr.android.qr.CapacityLogic.Status.NEAR ->
+                                        MaterialTheme.colorScheme.tertiary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    ExpressiveCreateEnter(7) {
+                        if (type == CreateType.BARCODE && !(batchMode && batchSupported) &&
+                            barcodeInput.isNotBlank()
+                        ) {
+                            val limit = com.tuxunqr.android.qr.CapacityLogic
+                                .barcodeLimit(barcodeFormat)
+                            if (limit != null) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
+                                        tr(" 字，這種條碼上限 %s 字", lang).format(limit),
+                                    color = if (barcodeOverLimit) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+
+                    // Fill-in example (v1.0.40): one tap fills this type's
+                    // form with a ready-to-generate example through the
+                    // same applyDraft channel templates use. The user's
+                    // appearance picks stay untouched, and the snackbar's
+                    // undo restores the form exactly as it was.
+                    // No fill-in example for the encrypted type
+                    // (v1.0.107): an example would need a preset password,
+                    // which teaches exactly the wrong habit.
+                    ExpressiveCreateEnter(8) {
+                        if (!(batchMode && batchSupported) &&
+                            type != CreateType.SECRET
+                        ) {
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val before = snapshotDraft()
+                                    val startMs = System.currentTimeMillis() +
+                                        7L * 24 * 3_600_000L
+                                    val example = com.tuxunqr.android.qr.CreateExamples
+                                        .forType(
+                                            type.name,
+                                            com.tuxunqr.android.qr.EventTimeLogic
+                                                .format(startMs),
+                                            com.tuxunqr.android.qr.EventTimeLogic
+                                                .format(
+                                                    startMs +
+                                                        com.tuxunqr.android.qr
+                                                            .EventTimeLogic.ONE_HOUR_MS
+                                                ),
+                                            lang
+                                        )
+                                    applyDraft(
+                                        example.copy(
+                                            fgChoice = fgChoice,
+                                            ecChoice = ecChoice,
+                                            centerIcon = centerIcon,
+                                            saveSize = saveSize,
+                                            batchMode = batchMode
+                                        )
+                                    )
+                                    scope.launch {
+                                        val result = snackbar.showSnackbar(
+                                            message = tr("已填入範例，可以改成你自己的內容", lang),
+                                            actionLabel = tr("撤銷", lang),
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            applyDraft(before)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) { Text(tr("填入範例", lang)) }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    val generateInteraction = remember { MutableInteractionSource() }
+                    val generateScale = rememberPressScale(generateInteraction)
+                    ExpressiveCreateEnter(9) {
+                        Button(
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                generate()
+                            },
+                            enabled = canGenerateWithCapacity,
+                            interactionSource = generateInteraction,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                .graphicsLayer {
+                                    scaleX = generateScale
+                                    scaleY = generateScale
+                                },
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text(
+                                when {
+                                    batchMode && batchSupported -> tr("批量生成", lang)
+                                    type == CreateType.BARCODE -> tr("生成條碼", lang)
+                                    else -> tr("生成 QR 碼", lang)
+                                },
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+
                 }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                        val format = resultFormat
-                        sharingAll = true
-                        scope.launch {
-                            // Same exit channel as save-all
-                            // (the batch's one render pass +
-                            // exitBitmap, v1.0.159); batch images
-                            // carry no caption, same as batch saves.
-                            // All-or-nothing exactly as before: a
-                            // single failed render fails the share.
-                            val shared = kotlinx.coroutines.withContext(
-                                kotlinx.coroutines.Dispatchers.IO
+
+                val previewSection: @Composable () -> Unit = {
+                    ExpressiveCreateEnter(10) {
+                        AnimatedVisibility(
+                            visible = generatedBitmap != null,
+                            enter = scaleIn(initialScale = 0.85f) + fadeIn()
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(24.dp))
+                                if (generatedFormat == "QR_CODE") {
+                                    QrAppearanceOptions(
+                                        fgChoice = fgChoice,
+                                        onFgChoice = { fgChoice = it },
+                                        ecChoice = ecChoice,
+                                        onEcChoice = { ecChoice = it },
+                                        centerIcon = centerIcon,
+                                        onCenterIcon = { centerIcon = it },
+                                        expressive = true
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                }
+                                ZoomableCodeCard(
+                                    bitmap = generatedBitmap,
+                                    wide = com.tuxunqr.android.qr.ImageSizeLogic
+                                        .isOneDimensional(generatedFormat)
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
+                                if (com.tuxunqr.android.qr.ImageSizeLogic
+                                        .isOneDimensional(generatedFormat)
+                                ) {
+                                    Spacer(Modifier.height(12.dp))
+                                    BarcodeHeightRow(
+                                        tier = barcodeHeight,
+                                        onSelect = { barcodeHeight = it }, expressive = true
+                                    )
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = caption,
+                                    onValueChange = { caption = it },
+                                    label = { Text(tr("圖片標題（可選）", lang)) },
+                                    supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            val bmp = generatedBitmap ?: return@FilledTonalButton
+                                            val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                                            when (val result = Actions.saveBitmapToDownloads(
+                                                context,
+                                                com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                                    bmp, generatedFormat, saveSize,
+                                                    barcodeHeight, caption
+                                                ),
+                                                fileName
+                                            , lang)) {
+                                                is Actions.SaveImageResult.Ok ->
+                                                    scope.launch {
+                                                        snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                                    }
+                                                is Actions.SaveImageResult.Failed ->
+                                                    scope.launch {
+                                                        com.tuxunqr.android.util.Feedback.error(context)
+                                                        snackbar.showSnackbar(result.reason)
+                                                    }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                        shapes = ButtonDefaults.shapes()
+                                    ) { Text(tr("保存到下載", lang)) }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            val bmp = generatedBitmap
+                                                ?: return@FilledTonalButton
+                                            if (!Actions.shareBitmap(
+                                                    context,
+                                                    com.tuxunqr.android.util.CodeRender
+                                                        .exitBitmap(
+                                                            bmp, generatedFormat, saveSize,
+                                                            barcodeHeight, caption
+                                                        )
+                                                , lang)
+                                            ) {
+                                                scope.launch {
+                                                    snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                        shapes = ButtonDefaults.shapes()
+                                    ) { Text(tr("分享", lang)) }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                FilledTonalButton(
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        val bmp = generatedBitmap ?: return@FilledTonalButton
+                                        val toPrint = com.tuxunqr.android.util.CodeRender
+                                            .exitBitmap(
+                                                bmp, generatedFormat, saveSize, barcodeHeight
+                                            )
+                                        if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) { Text(tr("打印", lang)) }
+                            }
+                        }
+                    }
+
+                    val planned = batchResults
+                    ExpressiveCreateEnter(11) {
+                        if (planned != null) {
+                            Spacer(Modifier.height(24.dp))
+                            // Render this batch in the format it was planned
+                            // with (v1.0.93 snapshot), never the dropdown's
+                            // current value. The fallback only covers the
+                            // theoretical null; snapshot and results are born
+                            // and cleared together.
+                            val resultFormat = batchResultFormat
+                                ?: if (type == CreateType.TEXT) "QR_CODE" else barcodeFormat
+                            val okCount = planned.count {
+                                it is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Ok
+                            }
+                            // Render the batch once, here (v1.0.159): the
+                            // cards, save-all and share-all all read from
+                            // this one list. Before, each card rendered its
+                            // own preview and save-all / share-all encoded
+                            // every item again from scratch — a measured
+                            // extra full render pass per action (batch-52
+                            // bench: one pass over 20 mixed codes ≈ 23 ms
+                            // of pure encode+pixel work on a desktop JVM).
+                            // Same inputs as the cards used, so the bitmaps
+                            // — and therefore every saved/shared file — are
+                            // the very same objects as before.
+                            val batchBitmaps = remember(
+                                planned, resultFormat, ecChoice, barcodeHeight
                             ) {
-                                val rendered = planned.mapIndexedNotNull { index, item ->
+                                planned.map { item ->
                                     if (item is com.tuxunqr.android.qr
                                             .BatchGenerateLogic.Planned.Ok
                                     ) {
-                                        batchBitmaps[index]
+                                        renderCodeBitmap(
+                                            item.payload, resultFormat,
+                                            ecLevelOf(ecChoice), barcodeHeight
+                                        )
                                     } else {
                                         null
                                     }
                                 }
-                                rendered.size == okCount &&
-                                    Actions.shareBitmaps(
-                                        context,
-                                        rendered.map { bmp ->
-                                            com.tuxunqr.android.util.CodeRender
-                                                .exitBitmap(
-                                                    bmp, format, saveSize,
-                                                    barcodeHeight
-                                                )
-                                        }
-                                    , lang)
                             }
-                            sharingAll = false
-                            if (!shared) {
-                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                            Text(
+                                tr("生成了 %s 個", lang).format(okCount) +
+                                    if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
+                                style = MaterialTheme.typography.titleMediumEmphasized
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
+                            if (type == CreateType.BARCODE) {
+                                Spacer(Modifier.height(12.dp))
+                                BarcodeHeightRow(
+                                    tier = barcodeHeight,
+                                    onSelect = { barcodeHeight = it }, expressive = true
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val format = resultFormat
+                                    savingAll = true
+                                    scope.launch {
+                                        val message = kotlinx.coroutines.withContext(
+                                            kotlinx.coroutines.Dispatchers.IO
+                                        ) {
+                                            var saved = 0
+                                            var failed = 0
+                                            var index = 0
+                                            val now = System.currentTimeMillis()
+                                            planned.forEachIndexed { planIndex, item ->
+                                                if (item !is com.tuxunqr.android.qr
+                                                        .BatchGenerateLogic.Planned.Ok
+                                                ) {
+                                                    return@forEachIndexed
+                                                }
+                                                // The batch's one render
+                                                // pass (v1.0.159), not a
+                                                // fresh encode per item.
+                                                val bmp = batchBitmaps[planIndex]
+                                                val ok = bmp != null && Actions
+                                                    .saveBitmapToDownloads(
+                                                        context,
+                                                        com.tuxunqr.android.util.CodeRender
+                                                            .exitBitmap(
+                                                                bmp, format, saveSize,
+                                                                barcodeHeight
+                                                            ),
+                                                        FileNames.codeImageFileName(now, index)
+                                                    , lang) is Actions.SaveImageResult.Ok
+                                                if (ok) saved++ else failed++
+                                                index++
+                                            }
+                                            if (failed == 0) {
+                                                tr("已全部保存到下載目錄，共 %s 張", lang).format(saved)
+                                            } else {
+                                                tr("保存完成：成功 %s 張，失敗 %s 張", lang).format(saved, failed)
+                                            }
+                                        }
+                                        savingAll = false
+                                        snackbar.showSnackbar(message)
+                                    }
+                                },
+                                enabled = okCount > 0 && !savingAll,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) {
+                                Text(if (savingAll) tr("正在保存…", lang) else tr("全部保存到下載", lang))
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val format = resultFormat
+                                    sharingAll = true
+                                    scope.launch {
+                                        // Same exit channel as save-all
+                                        // (the batch's one render pass +
+                                        // exitBitmap, v1.0.159); batch images
+                                        // carry no caption, same as batch saves.
+                                        // All-or-nothing exactly as before: a
+                                        // single failed render fails the share.
+                                        val shared = kotlinx.coroutines.withContext(
+                                            kotlinx.coroutines.Dispatchers.IO
+                                        ) {
+                                            val rendered = planned.mapIndexedNotNull { index, item ->
+                                                if (item is com.tuxunqr.android.qr
+                                                        .BatchGenerateLogic.Planned.Ok
+                                                ) {
+                                                    batchBitmaps[index]
+                                                } else {
+                                                    null
+                                                }
+                                            }
+                                            rendered.size == okCount &&
+                                                Actions.shareBitmaps(
+                                                    context,
+                                                    rendered.map { bmp ->
+                                                        com.tuxunqr.android.util.CodeRender
+                                                            .exitBitmap(
+                                                                bmp, format, saveSize,
+                                                                barcodeHeight
+                                                            )
+                                                    }
+                                                , lang)
+                                        }
+                                        sharingAll = false
+                                        if (!shared) {
+                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        }
+                                    }
+                                },
+                                enabled = com.tuxunqr.android.qr.BatchShareLogic
+                                    .canShare(okCount) && !sharingAll && !savingAll,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) {
+                                Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                planned.forEachIndexed { index, item ->
+                                    BatchResultCard(
+                                        item = item,
+                                        bitmap = batchBitmaps[index],
+                                        format = resultFormat,
+                                        saveSize = saveSize,
+                                        barcodeHeight = barcodeHeight, expressive = true
+                                    )
+                                }
                             }
                         }
-                    },
-                    enabled = com.tuxunqr.android.qr.BatchShareLogic
-                        .canShare(okCount) && !sharingAll && !savingAll,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(if (sharingAll) tr("正在準備…", lang) else tr("分享全部", lang))
+                    }
+                    Spacer(Modifier.height(24.dp))
                 }
-                Spacer(Modifier.height(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    planned.forEachIndexed { index, item ->
-                        BatchResultCard(
-                            item = item,
-                            bitmap = batchBitmaps[index],
-                            format = resultFormat,
-                            saveSize = saveSize,
-                            barcodeHeight = barcodeHeight
-                        )
+
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().padding(padding)
+                ) {
+                    if (com.tuxunqr.android.qr.LayoutLogic.isWide(maxWidth.value.toInt())) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier.weight(1.1f).fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.Top
+                            ) { formSection() }
+                            Column(
+                                modifier = Modifier.weight(0.9f).fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.Top
+                            ) { previewSection() }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp)
+                        ) {
+                            formSection()
+                            previewSection()
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
+    }
 
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().padding(padding)
-        ) {
-            if (com.tuxunqr.android.qr.LayoutLogic.isWide(maxWidth.value.toInt())) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier.weight(1.1f).fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.Top
-                    ) { formSection() }
-                    Column(
-                        modifier = Modifier.weight(0.9f).fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.Top
-                    ) { previewSection() }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp)
-                ) {
-                    formSection()
-                    previewSection()
-                }
-            }
-        }
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveCreateLayout()
+    } else {
+        ClassicCreateLayout()
+    }
+}
+
+/**
+ * Staggered entrance for one create block (v1.0.271): same
+ * shape as HistoryScreen's ExpressiveHistoryEnter — fade in
+ * plus a short rise, 300ms, 60ms more delay per block. Runs
+ * once when the create page opens, never on state changes.
+ */
+@Composable
+private fun ExpressiveCreateEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
     }
 }
 
@@ -1660,11 +2614,11 @@ private fun renderCodeBitmap(
 
 /** Save-size chip row shared by the single and batch result areas. */
 @Composable
-private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
+private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit, expressive: Boolean = false) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("保存尺寸（像素）", lang), style = MaterialTheme.typography.titleSmall)
+        Text(tr("保存尺寸（像素）", lang), style = if (expressive) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(com.tuxunqr.android.qr.ImageSizeLogic.CHOICES) { choice ->
                 FilterChip(
@@ -1686,7 +2640,7 @@ private fun SaveSizeRow(saveSize: Int, onSelect: (Int) -> Unit) {
  * result page's same-code card share the exact same row.
  */
 @Composable
-internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
+internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit, expressive: Boolean = false) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val labels = listOf(
@@ -1695,7 +2649,7 @@ internal fun BarcodeHeightRow(tier: String, onSelect: (String) -> Unit) {
         com.tuxunqr.android.qr.ImageSizeLogic.HEIGHT_TALL to tr("高", lang)
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("條碼高度", lang), style = MaterialTheme.typography.titleSmall)
+        Text(tr("條碼高度", lang), style = if (expressive) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(labels) { (value, label) ->
                 FilterChip(
@@ -1721,7 +2675,8 @@ private fun BatchResultCard(
     format: String,
     saveSize: Int = 1024,
     barcodeHeight: String =
-        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER
+        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_HEIGHT_TIER,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -1731,7 +2686,7 @@ private fun BatchResultCard(
         is com.tuxunqr.android.qr.BatchGenerateLogic.Planned.Failed -> {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
+                shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -1751,7 +2706,7 @@ private fun BatchResultCard(
             val isBarcode = format != "QR_CODE"
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
+                shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -1762,43 +2717,126 @@ private fun BatchResultCard(
                     Text(item.payload, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (expressive) {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    val fileName = FileNames.codeImageFileName(
+                                        System.currentTimeMillis()
+                                    )
+                                    when (
+                                        val result = Actions.saveBitmapToDownloads(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                ),
+                                            fileName
+                                        , lang)
+                                    ) {
+                                        is Actions.SaveImageResult.Ok ->
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                            }
+                                        is Actions.SaveImageResult.Failed ->
+                                            scope.launch {
+                                                com.tuxunqr.android.util.Feedback.error(context)
+                                                snackbar.showSnackbar(result.reason)
+                                            }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) { Text(tr("保存到下載", lang)) }
+                        } else {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    val fileName = FileNames.codeImageFileName(
+                                        System.currentTimeMillis()
+                                    )
+                                    when (
+                                        val result = Actions.saveBitmapToDownloads(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                ),
+                                            fileName
+                                        , lang)
+                                    ) {
+                                        is Actions.SaveImageResult.Ok ->
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                            }
+                                        is Actions.SaveImageResult.Failed ->
+                                            scope.launch {
+                                                com.tuxunqr.android.util.Feedback.error(context)
+                                                snackbar.showSnackbar(result.reason)
+                                            }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.extraLarge
+                            ) { Text(tr("保存到下載", lang)) }
+                        }
+                        if (expressive) {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    if (!Actions.shareBitmap(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                )
+                                        , lang)
+                                    ) {
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) { Text(tr("分享", lang)) }
+                        } else {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    if (!Actions.shareBitmap(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender
+                                                .exitBitmap(
+                                                    bmp, format, saveSize,
+                                                    barcodeHeight
+                                                )
+                                        , lang)
+                                    ) {
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.extraLarge
+                            ) { Text(tr("分享", lang)) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (expressive) {
                         FilledTonalButton(
                             onClick = {
                                 com.tuxunqr.android.util.Feedback.lightTap(context)
                                 val bmp = bitmap ?: return@FilledTonalButton
-                                val fileName = FileNames.codeImageFileName(
-                                    System.currentTimeMillis()
-                                )
-                                when (
-                                    val result = Actions.saveBitmapToDownloads(
-                                        context,
-                                        com.tuxunqr.android.util.CodeRender
-                                            .exitBitmap(
-                                                bmp, format, saveSize,
-                                                barcodeHeight
-                                            ),
-                                        fileName
-                                    , lang)
-                                ) {
-                                    is Actions.SaveImageResult.Ok ->
-                                        scope.launch {
-                                            snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
-                                        }
-                                    is Actions.SaveImageResult.Failed ->
-                                        scope.launch {
-                                            com.tuxunqr.android.util.Feedback.error(context)
-                                            snackbar.showSnackbar(result.reason)
-                                        }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text(tr("保存到下載", lang)) }
-                        FilledTonalButton(
-                            onClick = {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                val bmp = bitmap ?: return@FilledTonalButton
-                                if (!Actions.shareBitmap(
+                                if (!com.tuxunqr.android.util.CodePrint.print(
                                         context,
                                         com.tuxunqr.android.util.CodeRender
                                             .exitBitmap(
@@ -1808,36 +2846,36 @@ private fun BatchResultCard(
                                     , lang)
                                 ) {
                                     scope.launch {
-                                        snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) { Text(tr("分享", lang)) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    FilledTonalButton(
-                        onClick = {
-                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                            val bmp = bitmap ?: return@FilledTonalButton
-                            if (!com.tuxunqr.android.util.CodePrint.print(
-                                    context,
-                                    com.tuxunqr.android.util.CodeRender
-                                        .exitBitmap(
-                                            bmp, format, saveSize,
-                                            barcodeHeight
-                                        )
-                                , lang)
-                            ) {
-                                scope.launch {
-                                    snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) { Text(tr("打印", lang)) }
+                    } else {
+                        FilledTonalButton(
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                val bmp = bitmap ?: return@FilledTonalButton
+                                if (!com.tuxunqr.android.util.CodePrint.print(
+                                        context,
+                                        com.tuxunqr.android.util.CodeRender
+                                            .exitBitmap(
+                                                bmp, format, saveSize,
+                                                barcodeHeight
+                                            )
+                                    , lang)
+                                ) {
+                                    scope.launch {
+                                        snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) { Text(tr("打印", lang)) }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) { Text(tr("打印", lang)) }
+                    }
                     SnackbarHost(snackbar)
                 }
             }
@@ -1861,12 +2899,13 @@ private fun QrAppearanceOptions(
     ecChoice: String,
     onEcChoice: (String) -> Unit,
     centerIcon: Boolean,
-    onCenterIcon: (Boolean) -> Unit
+    onCenterIcon: (Boolean) -> Unit,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("顏色", lang), style = MaterialTheme.typography.titleSmall)
+        Text(tr("顏色", lang), style = if (expressive) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FG_CHOICES) { choice ->
                 FilterChip(
@@ -1889,7 +2928,7 @@ private fun QrAppearanceOptions(
                 )
             }
         }
-        Text(tr("糾錯等級（越高越耐遮擋，碼也越密）", lang), style = MaterialTheme.typography.titleSmall)
+        Text(tr("糾錯等級（越高越耐遮擋，碼也越密）", lang), style = if (expressive) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.titleSmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(EC_CHOICES) { choice ->
                 FilterChip(

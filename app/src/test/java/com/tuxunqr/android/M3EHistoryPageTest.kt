@@ -26,7 +26,7 @@ import org.junit.Test
  * entry's own words.
  *
  * Batch rule: the translation table size is pinned with a >=
- * guard while the batch is still landing (1185 here); the exact
+ * guard while the batch is still landing (1189 here); the exact
  * number is nailed only in the closing version (.272).
  */
 class M3EHistoryPageTest {
@@ -36,15 +36,15 @@ class M3EHistoryPageTest {
 
     @Test
     fun changelog271Continuous() {
-        assertEquals(271, Changelog.ENTRIES.size)
-        assertEquals("1.0.270", Changelog.ENTRIES.first().version)
+        assertEquals(272, Changelog.ENTRIES.size)
+        assertEquals("1.0.271", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.270, no gaps.
+        // v1.0.0 through v1.0.271, no gaps.
         assertEquals(
-            (0..270).map { "1.0.$it" }.toSet(),
+            (0..271).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.269", Changelog.previous().first().version)
+        assertEquals("1.0.270", Changelog.previous().first().version)
     }
 
     @Test
@@ -53,7 +53,7 @@ class M3EHistoryPageTest {
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
         // Batch rule: >= guard, exact number only in .272.
-        assertTrue(AppStrings.TABLE.size >= 1185)
+        assertTrue(AppStrings.TABLE.size >= 1189)
     }
 
     @Test
