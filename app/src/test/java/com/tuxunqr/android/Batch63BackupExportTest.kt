@@ -25,7 +25,7 @@ import org.junit.Test
  */
 class Batch63BackupExportTest {
 
-    // ---------- settings: all seventeen non-default ----------
+    // ---------- settings: all eighteen non-default ----------
 
     private val allNonDefaultSettings = SettingsSnapshot(
         theme = "PINK",
@@ -44,7 +44,13 @@ class Batch63BackupExportTest {
         appearanceMode = "DARK",
         continuousDedupeOnce = true,
         autoOpenPaymentCode = true,
-        language = "ENGLISH"
+        language = "ENGLISH",
+        // Added in v1.0.293: uiStyle is the eighteenth snapshot
+        // field and the last one the fixture left at its default
+        // (EXPRESSIVE) — a dropped uiStyle would have gone
+        // unnoticed, the same blind spot v1.0.192 closed for the
+        // other six newer keys.
+        uiStyle = "CLASSIC"
     )
 
     private val templates = listOf(
@@ -75,7 +81,7 @@ class Batch63BackupExportTest {
         FullBackup.parseBackup(text) as FullBackup.ParseResult.Ok
 
     @Test
-    fun allSixteenSettingsRoundTripNonDefault() {
+    fun allEighteenSettingsRoundTripNonDefault() {
         val parsed = ok(
             FullBackup.toBackupJson(entries, allNonDefaultSettings, templates, 4242)
         )

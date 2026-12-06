@@ -87,7 +87,7 @@ class Batch63AuditTest {
     }
 
     @Test
-    fun settingsSnapshotCarriesExactlySixteenKeys() {
+    fun settingsSnapshotCarriesExactlyEighteenKeys() {
         val snapshot = SettingsSnapshot(
             theme = "PINK",
             vibrateOnScan = false,
@@ -104,7 +104,11 @@ class Batch63AuditTest {
             startDestination = "SCAN",
             appearanceMode = "DARK",
             continuousDedupeOnce = true,
-            autoOpenPaymentCode = true
+            autoOpenPaymentCode = true,
+            language = "ENGLISH",
+            // v1.0.293: uiStyle takes a non-default value here too,
+            // so a dropped key would fail the equality below.
+            uiStyle = "CLASSIC"
         )
         val json = snapshot.toJson()
         assertEquals(18, json.length())
