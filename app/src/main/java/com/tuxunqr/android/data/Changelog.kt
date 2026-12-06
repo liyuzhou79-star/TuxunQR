@@ -23,6 +23,17 @@ object Changelog {
 
     val ENTRIES: List<ChangelogEntry> = listOf(
         entry(
+            "1.0.278",
+            section(
+                "M3E",
+                "M3E 第十三版：登錄授權說明頁按最新 M3E 重畫——MaterialExpressiveTheme＋expressive 動效、強調字階、形狀全走 token、七塊內容交錯入場、按鈕全走 ButtonDefaults.shapes()；九平台判定、打開 App、入口、回調、震動一律原樣",
+                "界面風格開關接線到登錄授權說明頁：最新 M3E 看新說明頁、經典 UI 看老說明頁一字不動；設置 → 主題切了立刻生效，不用重啟",
+                "登錄授權說明頁只換實現不換行為：九平台判定、打開 App、原始內容展開、置頂／備註、全部回調與震動全按老版；其餘頁面本版一律不動，不做數據遷移、不刪任何數據",
+                "更新記錄 1.0.0 至本版共 279 條連續無缺號，205 條舊條目三語下一字不動；譯表 1217 條；全量測試 1950 例零回退",
+                "簽名不變，可直接覆蓋升級；權限仍是原來 6 個，無 INTERNET"
+            )
+        ),
+        entry(
             "1.0.277",
             section(
                 "M3E",

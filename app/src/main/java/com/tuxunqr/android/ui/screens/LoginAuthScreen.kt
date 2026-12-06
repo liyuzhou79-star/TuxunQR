@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.screens
 
 import com.tuxunqr.android.ui.LocalAppLanguage
+import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -11,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,15 +29,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +76,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun LoginAuthScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     content: ScanContent.LoginAuth,
     onBack: () -> Unit,
     onScanAgain: () -> Unit,
@@ -105,92 +117,209 @@ fun LoginAuthScreen(
             }
         } == true
     }
-    Scaffold(
-        topBar = { BackTopBar(tr("登錄授權碼", lang), onBack) },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                tr("這是%s的登錄授權碼", lang).format(platformName),
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                tr("這個我們辦不了。", lang),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large
+    /**
+     * Classic login-authorisation page (v1.0.277 and earlier): the Scaffold
+     * block moved out of the LoginAuthScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicLoginLayout() {
+        Scaffold(
+            topBar = { BackTopBar(tr("登錄授權碼", lang), onBack) },
+            snackbarHost = { SnackbarHost(snackbar) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        tr("為什麼辦不了", lang),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
-                            tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
-                            tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
-                            tr("別的 App 拿不到它，也變不出一張來，", lang) +
-                            tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
-                            tr("這不是碼壞了，是規矩就這樣。", lang),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        tr("該怎麼辦", lang),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
-                            tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            RawContentCard(raw = content.raw)
-            val copyAction: () -> Unit = {
-                Feedback.lightTap(context)
-                Actions.copyText(
-                    context, content.raw,
-                    com.tuxunqr.android.qr.ClipboardLogic
-                        .isSensitive(content)
+                Text(
+                    tr("這是%s的登錄授權碼", lang).format(platformName),
+                    style = MaterialTheme.typography.headlineSmall
                 )
-                scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
-            }
-            if (appInstalled && appPackage != null) {
-                Button(
-                    onClick = {
-                        Feedback.lightTap(context)
-                        if (!Actions.openApp(context, appPackage)) {
-                            scope.launch {
-                                snackbar.showSnackbar(
-                                    tr("打開失敗，請手動打開%s", lang).format(platformName)
+                Text(
+                    tr("這個我們辦不了。", lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            tr("為什麼辦不了", lang),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
+                                tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
+                                tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
+                                tr("別的 App 拿不到它，也變不出一張來，", lang) +
+                                tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
+                                tr("這不是碼壞了，是規矩就這樣。", lang),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            tr("該怎麼辦", lang),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
+                                tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                RawContentCard(raw = content.raw)
+                val copyAction: () -> Unit = {
+                    Feedback.lightTap(context)
+                    Actions.copyText(
+                        context, content.raw,
+                        com.tuxunqr.android.qr.ClipboardLogic
+                            .isSensitive(content)
+                    )
+                    scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
+                }
+                if (appInstalled && appPackage != null) {
+                    Button(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            if (!Actions.openApp(context, appPackage)) {
+                                scope.launch {
+                                    snackbar.showSnackbar(
+                                        tr("打開失敗，請手動打開%s", lang).format(platformName)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(
+                            tr("打開%s", lang).format(platformName),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = copyAction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(
+                            tr("複製內容", lang),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = copyAction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(
+                            tr("複製內容", lang),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+                // The backing record's pin/note group (v1.0.161):
+                // the same shared card the result page uses, so a
+                // login entry reached from history offers the same
+                // record furniture as every other entry. Either
+                // section alone still gets the card; neither means
+                // no card at all.
+                if (pinned != null || note != null) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        colors = androidx.compose.material3.CardDefaults
+                            .cardColors(
+                                containerColor =
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                    ) {
+                        Column {
+                            Text(
+                                tr("這條記錄", lang),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    start = 16.dp, top = 16.dp, end = 16.dp
+                                )
+                            )
+                            if (pinned != null) {
+                                com.tuxunqr.android.ui.components.PinSection(
+                                    pinned = pinned,
+                                    bare = true,
+                                    onToggle = { now ->
+                                        onPinnedChange(now)
+                                        scope.launch {
+                                            snackbar.showSnackbar(
+                                                if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                            if (pinned != null && note != null) {
+                                androidx.compose.material3.HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                            if (note != null) {
+                                com.tuxunqr.android.ui.components.NoteSection(
+                                    note = note,
+                                    bare = true,
+                                    onSave = { saved ->
+                                        onNoteChange(saved)
+                                        scope.launch {
+                                            snackbar.showSnackbar(
+                                                if (saved.isBlank()) {
+                                                    tr("備註已清除", lang)
+                                                } else {
+                                                    tr("備註已保存", lang)
+                                                }
+                                            )
+                                        }
+                                    }
                                 )
                             }
                         }
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        Feedback.lightTap(context)
+                        onScanAgain()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -198,128 +327,323 @@ fun LoginAuthScreen(
                         .padding(vertical = 4.dp),
                     shape = MaterialTheme.shapes.extraLarge
                 ) {
-                    Text(
-                        tr("打開%s", lang).format(platformName),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
                 }
-                OutlinedButton(
-                    onClick = copyAction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(vertical = 4.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(
-                        tr("複製內容", lang),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            } else {
-                Button(
-                    onClick = copyAction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(vertical = 4.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(
-                        tr("複製內容", lang),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
             }
-            // The backing record's pin/note group (v1.0.161):
-            // the same shared card the result page uses, so a
-            // login entry reached from history offers the same
-            // record furniture as every other entry. Either
-            // section alone still gets the card; neither means
-            // no card at all.
-            if (pinned != null || note != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = androidx.compose.material3.CardDefaults
-                        .cardColors(
-                            containerColor =
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                        )
+        }
+    }
+
+    /**
+     * New login-authorisation page (v1.0.278, Material 3 Expressive
+     * 1.5.0): the same order and content the user fixed — the title,
+     * the two explain cards, the fold-away raw content, the open /
+     * copy buttons, the record group when backed by a history entry,
+     * and the back-to-scan button — redrawn under
+     * MaterialExpressiveTheme with the expressive motion scheme,
+     * emphasised titles, extra-large card shapes and buttons on
+     * ButtonDefaults.shapes(), with a staggered entrance across
+     * seven blocks. The colour scheme is the app's own current
+     * four-theme palette, passed straight through. The nine-platform
+     * table and the package map (LoginAuthLogic) are untouched; the
+     * "open the app" button still only launches the platform's own
+     * app and hands over nothing. The raw card's expand / collapse
+     * (AnimatedVisibility inside RawContentCard) is content
+     * behaviour and is untouched — only the entrance changes.
+     */
+    @Composable
+    fun ExpressiveLoginLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(
+                topBar = { BackTopBar(tr("登錄授權碼", lang), onBack) },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
-                        Text(
-                            tr("這條記錄", lang),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
-                            modifier = Modifier.padding(
-                                start = 16.dp, top = 16.dp, end = 16.dp
+                    ExpressiveLoginEnter(0) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                tr("這是%s的登錄授權碼", lang).format(platformName),
+                                style = MaterialTheme.typography.headlineSmallEmphasized
                             )
+                            Text(
+                                tr("這個我們辦不了。", lang),
+                                style = MaterialTheme.typography.titleMediumEmphasized,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    ExpressiveLoginEnter(1) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(
+                                    tr("為什麼辦不了", lang),
+                                    style = MaterialTheme.typography.titleMediumEmphasized
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
+                                        tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
+                                        tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
+                                        tr("別的 App 拿不到它，也變不出一張來，", lang) +
+                                        tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
+                                        tr("這不是碼壞了，是規矩就這樣。", lang),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                    }
+                    ExpressiveLoginEnter(2) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(
+                                    tr("該怎麼辦", lang),
+                                    style = MaterialTheme.typography.titleMediumEmphasized
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
+                                        tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    ExpressiveLoginEnter(3) {
+                        RawContentCard(raw = content.raw, expressive = true)
+                    }
+                    val copyAction: () -> Unit = {
+                        Feedback.lightTap(context)
+                        Actions.copyText(
+                            context, content.raw,
+                            com.tuxunqr.android.qr.ClipboardLogic
+                                .isSensitive(content)
                         )
-                        if (pinned != null) {
-                            com.tuxunqr.android.ui.components.PinSection(
-                                pinned = pinned,
-                                bare = true,
-                                onToggle = { now ->
-                                    onPinnedChange(now)
-                                    scope.launch {
-                                        snackbar.showSnackbar(
-                                            if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
+                        scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
+                    }
+                    ExpressiveLoginEnter(4) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (appInstalled && appPackage != null) {
+                                Button(
+                                    onClick = {
+                                        Feedback.lightTap(context)
+                                        if (!Actions.openApp(context, appPackage)) {
+                                            scope.launch {
+                                                snackbar.showSnackbar(
+                                                    tr("打開失敗，請手動打開%s", lang).format(platformName)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .padding(vertical = 4.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) {
+                                    Text(
+                                        tr("打開%s", lang).format(platformName),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = copyAction,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .padding(vertical = 4.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) {
+                                    Text(
+                                        tr("複製內容", lang),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                            } else {
+                                Button(
+                                    onClick = copyAction,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .padding(vertical = 4.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) {
+                                    Text(
+                                        tr("複製內容", lang),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveLoginEnter(5) {
+                        // The backing record's pin/note group (v1.0.161):
+                        // the same shared card the result page uses, so a
+                        // login entry reached from history offers the same
+                        // record furniture as every other entry. Either
+                        // section alone still gets the card; neither means
+                        // no card at all.
+                        if (pinned != null || note != null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = androidx.compose.material3.CardDefaults
+                                    .cardColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                            ) {
+                                Column {
+                                    Text(
+                                        tr("這條記錄", lang),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        modifier = Modifier.padding(
+                                            start = 16.dp, top = 16.dp, end = 16.dp
+                                        )
+                                    )
+                                    if (pinned != null) {
+                                        com.tuxunqr.android.ui.components.PinSection(
+                                            pinned = pinned,
+                                            bare = true,
+                                            onToggle = { now ->
+                                                onPinnedChange(now)
+                                                scope.launch {
+                                                    snackbar.showSnackbar(
+                                                        if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
+                                                    )
+                                                }
+                                            }
                                         )
                                     }
-                                }
-                            )
-                        }
-                        if (pinned != null && note != null) {
-                            androidx.compose.material3.HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                        if (note != null) {
-                            com.tuxunqr.android.ui.components.NoteSection(
-                                note = note,
-                                bare = true,
-                                onSave = { saved ->
-                                    onNoteChange(saved)
-                                    scope.launch {
-                                        snackbar.showSnackbar(
-                                            if (saved.isBlank()) {
-                                                tr("備註已清除", lang)
-                                            } else {
-                                                tr("備註已保存", lang)
+                                    if (pinned != null && note != null) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        )
+                                    }
+                                    if (note != null) {
+                                        com.tuxunqr.android.ui.components.NoteSection(
+                                            note = note,
+                                            bare = true,
+                                            onSave = { saved ->
+                                                onNoteChange(saved)
+                                                scope.launch {
+                                                    snackbar.showSnackbar(
+                                                        if (saved.isBlank()) {
+                                                            tr("備註已清除", lang)
+                                                        } else {
+                                                            tr("備註已保存", lang)
+                                                        }
+                                                    )
+                                                }
                                             }
                                         )
                                     }
                                 }
-                            )
+                            }
                         }
                     }
+                    ExpressiveLoginEnter(6) {
+                        OutlinedButton(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onScanAgain()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .padding(vertical = 4.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
-            OutlinedButton(
-                onClick = {
-                    Feedback.lightTap(context)
-                    onScanAgain()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(vertical = 4.dp),
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
-            }
-            Spacer(Modifier.height(8.dp))
         }
     }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveLoginLayout()
+    } else {
+        ClassicLoginLayout()
+    }
 }
+
+/**
+ * Staggered entrance for one login-page block (v1.0.278):
+ * same look as the other M3E pages — fade in plus a short rise,
+ * 300ms, 60ms more delay per block, runs once when the login page
+ * opens — but collapse-proof. The v1.0.274 theme page drove
+ * its entrance through AnimatedVisibility + MutableTransitionState
+ * and folded to zero height after a state change on the user's
+ * phone (.275 fix); this helper lays the content out at full
+ * size always and only animates drawing, so it can never fold.
+ * Blocks with several direct children (0: two title lines, 4:
+ * the open/copy button if/else) wrap them in one Column first:
+ * a Box stacks multiple children one on top of the other, so
+ * unwrapped children would all pile at the top-left (.277 FAQ
+ * precedent). The AnimatedVisibility inside RawContentCard is
+ * different: it is the raw content's own expand/collapse,
+ * content behaviour, and stays exactly as it was.
+ */
+@Composable
+private fun ExpressiveLoginEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
+    }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
+    ) {
+        content()
+    }
+}
+
 
 /** The raw payload, folded away by default: for people who want
  *  to see exactly what the code carries. Same expand motion as
  *  the FAQ and changelog cards. */
 @Composable
-private fun RawContentCard(raw: String) {
+private fun RawContentCard(
+    raw: String,
+    expressive: Boolean = false
+) {
     val lang = LocalAppLanguage.current
     var expanded by remember { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
@@ -329,7 +653,8 @@ private fun RawContentCard(raw: String) {
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large
+        shape = if (expressive) MaterialTheme.shapes.extraLarge
+        else MaterialTheme.shapes.large
     ) {
         Column {
             Row(
@@ -351,7 +676,8 @@ private fun RawContentCard(raw: String) {
             ) {
                 Text(
                     tr("原始內容", lang),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                    else MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(

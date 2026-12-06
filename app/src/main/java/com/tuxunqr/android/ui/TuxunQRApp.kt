@@ -556,6 +556,7 @@ fun TuxunQRApp() {
                             ) {}
                         } else if (loginAuth != null) {
                             LoginAuthScreen(
+                                uiStyle = uiStyle,
                                 content = loginAuth,
                                 onBack = { back() },
                                 onScanAgain = { navigate(Screen.Scan) },
