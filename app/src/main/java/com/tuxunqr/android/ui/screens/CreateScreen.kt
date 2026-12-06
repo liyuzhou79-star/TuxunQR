@@ -1509,7 +1509,7 @@ fun CreateScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it })
-                    if (type == CreateType.BARCODE) {
+                    if (com.tuxunqr.android.qr.ImageSizeLogic.isOneDimensional(resultFormat)) {
                         Spacer(Modifier.height(12.dp))
                         BarcodeHeightRow(
                             tier = barcodeHeight,
@@ -1722,7 +1722,7 @@ fun CreateScreen(
                     }
                     ExpressiveCreateEnter(1) {
                         if (batchSupported) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
                                 Spacer(Modifier.height(12.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1758,7 +1758,7 @@ fun CreateScreen(
                     }
                     ExpressiveCreateEnter(2) {
                         if (batchMode && batchSupported) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
                                 Spacer(Modifier.height(12.dp))
                                 FilledTonalButton(
                                     shapes = ButtonDefaults.shapes(),
@@ -1772,7 +1772,7 @@ fun CreateScreen(
                         }
                     }
                     ExpressiveCreateEnter(3) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column {
                             Spacer(Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2103,7 +2103,7 @@ fun CreateScreen(
 
                     ExpressiveCreateEnter(5) {
                         if (formError != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     formError!!,
@@ -2117,7 +2117,7 @@ fun CreateScreen(
                     ExpressiveCreateEnter(6) {
                         if (capacityEstimate != null) {
                             val estimate = capacityEstimate
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     when (estimate.status) {
@@ -2151,7 +2151,7 @@ fun CreateScreen(
                             val limit = com.tuxunqr.android.qr.CapacityLogic
                                 .barcodeLimit(barcodeFormat)
                             if (limit != null) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column {
                                     Spacer(Modifier.height(12.dp))
                                     Text(
                                         tr("已填 %s", lang).format(com.tuxunqr.android.qr.CapacityLogic.barcodeCount(barcodeInput)) +
@@ -2180,49 +2180,51 @@ fun CreateScreen(
                         if (!(batchMode && batchSupported) &&
                             type != CreateType.SECRET
                         ) {
-                            Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(
-                                onClick = {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    val before = snapshotDraft()
-                                    val startMs = System.currentTimeMillis() +
-                                        7L * 24 * 3_600_000L
-                                    val example = com.tuxunqr.android.qr.CreateExamples
-                                        .forType(
-                                            type.name,
-                                            com.tuxunqr.android.qr.EventTimeLogic
-                                                .format(startMs),
-                                            com.tuxunqr.android.qr.EventTimeLogic
-                                                .format(
-                                                    startMs +
-                                                        com.tuxunqr.android.qr
-                                                            .EventTimeLogic.ONE_HOUR_MS
-                                                ),
-                                            lang
+                            Column {
+                                Spacer(Modifier.height(16.dp))
+                                FilledTonalButton(
+                                    onClick = {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        val before = snapshotDraft()
+                                        val startMs = System.currentTimeMillis() +
+                                            7L * 24 * 3_600_000L
+                                        val example = com.tuxunqr.android.qr.CreateExamples
+                                            .forType(
+                                                type.name,
+                                                com.tuxunqr.android.qr.EventTimeLogic
+                                                    .format(startMs),
+                                                com.tuxunqr.android.qr.EventTimeLogic
+                                                    .format(
+                                                        startMs +
+                                                            com.tuxunqr.android.qr
+                                                                .EventTimeLogic.ONE_HOUR_MS
+                                                    ),
+                                                lang
+                                            )
+                                        applyDraft(
+                                            example.copy(
+                                                fgChoice = fgChoice,
+                                                ecChoice = ecChoice,
+                                                centerIcon = centerIcon,
+                                                saveSize = saveSize,
+                                                batchMode = batchMode
+                                            )
                                         )
-                                    applyDraft(
-                                        example.copy(
-                                            fgChoice = fgChoice,
-                                            ecChoice = ecChoice,
-                                            centerIcon = centerIcon,
-                                            saveSize = saveSize,
-                                            batchMode = batchMode
-                                        )
-                                    )
-                                    scope.launch {
-                                        val result = snackbar.showSnackbar(
-                                            message = tr("已填入範例，可以改成你自己的內容", lang),
-                                            actionLabel = tr("撤銷", lang),
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            applyDraft(before)
+                                        scope.launch {
+                                            val result = snackbar.showSnackbar(
+                                                message = tr("已填入範例，可以改成你自己的內容", lang),
+                                                actionLabel = tr("撤銷", lang),
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                applyDraft(before)
+                                            }
                                         }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                shapes = ButtonDefaults.shapes()
-                            ) { Text(tr("填入範例", lang)) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes()
+                                ) { Text(tr("填入範例", lang)) }
+                            }
                         }
                     }
 
@@ -2417,7 +2419,7 @@ fun CreateScreen(
                                     }
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
                                 Spacer(Modifier.height(24.dp))
                                 Text(
                                     tr("生成了 %s 個", lang).format(okCount) +
@@ -2426,8 +2428,8 @@ fun CreateScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
-                                if (type == CreateType.BARCODE) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (com.tuxunqr.android.qr.ImageSizeLogic.isOneDimensional(resultFormat)) {
+                                    Column {
                                         Spacer(Modifier.height(12.dp))
                                         BarcodeHeightRow(
                                             tier = barcodeHeight,
