@@ -6,6 +6,7 @@ import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,12 +51,14 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -549,23 +553,34 @@ fun ThemesScreen(
 
 
 /**
- * Staggered entrance for one theme-page block (v1.0.274):
- * same shape as ExpressiveMoreEnter — fade in plus a short
- * rise, 300ms, 60ms more delay per block. Runs once when the
- * theme page opens, never on state changes.
+ * Staggered entrance for one theme-page block (v1.0.274, reworked
+ * v1.0.275 for the theme-page collapse): same look as before —
+ * fade in plus a short rise, 300ms, 60ms more delay per block,
+ * runs once when the theme page opens — but collapse-proof. The
+ * v1.0.274 version drove the entrance through AnimatedVisibility
+ * + MutableTransitionState, and on the user's phone the four
+ * blocks stayed folded to zero height after any state change
+ * (only the last row of each block kept its height; the classic
+ * layout, which has no AnimatedVisibility, never folded). This
+ * version lays the content out at full size always and only
+ * animates drawing: an Animatable progress drives alpha and a
+ * graphicsLayer rise, so even if the animation re-runs the layout
+ * can only fade in again, never collapse.
  */
 @Composable
 private fun ExpressiveThemesEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }

@@ -829,19 +829,23 @@ fun TuxunQRApp() {
                         onAbout = { navigate(Screen.About) }
                     )
                     Screen.SettingsScan -> SettingsScanScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         onBack = { back() },
                         onHabits = { navigate(Screen.SettingsScanHabits) }
                     )
                     Screen.SettingsScanHabits -> SettingsScanHabitsScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         onBack = { back() }
                     )
                     Screen.SettingsCreate -> SettingsCreateScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         onBack = { back() }
                     )
                     Screen.SettingsGeneral -> SettingsGeneralScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         language = language,
                         onLanguageChange = {
@@ -870,6 +874,7 @@ fun TuxunQRApp() {
                                 )
                         }
                         SettingsDataScreen(
+                        uiStyle = uiStyle,
                         usageSummary = usageSummary,
                         historyCount = history.size,
                         onBack = { back() },
@@ -898,6 +903,7 @@ fun TuxunQRApp() {
                         )
                     }
                     Screen.SettingsPermissions -> PermissionsSettingsScreen(
+                        uiStyle = uiStyle,
                         settings = settings,
                         onBack = { back() }
                     )

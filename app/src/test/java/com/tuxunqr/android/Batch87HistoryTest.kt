@@ -110,12 +110,12 @@ class Batch87HistoryTest {
 
     @Test
     fun changelog264Continuous() {
-        assertEquals(275, Changelog.ENTRIES.size)
-        assertEquals("1.0.274", Changelog.ENTRIES.first().version)
+        assertEquals(276, Changelog.ENTRIES.size)
+        assertEquals("1.0.275", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.274, no gaps.
+        // v1.0.0 through v1.0.275, no gaps.
         assertEquals(
-            (0..274).map { "1.0.$it" }.toSet(),
+            (0..275).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
@@ -125,7 +125,7 @@ class Batch87HistoryTest {
         // 1147 (v1.0.262) + 4 new v1.0.263 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertTrue(AppStrings.TABLE.size >= 1201)
+        assertEquals(1205, AppStrings.TABLE.size)
     }
 
     @Test
