@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.tuxunqr.android.ui.components
 
 import com.tuxunqr.android.ui.LocalAppLanguage
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -119,7 +122,8 @@ fun ThemeCard(
     choice: ThemeChoice,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val borderColor = if (selected) MaterialTheme.colorScheme.primary
@@ -145,7 +149,7 @@ fun ThemeCard(
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = borderColor,
-                shape = MaterialTheme.shapes.large
+                shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large
             )
             .animateContentSize()
             // Expose the picked state the standard way (the check
@@ -153,7 +157,7 @@ fun ThemeCard(
             // merged semantics; this is the belt-and-braces proper
             // property, added by the v1.0.71 accessibility audit).
             .semantics { this.selected = selected },
-        shape = MaterialTheme.shapes.large,
+        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -194,7 +198,11 @@ fun ThemeCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text(choice.displayName(lang), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    choice.displayName(lang),
+                    style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                    else MaterialTheme.typography.titleMedium
+                )
                 if (choice == ThemeChoice.PURPLE) {
                     Text(
                         tr("（默認）", lang),

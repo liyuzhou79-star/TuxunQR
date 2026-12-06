@@ -208,14 +208,14 @@ class Batch68AuditTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(274, Changelog.ENTRIES.size)
-        assertEquals("1.0.273", Changelog.ENTRIES.first().version)
+        assertEquals(275, Changelog.ENTRIES.size)
+        assertEquals("1.0.274", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..273).map { "1.0.$it" }.toSet(),
+            (0..274).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.272", Changelog.previous().first().version)
+        assertEquals("1.0.273", Changelog.previous().first().version)
     }
 
     @Test
@@ -271,7 +271,7 @@ class Batch68AuditTest {
         // signature line and the "語言" title reuse old keys; the
         // two wording fixes swap keys one-for-one; the 13 着 fixes
         // touch values only.
-        assertTrue(AppStrings.TABLE.size >= 1197)
+        assertTrue(AppStrings.TABLE.size >= 1201)
     }
 
     @Test
