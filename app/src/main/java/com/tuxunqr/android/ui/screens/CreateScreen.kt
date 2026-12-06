@@ -3179,6 +3179,7 @@ fun QrBitmapCard(bitmap: Bitmap?) = CodeBitmapCard(bitmap, wide = false)
 /** Reopen a created code from history: big image + raw text + save/share. */
 @Composable
 fun QrViewScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
     text: String,
     format: String?,
     onBack: () -> Unit,
@@ -3214,212 +3215,514 @@ fun QrViewScreen(
             heightTier = barcodeHeight
         )
     }
-    Scaffold(
-        topBar = {
-            BackTopBar(
-                when {
-                    format == "NOISE" -> tr("查看噪點碼", lang)
-                    isBarcode -> tr("查看條碼", lang)
-                    else -> tr("查看 QR 碼", lang)
-                },
-                onBack
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-        ) {
-            ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
-            if (com.tuxunqr.android.qr.ImageSizeLogic
-                    .isOneDimensional(format)
-            ) {
-                Spacer(Modifier.height(16.dp))
-                BarcodeHeightRow(
-                    tier = barcodeHeight,
-                    onSelect = { barcodeHeight = it }
+    /**
+     * Classic full-screen code page (v1.0.279 and earlier): the
+     * Scaffold block moved out of the QrViewScreen body verbatim,
+     * only re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicQrViewLayout() {
+        Scaffold(
+            topBar = {
+                BackTopBar(
+                    when {
+                        format == "NOISE" -> tr("查看噪點碼", lang)
+                        isBarcode -> tr("查看條碼", lang)
+                        else -> tr("查看 QR 碼", lang)
+                    },
+                    onBack
                 )
-            }
-            Spacer(Modifier.height(16.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
+            },
+            snackbarHost = { SnackbarHost(snackbar) }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
             ) {
-                // Selectable like the result page (v1.0.171).
-                androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(16.dp)
+                ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
+                if (com.tuxunqr.android.qr.ImageSizeLogic
+                        .isOneDimensional(format)
+                ) {
+                    Spacer(Modifier.height(16.dp))
+                    BarcodeHeightRow(
+                        tier = barcodeHeight,
+                        onSelect = { barcodeHeight = it }
                     )
                 }
-            }
-            // Pin toggle (v1.0.81), same row as the result page;
-            // only with a backing history entry.
-            if (pinned != null) {
                 Spacer(Modifier.height(16.dp))
-                com.tuxunqr.android.ui.components.PinSection(
-                    pinned = pinned,
-                    onToggle = { now ->
-                        onPinnedChange(now)
-                        scope.launch {
-                            snackbar.showSnackbar(
-                                if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
-                            )
-                        }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    // Selectable like the result page (v1.0.171).
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(
+                            text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(16.dp)
+                        )
                     }
-                )
-            }
-            // The entry's own note (v1.0.51), same section as the
-            // result page; only with a backing history entry.
-            if (note != null) {
+                }
+                // Pin toggle (v1.0.81), same row as the result page;
+                // only with a backing history entry.
+                if (pinned != null) {
+                    Spacer(Modifier.height(16.dp))
+                    com.tuxunqr.android.ui.components.PinSection(
+                        pinned = pinned,
+                        onToggle = { now ->
+                            onPinnedChange(now)
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
+                                )
+                            }
+                        }
+                    )
+                }
+                // The entry's own note (v1.0.51), same section as the
+                // result page; only with a backing history entry.
+                if (note != null) {
+                    Spacer(Modifier.height(16.dp))
+                    com.tuxunqr.android.ui.components.NoteSection(
+                        note = note,
+                        onSave = { saved ->
+                            onNoteChange(saved)
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    if (saved.isBlank()) tr("備註已清除", lang) else tr("備註已保存", lang)
+                                )
+                            }
+                        }
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
-                com.tuxunqr.android.ui.components.NoteSection(
-                    note = note,
-                    onSave = { saved ->
-                        onNoteChange(saved)
-                        scope.launch {
-                            snackbar.showSnackbar(
-                                if (saved.isBlank()) tr("備註已清除", lang) else tr("備註已保存", lang)
-                            )
-                        }
-                    }
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it },
+                    label = { Text(tr("圖片標題（可選）", lang)) },
+                    supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = caption,
-                onValueChange = { caption = it },
-                label = { Text(tr("圖片標題（可選）", lang)) },
-                supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledTonalButton(
-                    onClick = {
-                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                        val bmp = bitmap ?: return@FilledTonalButton
-                        val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
-                        when (val result = Actions.saveBitmapToDownloads(
-                            context,
-                            com.tuxunqr.android.util.CodeRender.exitBitmap(
-                                bmp,
-                                format ?: "QR_CODE",
-                                com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
-                                barcodeHeight,
-                                caption
-                            ),
-                            fileName
-                        , lang)) {
-                            is Actions.SaveImageResult.Ok ->
-                                scope.launch {
-                                    snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
-                                }
-                            is Actions.SaveImageResult.Failed ->
-                                scope.launch {
-                                    com.tuxunqr.android.util.Feedback.error(context)
-                                    snackbar.showSnackbar(result.reason)
-                                }
-                        }
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) { Text(tr("保存到下載", lang)) }
-                FilledTonalButton(
-                    onClick = {
-                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                        val bmp = bitmap ?: return@FilledTonalButton
-                        if (!Actions.shareBitmap(
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            val bmp = bitmap ?: return@FilledTonalButton
+                            val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                            when (val result = Actions.saveBitmapToDownloads(
                                 context,
                                 com.tuxunqr.android.util.CodeRender.exitBitmap(
                                     bmp,
                                     format ?: "QR_CODE",
-                                    com.tuxunqr.android.qr.ImageSizeLogic
-                                        .DEFAULT_SIZE,
+                                    com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
                                     barcodeHeight,
                                     caption
-                                )
-                            , lang)
-                        ) {
+                                ),
+                                fileName
+                            , lang)) {
+                                is Actions.SaveImageResult.Ok ->
+                                    scope.launch {
+                                        snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                    }
+                                is Actions.SaveImageResult.Failed ->
+                                    scope.launch {
+                                        com.tuxunqr.android.util.Feedback.error(context)
+                                        snackbar.showSnackbar(result.reason)
+                                    }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text(tr("保存到下載", lang)) }
+                    FilledTonalButton(
+                        onClick = {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                            val bmp = bitmap ?: return@FilledTonalButton
+                            if (!Actions.shareBitmap(
+                                    context,
+                                    com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                        bmp,
+                                        format ?: "QR_CODE",
+                                        com.tuxunqr.android.qr.ImageSizeLogic
+                                            .DEFAULT_SIZE,
+                                        barcodeHeight,
+                                        caption
+                                    )
+                                , lang)
+                            ) {
+                                scope.launch {
+                                    snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text(tr("分享", lang)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        val bmp = bitmap ?: return@FilledTonalButton
+                        val toPrint = com.tuxunqr.android.util.CodeRender
+                            .exitBitmap(
+                                bmp,
+                                format ?: "QR_CODE",
+                                com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                                barcodeHeight
+                            )
+                        if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
                             scope.launch {
-                                snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = MaterialTheme.shapes.extraLarge
-                ) { Text(tr("分享", lang)) }
-            }
-            Spacer(Modifier.height(12.dp))
-            FilledTonalButton(
-                onClick = {
-                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                    val bmp = bitmap ?: return@FilledTonalButton
-                    val toPrint = com.tuxunqr.android.util.CodeRender
-                        .exitBitmap(
-                            bmp,
-                            format ?: "QR_CODE",
-                            com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
-                            barcodeHeight
+                ) { Text(tr("打印", lang)) }
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = {
+                        // Copy-all (v1.0.94): the same human-readable
+                        // text the result page copies and shares — the
+                        // payload is classified back and run through
+                        // ShareTextLogic, the one assembly. Plain text
+                        // passes through verbatim; any failure falls
+                        // back to copying the raw text.
+                        val classified = try {
+                            com.tuxunqr.android.qr.classifyContent(text, format)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        val toCopy = try {
+                            com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                                classified
+                                    ?: com.tuxunqr.android.qr.classifyContent(
+                                        text, format
+                                    ),
+                                format,
+                                note ?: ""
+                            )
+                        } catch (e: Exception) {
+                            text
+                        }
+                        Actions.copyText(
+                            context, toCopy,
+                            classified?.let {
+                                com.tuxunqr.android.qr.ClipboardLogic
+                                    .isSensitive(it)
+                            } ?: false
                         )
-                    if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
-                        scope.launch {
-                            snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                        scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) { Text(tr("複製全部", lang)) }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    /**
+     * New full-screen code page (v1.0.280, Material 3 Expressive
+     * 1.5.0): the same order and content the user fixed — the big
+     * code image, the barcode height row for 1D codes, the raw
+     * text card, the pin and note sections when backed by a
+     * history entry, the caption field, and the save / share /
+     * print / copy-all buttons — redrawn under
+     * MaterialExpressiveTheme with the expressive motion scheme,
+     * an extra-large raw-text card, and buttons on
+     * ButtonDefaults.shapes(), with a staggered entrance across
+     * nine blocks. The colour scheme is the app's own current
+     * four-theme palette, passed straight through. The code
+     * rendering, the save / share / print / copy-all behaviour,
+     * the pin and note callbacks, and all haptics follow the old
+     * page exactly. The spacers sit outside the Enter blocks, in
+     * the outer Column, so the 16dp group gaps, the 12dp gap
+     * between print and copy-all, and the 24dp tail are exactly
+     * the old page's.
+     */
+    @Composable
+    fun ExpressiveQrViewLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(
+                topBar = {
+                    BackTopBar(
+                        when {
+                            format == "NOISE" -> tr("查看噪點碼", lang)
+                            isBarcode -> tr("查看條碼", lang)
+                            else -> tr("查看 QR 碼", lang)
+                        },
+                        onBack
+                    )
+                },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp)
+                ) {
+                    ExpressiveQrViewEnter(0) {
+                        ZoomableCodeCard(bitmap = bitmap, wide = isBarcode)
+                    }
+                    if (com.tuxunqr.android.qr.ImageSizeLogic
+                            .isOneDimensional(format)
+                    ) {
+                        Spacer(Modifier.height(16.dp))
+                        ExpressiveQrViewEnter(1) {
+                            BarcodeHeightRow(
+                                tier = barcodeHeight,
+                                onSelect = { barcodeHeight = it },
+                                expressive = true
+                            )
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = MaterialTheme.shapes.extraLarge
-            ) { Text(tr("打印", lang)) }
-            Spacer(Modifier.height(12.dp))
-            FilledTonalButton(
-                onClick = {
-                    // Copy-all (v1.0.94): the same human-readable
-                    // text the result page copies and shares — the
-                    // payload is classified back and run through
-                    // ShareTextLogic, the one assembly. Plain text
-                    // passes through verbatim; any failure falls
-                    // back to copying the raw text.
-                    val classified = try {
-                        com.tuxunqr.android.qr.classifyContent(text, format)
-                    } catch (e: Exception) {
-                        null
+                    Spacer(Modifier.height(16.dp))
+                    ExpressiveQrViewEnter(2) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            // Selectable like the result page (v1.0.171).
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(
+                                    text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        }
                     }
-                    val toCopy = try {
-                        com.tuxunqr.android.qr.ShareTextLogic.textFor(
-                            classified
-                                ?: com.tuxunqr.android.qr.classifyContent(
-                                    text, format
-                                ),
-                            format,
-                            note ?: ""
+                    // Pin toggle (v1.0.81), same row as the result page;
+                    // only with a backing history entry.
+                    if (pinned != null) {
+                        Spacer(Modifier.height(16.dp))
+                        ExpressiveQrViewEnter(3) {
+                            com.tuxunqr.android.ui.components.PinSection(
+                                pinned = pinned,
+                                onToggle = { now ->
+                                    onPinnedChange(now)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (now) tr("已置頂", lang) else tr("已取消置頂", lang)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    // The entry's own note (v1.0.51), same section as the
+                    // result page; only with a backing history entry.
+                    if (note != null) {
+                        Spacer(Modifier.height(16.dp))
+                        ExpressiveQrViewEnter(4) {
+                            com.tuxunqr.android.ui.components.NoteSection(
+                                note = note,
+                                onSave = { saved ->
+                                    onNoteChange(saved)
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            if (saved.isBlank()) tr("備註已清除", lang) else tr("備註已保存", lang)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    ExpressiveQrViewEnter(5) {
+                        OutlinedTextField(
+                            value = caption,
+                            onValueChange = { caption = it },
+                            label = { Text(tr("圖片標題（可選）", lang)) },
+                            supportingText = { Text(tr("保存或分享時印在碼圖下方，留空就是純碼圖", lang)) },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    } catch (e: Exception) {
-                        text
                     }
-                    Actions.copyText(
-                        context, toCopy,
-                        classified?.let {
-                            com.tuxunqr.android.qr.ClipboardLogic
-                                .isSensitive(it)
-                        } ?: false
-                    )
-                    scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = MaterialTheme.shapes.extraLarge
-            ) { Text(tr("複製全部", lang)) }
-            Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
+                    ExpressiveQrViewEnter(6) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    val fileName = FileNames.codeImageFileName(System.currentTimeMillis())
+                                    when (val result = Actions.saveBitmapToDownloads(
+                                        context,
+                                        com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                            bmp,
+                                            format ?: "QR_CODE",
+                                            com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                                            barcodeHeight,
+                                            caption
+                                        ),
+                                        fileName
+                                    , lang)) {
+                                        is Actions.SaveImageResult.Ok ->
+                                            scope.launch {
+                                                snackbar.showSnackbar(tr("已保存到下載目錄：%s", lang).format(result.fileName))
+                                            }
+                                        is Actions.SaveImageResult.Failed ->
+                                            scope.launch {
+                                                com.tuxunqr.android.util.Feedback.error(context)
+                                                snackbar.showSnackbar(result.reason)
+                                            }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) { Text(tr("保存到下載", lang)) }
+                            FilledTonalButton(
+                                onClick = {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    val bmp = bitmap ?: return@FilledTonalButton
+                                    if (!Actions.shareBitmap(
+                                            context,
+                                            com.tuxunqr.android.util.CodeRender.exitBitmap(
+                                                bmp,
+                                                format ?: "QR_CODE",
+                                                com.tuxunqr.android.qr.ImageSizeLogic
+                                                    .DEFAULT_SIZE,
+                                                barcodeHeight,
+                                                caption
+                                            )
+                                        , lang)
+                                    ) {
+                                        scope.launch {
+                                            snackbar.showSnackbar(tr("分享沒能打開，請再試一次", lang))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                shapes = ButtonDefaults.shapes()
+                            ) { Text(tr("分享", lang)) }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExpressiveQrViewEnter(7) {
+                        FilledTonalButton(
+                            onClick = {
+                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                val bmp = bitmap ?: return@FilledTonalButton
+                                val toPrint = com.tuxunqr.android.util.CodeRender
+                                    .exitBitmap(
+                                        bmp,
+                                        format ?: "QR_CODE",
+                                        com.tuxunqr.android.qr.ImageSizeLogic.DEFAULT_SIZE,
+                                        barcodeHeight
+                                    )
+                                if (!com.tuxunqr.android.util.CodePrint.print(context, toPrint, lang)) {
+                                    scope.launch {
+                                        snackbar.showSnackbar(tr("打印沒能打開，請再試一次", lang))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) { Text(tr("打印", lang)) }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExpressiveQrViewEnter(8) {
+                        FilledTonalButton(
+                            onClick = {
+                                // Copy-all (v1.0.94): the same human-readable
+                                // text the result page copies and shares — the
+                                // payload is classified back and run through
+                                // ShareTextLogic, the one assembly. Plain text
+                                // passes through verbatim; any failure falls
+                                // back to copying the raw text.
+                                val classified = try {
+                                    com.tuxunqr.android.qr.classifyContent(text, format)
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                val toCopy = try {
+                                    com.tuxunqr.android.qr.ShareTextLogic.textFor(
+                                        classified
+                                            ?: com.tuxunqr.android.qr.classifyContent(
+                                                text, format
+                                            ),
+                                        format,
+                                        note ?: ""
+                                    )
+                                } catch (e: Exception) {
+                                    text
+                                }
+                                Actions.copyText(
+                                    context, toCopy,
+                                    classified?.let {
+                                        com.tuxunqr.android.qr.ClipboardLogic
+                                            .isSensitive(it)
+                                    } ?: false
+                                )
+                                scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) { Text(tr("複製全部", lang)) }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
         }
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveQrViewLayout()
+    } else {
+        ClassicQrViewLayout()
+    }
+}
+
+/**
+ * Staggered entrance for one code-view block (v1.0.280):
+ * same look as the other M3E pages — fade in plus a short rise,
+ * 300ms, 60ms more delay per block, runs once when the code page
+ * opens — but collapse-proof. The v1.0.274 theme page drove
+ * its entrance through AnimatedVisibility + MutableTransitionState
+ * and folded to zero height after a state change on the user's
+ * phone (.275 fix); this helper lays the content out at full
+ * size always and only animates drawing, so it can never fold.
+ * Every block on this page is single-child (block 6's Row is its
+ * only child), so no block needs a Column wrap; the conditional
+ * blocks 1/3/4 keep their if outside the Enter, with the Spacer
+ * and the Enter together inside the if.
+ */
+@Composable
+private fun ExpressiveQrViewEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
+    }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
+    ) {
+        content()
     }
 }

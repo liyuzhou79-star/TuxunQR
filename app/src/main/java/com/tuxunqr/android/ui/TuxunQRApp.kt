@@ -653,6 +653,7 @@ fun TuxunQRApp() {
                             history.firstOrNull { it.id == id }
                         }
                         QrViewScreen(
+                            uiStyle = uiStyle,
                             text = screen.text,
                             format = screen.format,
                             onBack = { back() },
