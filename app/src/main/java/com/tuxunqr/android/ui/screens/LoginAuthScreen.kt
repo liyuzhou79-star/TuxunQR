@@ -503,14 +503,21 @@ fun LoginAuthScreen(
                             }
                         }
                     }
-                    ExpressiveLoginEnter(5) {
-                        // The backing record's pin/note group (v1.0.161):
-                        // the same shared card the result page uses, so a
-                        // login entry reached from history offers the same
-                        // record furniture as every other entry. Either
-                        // section alone still gets the card; neither means
-                        // no card at all.
-                        if (pinned != null || note != null) {
+                    // The backing record's pin/note group (v1.0.161):
+                    // the same shared card the result page uses, so a
+                    // login entry reached from history offers the same
+                    // record furniture as every other entry. Either
+                    // section alone still gets the card; neither means
+                    // no card at all. The gate sits OUTSIDE the
+                    // entrance block (v1.0.291): the outer Column is
+                    // spacedBy(12.dp), so an empty entrance Box would
+                    // still take 12dp on each side and the gap above
+                    // "back to scan" would come out 24dp against the
+                    // classic 12dp when there is no backing record.
+                    // With the gate outside, no record means no block
+                    // at all — exactly like the classic layout.
+                    if (pinned != null || note != null) {
+                        ExpressiveLoginEnter(5) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.extraLarge,
