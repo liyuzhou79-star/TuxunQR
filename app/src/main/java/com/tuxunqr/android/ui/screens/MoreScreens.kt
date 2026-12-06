@@ -383,68 +383,221 @@ fun ThemesScreen(
  * collapsible card (collapsed to a one-line version header).
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
+fun AboutScreen(
+    uiStyle: UiStyle = UiStyle.EXPRESSIVE,
+    onBack: () -> Unit,
+    onFaq: () -> Unit = {}
+) {
     val lang = LocalAppLanguage.current
-    Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack) }) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-        ) {
-            AppIconImage(80.dp)
-            Spacer(Modifier.height(12.dp))
-            Text("TuxunQR", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
-            MoreEntry(
-                Icons.Filled.HelpOutline,
-                tr("常見問題", lang),
-                tr("用之前先看看，常見的小問題都在這裡", lang),
-                onFaq
-            )
-            Spacer(Modifier.height(24.dp))
-            ChangelogVersionCard(
-                entry = com.tuxunqr.android.data.Changelog.current(),
-                heading = tr("更新記錄 · v%s", lang).format(BuildConfig.VERSION_NAME)
-            )
-            Spacer(Modifier.height(24.dp))
-            Text(
-                tr("以前的版本", lang),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
-            com.tuxunqr.android.data.Changelog.previous().forEach { older ->
-                ChangelogVersionCard(entry = older, heading = "v${older.version}")
+
+    /**
+     * Classic about page (v1.0.272 and earlier): the Scaffold
+     * block moved out of the AboutScreen body verbatim, only
+     * re-indented one level. Nothing in it changed.
+     */
+    @Composable
+    fun ClassicAboutLayout() {
+        Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack) }) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            ) {
+                AppIconImage(80.dp)
                 Spacer(Modifier.height(12.dp))
+                Text("TuxunQR", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(24.dp))
+                MoreEntry(
+                    Icons.Filled.HelpOutline,
+                    tr("常見問題", lang),
+                    tr("用之前先看看，常見的小問題都在這裡", lang),
+                    onFaq
+                )
+                Spacer(Modifier.height(24.dp))
+                ChangelogVersionCard(
+                    entry = com.tuxunqr.android.data.Changelog.current(),
+                    heading = tr("更新記錄 · v%s", lang).format(BuildConfig.VERSION_NAME)
+                )
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    tr("以前的版本", lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                com.tuxunqr.android.data.Changelog.previous().forEach { older ->
+                    ChangelogVersionCard(entry = older, heading = "v${older.version}")
+                    Spacer(Modifier.height(12.dp))
+                }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    tr("開源許可：本 App 以 GPLv3 發布；掃碼與生成使用 ZXing（Apache 2.0），相機使用 CameraX。\n", lang) +
+                        tr("源代碼：github.com/liyuzhou79-star/TuxunQR", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(16.dp))
-            Text(
-                tr("開源許可：本 App 以 GPLv3 發布；掃碼與生成使用 ZXing（Apache 2.0），相機使用 CameraX。\n", lang) +
-                    tr("源代碼：github.com/liyuzhou79-star/TuxunQR", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(16.dp))
         }
+    }
+
+    /**
+     * New about page (v1.0.273, Material 3 Expressive 1.5.0):
+     * the same order and content the user fixed — the header,
+     * the FAQ entry, the current version's card on top, the
+     * older versions below, and the licence note — redrawn
+     * under MaterialExpressiveTheme with the expressive motion
+     * scheme, emphasised titles, extra-large card shapes and a
+     * staggered entrance. The colour scheme is the app's own
+     * current four-theme palette, passed straight through.
+     * This page has no Button / TextButton at all (the FAQ
+     * entry is a Card onClick, the card headers are clickable
+     * rows), so there is no shapes() call to make.
+     */
+    @Composable
+    fun ExpressiveAboutLayout() {
+        MaterialExpressiveTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            motionScheme = MotionScheme.expressive()
+        ) {
+            Scaffold(topBar = { BackTopBar(tr("關於", lang), onBack) }) { padding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                ) {
+                    ExpressiveAboutEnter(0) {
+                        Column(
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        ) {
+                            AppIconImage(80.dp)
+                            Spacer(Modifier.height(12.dp))
+                            Text("TuxunQR", style = MaterialTheme.typography.headlineMediumEmphasized)
+                            Text(
+                                "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.titleMediumEmphasized,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
+                                style = MaterialTheme.typography.bodyLarge,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    ExpressiveAboutEnter(1) {
+                        MoreEntry(
+                            Icons.Filled.HelpOutline,
+                            tr("常見問題", lang),
+                            tr("用之前先看看，常見的小問題都在這裡", lang),
+                            onFaq,
+                            expressive = true
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    ExpressiveAboutEnter(2) {
+                        ChangelogVersionCard(
+                            entry = com.tuxunqr.android.data.Changelog.current(),
+                            heading = tr("更新記錄 · v%s", lang).format(BuildConfig.VERSION_NAME),
+                            expressive = true
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    ExpressiveAboutEnter(3) {
+                        Text(
+                            tr("以前的版本", lang),
+                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExpressiveAboutEnter(4) {
+                        Column {
+                            com.tuxunqr.android.data.Changelog.previous().forEach { older ->
+                                ChangelogVersionCard(
+                                    entry = older,
+                                    heading = "v${older.version}",
+                                    expressive = true
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    ExpressiveAboutEnter(5) {
+                        Column(
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        ) {
+                            HorizontalDivider()
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                tr("開源許可：本 App 以 GPLv3 發布；掃碼與生成使用 ZXing（Apache 2.0），相機使用 CameraX。\n", lang) +
+                                    tr("源代碼：github.com/liyuzhou79-star/TuxunQR", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiStyle == UiStyle.EXPRESSIVE) {
+        ExpressiveAboutLayout()
+    } else {
+        ClassicAboutLayout()
+    }
+}
+
+/**
+ * Staggered entrance for one about-page block (v1.0.273):
+ * same shape as ExpressiveMoreEnter — fade in plus a short
+ * rise, 300ms, 60ms more delay per block. Runs once when the
+ * about page opens, never on state changes.
+ */
+@Composable
+private fun ExpressiveAboutEnter(
+    index: Int,
+    content: @Composable () -> Unit
+) {
+    val visibleState = remember {
+        MutableTransitionState(false).apply { targetState = true }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(300, delayMillis = index * 60)) +
+            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    ) {
+        content()
     }
 }
 
@@ -458,7 +611,8 @@ fun AboutScreen(onBack: () -> Unit, onFaq: () -> Unit = {}) {
 @Composable
 private fun ChangelogVersionCard(
     entry: com.tuxunqr.android.data.ChangelogEntry,
-    heading: String
+    heading: String,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -470,7 +624,7 @@ private fun ChangelogVersionCard(
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -499,7 +653,8 @@ private fun ChangelogVersionCard(
             ) {
                 Text(
                     heading,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (expressive) MaterialTheme.typography.titleLargeEmphasized
+                    else MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
@@ -519,7 +674,8 @@ private fun ChangelogVersionCard(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             section.title,
-                            style = MaterialTheme.typography.titleMedium
+                            style = if (expressive) MaterialTheme.typography.titleMediumEmphasized
+                            else MaterialTheme.typography.titleMedium
                         )
                         section.lines.forEach { line ->
                             Text(

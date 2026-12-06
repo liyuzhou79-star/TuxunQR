@@ -902,6 +902,7 @@ fun TuxunQRApp() {
                         onBack = { back() }
                     )
                     Screen.About -> AboutScreen(
+                        uiStyle = uiStyle,
                         onBack = { back() },
                         onFaq = { navigate(Screen.Faq) }
                     )
