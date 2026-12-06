@@ -1514,6 +1514,7 @@ fun HistoryScreen(
                         ExpressiveHistoryEnter(8) {
                         Box(Modifier.fillParentMaxHeight(0.75f)) {
                         EmptyHistory(
+                            expressive = true,
                             modifier = Modifier.fillMaxSize(),
                             onScan = onScan,
                             kind = com.tuxunqr.android.data.HistoryLogic.emptyKind(
@@ -2017,6 +2018,7 @@ private fun EmptyHistory(
     onScan: () -> Unit,
     kind: com.tuxunqr.android.data.HistoryLogic.EmptyKind,
     onClearFilters: () -> Unit = {},
+    expressive: Boolean = false,
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
     val lang = LocalAppLanguage.current
@@ -2048,25 +2050,49 @@ private fun EmptyHistory(
         )
         if (filtered) {
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                    onClearFilters()
-                },
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text(tr("清除篩選", lang))
+            if (expressive) {
+                Button(
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onClearFilters()
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Text(tr("清除篩選", lang))
+                }
+            } else {
+                Button(
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onClearFilters()
+                    },
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(tr("清除篩選", lang))
+                }
             }
         } else {
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                    onScan()
-                },
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text(tr("去掃一個", lang))
+            if (expressive) {
+                Button(
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onScan()
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Text(tr("去掃一個", lang))
+                }
+            } else {
+                Button(
+                    onClick = {
+                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                        onScan()
+                    },
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text(tr("去掃一個", lang))
+                }
             }
         }
     }

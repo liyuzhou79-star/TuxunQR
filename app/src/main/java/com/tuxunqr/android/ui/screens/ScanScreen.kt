@@ -1650,6 +1650,7 @@ fun ScanScreen(
                     }
                     if (bindState is CameraBindState.Failed) {
                         CameraFailedCard(
+                            expressive = true,
                             reason = (bindState as CameraBindState.Failed).reason,
                             onRetry = {
                                 bindState = CameraBindState.Binding
@@ -1660,6 +1661,7 @@ fun ScanScreen(
                     }
                 } else {
                     NoPermissionContent(
+                        expressive = true,
                         requestedOnce = requestedOnce,
                         onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                         onOpenSettings = {
@@ -1782,7 +1784,7 @@ fun ScanScreen(
                                     TextButton(onClick = {
                                         Feedback.lightTap(context)
                                         manualTorch(true)
-                                    }) { Text(tr("開啟", lang)) }
+                                    }, shapes = ButtonDefaults.shapes()) { Text(tr("開啟", lang)) }
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
@@ -2011,7 +2013,7 @@ fun ScanScreen(
                                             onOpenResult(item)
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = MaterialTheme.shapes.large,
+                                        shape = MaterialTheme.shapes.extraLarge,
                                         colors = CardDefaults.cardColors(
                                             containerColor =
                                                 MaterialTheme.colorScheme.surfaceContainerLow
@@ -2521,7 +2523,8 @@ private fun BatchBar(
                         Feedback.lightTap(context)
                         onToggleExpand()
                     },
-                    enabled = batch.isNotEmpty()
+                    enabled = batch.isNotEmpty(),
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(if (expanded) tr("收起", lang) else tr("展開", lang))
                 }
@@ -2573,7 +2576,8 @@ private fun BatchBar(
                         Feedback.lightTap(context)
                         showExportDialog = true
                     },
-                    enabled = batch.isNotEmpty()
+                    enabled = batch.isNotEmpty(),
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(tr("導出本批", lang))
                 }
@@ -2657,7 +2661,8 @@ private fun BatchBar(
 private fun CameraFailedCard(
     reason: String,
     onRetry: () -> Unit,
-    onGallery: () -> Unit
+    onGallery: () -> Unit,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -2668,7 +2673,8 @@ private fun CameraFailedCard(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Card(
-            shape = MaterialTheme.shapes.large,
+            shape = if (expressive) MaterialTheme.shapes.extraLarge
+            else MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
@@ -2686,23 +2692,45 @@ private fun CameraFailedCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        Feedback.lightTap(context)
-                        onRetry()
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) { Text(tr("重試", lang)) }
+                if (expressive) {
+                    Button(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onRetry()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shapes = ButtonDefaults.shapes()
+                    ) { Text(tr("重試", lang)) }
+                } else {
+                    Button(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onRetry()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text(tr("重試", lang)) }
+                }
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(
-                    onClick = {
-                        Feedback.lightTap(context)
-                        onGallery()
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) { Text(tr("從相冊導入", lang)) }
+                if (expressive) {
+                    FilledTonalButton(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onGallery()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shapes = ButtonDefaults.shapes()
+                    ) { Text(tr("從相冊導入", lang)) }
+                } else {
+                    FilledTonalButton(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onGallery()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) { Text(tr("從相冊導入", lang)) }
+                }
             }
         }
     }
@@ -2713,7 +2741,8 @@ private fun NoPermissionContent(
     requestedOnce: Boolean,
     onRequest: () -> Unit,
     onOpenSettings: () -> Unit,
-    onGallery: () -> Unit
+    onGallery: () -> Unit,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -2729,7 +2758,8 @@ private fun NoPermissionContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Card(
-            shape = MaterialTheme.shapes.large,
+            shape = if (expressive) MaterialTheme.shapes.extraLarge
+            else MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
@@ -2749,38 +2779,77 @@ private fun NoPermissionContent(
                 )
                 Spacer(Modifier.height(16.dp))
                 if (permanentlyDenied) {
-                    Button(
-                        onClick = {
-                            Feedback.lightTap(context)
-                            onOpenSettings()
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) {
-                        Text(tr("去系統設置開啟", lang))
+                    if (expressive) {
+                        Button(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onOpenSettings()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text(tr("去系統設置開啟", lang))
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onOpenSettings()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) {
+                            Text(tr("去系統設置開啟", lang))
+                        }
                     }
                 } else {
-                    Button(
-                        onClick = {
-                            Feedback.lightTap(context)
-                            onRequest()
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        shape = MaterialTheme.shapes.extraLarge
-                    ) {
-                        Text(tr("授予相機權限", lang))
+                    if (expressive) {
+                        Button(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onRequest()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text(tr("授予相機權限", lang))
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                Feedback.lightTap(context)
+                                onRequest()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            shape = MaterialTheme.shapes.extraLarge
+                        ) {
+                            Text(tr("授予相機權限", lang))
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(
-                    onClick = {
-                        Feedback.lightTap(context)
-                        onGallery()
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = MaterialTheme.shapes.extraLarge
-                ) {
-                    Text(tr("從相冊導入", lang))
+                if (expressive) {
+                    FilledTonalButton(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onGallery()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(tr("從相冊導入", lang))
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = {
+                            Feedback.lightTap(context)
+                            onGallery()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(tr("從相冊導入", lang))
+                    }
                 }
             }
         }

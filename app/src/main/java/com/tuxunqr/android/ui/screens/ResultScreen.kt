@@ -124,6 +124,7 @@ fun ResultScreen(
     }
     if (content is ScanContent.Encrypted && unlockedContent == null) {
         UnlockPane(
+            expressive = uiStyle == UiStyle.EXPRESSIVE,
             envelope = content.raw,
             onBack = onBack,
             onUnlocked = { plain ->
@@ -2219,7 +2220,8 @@ private fun ActionTile(
 private fun UnlockPane(
     envelope: String,
     onBack: () -> Unit,
-    onUnlocked: (String) -> Unit
+    onUnlocked: (String) -> Unit,
+    expressive: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -2239,7 +2241,8 @@ private fun UnlockPane(
                     containerColor =
                         MaterialTheme.colorScheme.primaryContainer
                 ),
-                shape = MaterialTheme.shapes.large,
+                shape = if (expressive) MaterialTheme.shapes.extraLarge
+                else MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -2280,7 +2283,8 @@ private fun UnlockPane(
                 },
                 trailingIcon = {
                     androidx.compose.material3.TextButton(
-                        onClick = { showPassword = !showPassword }
+                        onClick = { showPassword = !showPassword },
+                        shapes = ButtonDefaults.shapes()
                     ) {
                         Text(if (showPassword) tr("隱藏", lang) else tr("顯示", lang))
                     }
@@ -2312,6 +2316,7 @@ private fun UnlockPane(
                     }
                 },
                 enabled = password.isNotEmpty(),
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
