@@ -123,11 +123,11 @@ class Batch65AuditTest {
     fun guideFaqAndChangelogCountsHold() {
         assertEquals(25, FeatureGuide.entryCount())
         assertEquals(16, Faq.ENTRIES.size)
-        assertEquals(290, Changelog.ENTRIES.size)
-        assertEquals("1.0.289", Changelog.ENTRIES.first().version)
+        assertEquals(291, Changelog.ENTRIES.size)
+        assertEquals("1.0.290", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..289).map { "1.0.$it" }.toSet(),
+            (0..290).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
     }
