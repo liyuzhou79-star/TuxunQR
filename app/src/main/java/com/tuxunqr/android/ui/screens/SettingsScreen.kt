@@ -908,9 +908,9 @@ fun SettingsCreateScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            Spacer(Modifier.height(8.dp))
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                     ExpressiveCreateEnter(1) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             listOf("L", "M", "Q", "H").forEach { level ->
@@ -1132,9 +1132,9 @@ fun SettingsGeneralScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            Spacer(Modifier.height(8.dp))
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                     ExpressiveGeneralEnter(1) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             listOf(
@@ -1193,9 +1193,9 @@ fun SettingsGeneralScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            Spacer(Modifier.height(8.dp))
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                     ExpressiveGeneralEnter(3) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             listOf(

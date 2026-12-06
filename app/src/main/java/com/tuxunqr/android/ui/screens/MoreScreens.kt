@@ -433,7 +433,7 @@ fun ThemesScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column {
                             // Appearance mode (v1.0.67): follow the system, or
                             // pin light / dark. Same radio-row shape as the
                             // settings pages; a tap applies at once.
@@ -443,43 +443,45 @@ fun ThemesScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(4.dp))
-                            listOf(
-                                com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
-                                    (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
-                                com.tuxunqr.android.data.AppearanceLogic.LIGHT to
-                                    (tr("淺色", lang) to tr("一直用淺色", lang)),
-                                com.tuxunqr.android.data.AppearanceLogic.DARK to
-                                    (tr("深色", lang) to tr("一直用深色", lang))
-                            ).forEach { (value, texts) ->
-                                ListItem(
-                                    headlineContent = { Text(texts.first) },
-                                    supportingContent = { Text(texts.second) },
-                                    leadingContent = {
-                                        // Accessibility (v1.0.243): the button's own
-                                        // onClick kept it a separate unnamed node
-                                        // ("radio button, selected"); the row now
-                                        // carries selectable(Role.RadioButton) and
-                                        // the button is click-less, so one stop
-                                        // reads "label, radio button, selected".
-                                        RadioButton(
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                listOf(
+                                    com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
+                                        (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
+                                    com.tuxunqr.android.data.AppearanceLogic.LIGHT to
+                                        (tr("淺色", lang) to tr("一直用淺色", lang)),
+                                    com.tuxunqr.android.data.AppearanceLogic.DARK to
+                                        (tr("深色", lang) to tr("一直用深色", lang))
+                                ).forEach { (value, texts) ->
+                                    ListItem(
+                                        headlineContent = { Text(texts.first) },
+                                        supportingContent = { Text(texts.second) },
+                                        leadingContent = {
+                                            // Accessibility (v1.0.243): the button's own
+                                            // onClick kept it a separate unnamed node
+                                            // ("radio button, selected"); the row now
+                                            // carries selectable(Role.RadioButton) and
+                                            // the button is click-less, so one stop
+                                            // reads "label, radio button, selected".
+                                            RadioButton(
+                                                selected = appearanceMode == value,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = appearanceMode == value,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = appearanceMode == value,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        onAppearanceMode(value)
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            onAppearanceMode(value)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(2) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column {
                             // Interface style (v1.0.266): classic home page or
                             // the new Material 3 Expressive home page. Same
                             // radio-row shape as the appearance mode above; a tap
@@ -490,66 +492,70 @@ fun ThemesScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(4.dp))
-                            listOf(
-                                com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
-                                    (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
-                                com.tuxunqr.android.data.UiStyle.CLASSIC to
-                                    (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
-                            ).forEach { (value, texts) ->
-                                ListItem(
-                                    headlineContent = { Text(texts.first) },
-                                    supportingContent = { Text(texts.second) },
-                                    leadingContent = {
-                                        RadioButton(
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                listOf(
+                                    com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
+                                        (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
+                                    com.tuxunqr.android.data.UiStyle.CLASSIC to
+                                        (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
+                                ).forEach { (value, texts) ->
+                                    ListItem(
+                                        headlineContent = { Text(texts.first) },
+                                        supportingContent = { Text(texts.second) },
+                                        leadingContent = {
+                                            RadioButton(
+                                                selected = uiStyle == value,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = uiStyle == value,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = uiStyle == value,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        onUiStyle(value)
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            onUiStyle(value)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(3) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column {
                             Text(
                                 tr("主題色", lang),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(12.dp))
-                            val choices = ThemeChoice.entries
-                            for (rowStart in choices.indices step 2) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    ThemeCard(
-                                        choice = choices[rowStart],
-                                        selected = current == choices[rowStart],
-                                        onClick = { onPick(choices[rowStart]) },
-                                        modifier = Modifier.weight(1f),
-                                        expressive = true
-                                    )
-                                    if (rowStart + 1 < choices.size) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                val choices = ThemeChoice.entries
+                                for (rowStart in choices.indices step 2) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
                                         ThemeCard(
-                                            choice = choices[rowStart + 1],
-                                            selected = current == choices[rowStart + 1],
-                                            onClick = { onPick(choices[rowStart + 1]) },
+                                            choice = choices[rowStart],
+                                            selected = current == choices[rowStart],
+                                            onClick = { onPick(choices[rowStart]) },
                                             modifier = Modifier.weight(1f),
                                             expressive = true
                                         )
+                                        if (rowStart + 1 < choices.size) {
+                                            ThemeCard(
+                                                choice = choices[rowStart + 1],
+                                                selected = current == choices[rowStart + 1],
+                                                onClick = { onPick(choices[rowStart + 1]) },
+                                                modifier = Modifier.weight(1f),
+                                                expressive = true
+                                            )
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.height(16.dp))
                             }
+                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }
