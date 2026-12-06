@@ -143,19 +143,21 @@ fun FeatureGuideScreen(
                     }
                     FeatureGuide.GROUPS.forEachIndexed { index, group ->
                         ExpressiveGuideEnter(index + 1) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                tr(group.title, lang),
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            group.entries.forEach { entry ->
-                                GuideEntryCard(
-                                    entry = entry,
-                                    icon = groupIcon(index),
-                                    onTarget = onTarget,
-                                    expressive = true
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    tr(group.title, lang),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
+                                group.entries.forEach { entry ->
+                                    GuideEntryCard(
+                                        entry = entry,
+                                        icon = groupIcon(index),
+                                        onTarget = onTarget,
+                                        expressive = true
+                                    )
+                                }
                             }
                         }
                     }

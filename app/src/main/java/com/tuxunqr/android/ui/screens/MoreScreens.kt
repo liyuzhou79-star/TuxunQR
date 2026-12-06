@@ -7,14 +7,12 @@ import com.tuxunqr.android.ui.LocalAppLanguage
 import com.tuxunqr.android.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,23 +181,32 @@ fun MoreScreen(
 }
 
 /**
- * Staggered entrance for one more-page entry (v1.0.272):
- * same shape as HomeScreen's ExpressiveEnter — fade in plus a
- * short rise, 300ms, 60ms more delay per block. Runs once when
- * the more page opens, never on state changes.
+ * Staggered entrance for one more-page entry (v1.0.272, reworked
+ * v1.0.279 for the collapse): same look as before — fade in plus
+ * a short rise, 300ms, 60ms more delay per block, runs once when
+ * the more page opens — but collapse-proof. The v1.0.272 version
+ * drove the entrance through AnimatedVisibility +
+ * MutableTransitionState, which folds to zero height after a state
+ * change (.274 theme-page lesson, .275 fix). This version lays the
+ * content out at full size always and only animates drawing: an
+ * Animatable progress drives alpha and a graphicsLayer rise, so
+ * even if the animation re-runs the layout can only fade in again,
+ * never collapse.
  */
 @Composable
 private fun ExpressiveMoreEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }
@@ -426,117 +433,123 @@ fun ThemesScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(1) {
-                        // Appearance mode (v1.0.67): follow the system, or
-                        // pin light / dark. Same radio-row shape as the
-                        // settings pages; a tap applies at once.
-                        Text(
-                            tr("外觀模式", lang),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        listOf(
-                            com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
-                                (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
-                            com.tuxunqr.android.data.AppearanceLogic.LIGHT to
-                                (tr("淺色", lang) to tr("一直用淺色", lang)),
-                            com.tuxunqr.android.data.AppearanceLogic.DARK to
-                                (tr("深色", lang) to tr("一直用深色", lang))
-                        ).forEach { (value, texts) ->
-                            ListItem(
-                                headlineContent = { Text(texts.first) },
-                                supportingContent = { Text(texts.second) },
-                                leadingContent = {
-                                    // Accessibility (v1.0.243): the button's own
-                                    // onClick kept it a separate unnamed node
-                                    // ("radio button, selected"); the row now
-                                    // carries selectable(Role.RadioButton) and
-                                    // the button is click-less, so one stop
-                                    // reads "label, radio button, selected".
-                                    RadioButton(
-                                        selected = appearanceMode == value,
-                                        onClick = null
-                                    )
-                                },
-                                modifier = Modifier.selectable(
-                                    selected = appearanceMode == value,
-                                    role = Role.RadioButton
-                                ) {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    onAppearanceMode(value)
-                                }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // Appearance mode (v1.0.67): follow the system, or
+                            // pin light / dark. Same radio-row shape as the
+                            // settings pages; a tap applies at once.
+                            Text(
+                                tr("外觀模式", lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(Modifier.height(4.dp))
+                            listOf(
+                                com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
+                                    (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
+                                com.tuxunqr.android.data.AppearanceLogic.LIGHT to
+                                    (tr("淺色", lang) to tr("一直用淺色", lang)),
+                                com.tuxunqr.android.data.AppearanceLogic.DARK to
+                                    (tr("深色", lang) to tr("一直用深色", lang))
+                            ).forEach { (value, texts) ->
+                                ListItem(
+                                    headlineContent = { Text(texts.first) },
+                                    supportingContent = { Text(texts.second) },
+                                    leadingContent = {
+                                        // Accessibility (v1.0.243): the button's own
+                                        // onClick kept it a separate unnamed node
+                                        // ("radio button, selected"); the row now
+                                        // carries selectable(Role.RadioButton) and
+                                        // the button is click-less, so one stop
+                                        // reads "label, radio button, selected".
+                                        RadioButton(
+                                            selected = appearanceMode == value,
+                                            onClick = null
+                                        )
+                                    },
+                                    modifier = Modifier.selectable(
+                                        selected = appearanceMode == value,
+                                        role = Role.RadioButton
+                                    ) {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        onAppearanceMode(value)
+                                    }
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(2) {
-                        // Interface style (v1.0.266): classic home page or
-                        // the new Material 3 Expressive home page. Same
-                        // radio-row shape as the appearance mode above; a tap
-                        // applies at once, no restart.
-                        Text(
-                            tr("界面風格", lang),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        listOf(
-                            com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
-                                (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
-                            com.tuxunqr.android.data.UiStyle.CLASSIC to
-                                (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
-                        ).forEach { (value, texts) ->
-                            ListItem(
-                                headlineContent = { Text(texts.first) },
-                                supportingContent = { Text(texts.second) },
-                                leadingContent = {
-                                    RadioButton(
-                                        selected = uiStyle == value,
-                                        onClick = null
-                                    )
-                                },
-                                modifier = Modifier.selectable(
-                                    selected = uiStyle == value,
-                                    role = Role.RadioButton
-                                ) {
-                                    com.tuxunqr.android.util.Feedback.lightTap(context)
-                                    onUiStyle(value)
-                                }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // Interface style (v1.0.266): classic home page or
+                            // the new Material 3 Expressive home page. Same
+                            // radio-row shape as the appearance mode above; a tap
+                            // applies at once, no restart.
+                            Text(
+                                tr("界面風格", lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(Modifier.height(4.dp))
+                            listOf(
+                                com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
+                                    (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
+                                com.tuxunqr.android.data.UiStyle.CLASSIC to
+                                    (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
+                            ).forEach { (value, texts) ->
+                                ListItem(
+                                    headlineContent = { Text(texts.first) },
+                                    supportingContent = { Text(texts.second) },
+                                    leadingContent = {
+                                        RadioButton(
+                                            selected = uiStyle == value,
+                                            onClick = null
+                                        )
+                                    },
+                                    modifier = Modifier.selectable(
+                                        selected = uiStyle == value,
+                                        role = Role.RadioButton
+                                    ) {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
+                                        onUiStyle(value)
+                                    }
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveThemesEnter(3) {
-                        Text(
-                            tr("主題色", lang),
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        val choices = ThemeChoice.entries
-                        for (rowStart in choices.indices step 2) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                ThemeCard(
-                                    choice = choices[rowStart],
-                                    selected = current == choices[rowStart],
-                                    onClick = { onPick(choices[rowStart]) },
-                                    modifier = Modifier.weight(1f),
-                                    expressive = true
-                                )
-                                if (rowStart + 1 < choices.size) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                tr("主題色", lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            val choices = ThemeChoice.entries
+                            for (rowStart in choices.indices step 2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
                                     ThemeCard(
-                                        choice = choices[rowStart + 1],
-                                        selected = current == choices[rowStart + 1],
-                                        onClick = { onPick(choices[rowStart + 1]) },
+                                        choice = choices[rowStart],
+                                        selected = current == choices[rowStart],
+                                        onClick = { onPick(choices[rowStart]) },
                                         modifier = Modifier.weight(1f),
                                         expressive = true
                                     )
+                                    if (rowStart + 1 < choices.size) {
+                                        ThemeCard(
+                                            choice = choices[rowStart + 1],
+                                            selected = current == choices[rowStart + 1],
+                                            onClick = { onPick(choices[rowStart + 1]) },
+                                            modifier = Modifier.weight(1f),
+                                            expressive = true
+                                        )
+                                    }
                                 }
+                                Spacer(Modifier.height(16.dp))
                             }
-                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }
@@ -788,23 +801,32 @@ fun AboutScreen(
 }
 
 /**
- * Staggered entrance for one about-page block (v1.0.273):
- * same shape as ExpressiveMoreEnter — fade in plus a short
- * rise, 300ms, 60ms more delay per block. Runs once when the
- * about page opens, never on state changes.
+ * Staggered entrance for one about-page block (v1.0.273, reworked
+ * v1.0.279 for the collapse): same look as before — fade in plus
+ * a short rise, 300ms, 60ms more delay per block, runs once when
+ * the about page opens — but collapse-proof. The v1.0.273 version
+ * drove the entrance through AnimatedVisibility +
+ * MutableTransitionState, which folds to zero height after a state
+ * change (.274 theme-page lesson, .275 fix). This version lays the
+ * content out at full size always and only animates drawing: an
+ * Animatable progress drives alpha and a graphicsLayer rise, so
+ * even if the animation re-runs the layout can only fade in again,
+ * never collapse.
  */
 @Composable
 private fun ExpressiveAboutEnter(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val visibleState = remember {
-        MutableTransitionState(false).apply { targetState = true }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(300, delayMillis = index * 60))
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = fadeIn(tween(300, delayMillis = index * 60)) +
-            slideInVertically(tween(300, delayMillis = index * 60)) { it / 4 }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * size.height.toFloat() / 4f
+        }
     ) {
         content()
     }
