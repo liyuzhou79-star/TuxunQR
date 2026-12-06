@@ -1410,15 +1410,20 @@ fun ResultScreen(
                                 )
                             }
                             is ScanContent.Url -> {
-                                RawTextCard(content.raw, expressive = true)
                                 // Scheme + host breakdown (v1.0.78), from the
                                 // single UrlParts implementation; an
                                 // unparseable URL keeps just the raw card.
+                                // v1.0.287: the raw card and the breakdown
+                                // card are two children of this Enter
+                                // block's Box — without this Column the
+                                // later card covers the earlier one.
                                 val urlLines =
                                     com.tuxunqr.android.qr.UrlParts.cardLines(content.url, lang)
-                                if (urlLines != null) {
-                                    Spacer(Modifier.height(16.dp))
-                                    InfoCard(expressive = true, lines = urlLines)
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    RawTextCard(content.raw, expressive = true)
+                                    if (urlLines != null) {
+                                        InfoCard(expressive = true, lines = urlLines)
+                                    }
                                 }
                             }
                             else -> {
