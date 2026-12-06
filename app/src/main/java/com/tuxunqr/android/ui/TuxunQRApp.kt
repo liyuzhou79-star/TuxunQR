@@ -366,6 +366,7 @@ fun TuxunQRApp() {
                 val renderScreen: @Composable () -> Unit = {
                 when (screen) {
                     Screen.ThemePick -> ThemePickScreen(
+                        uiStyle = uiStyle,
                         current = theme,
                         onPick = { theme = it },
                         onDone = {
