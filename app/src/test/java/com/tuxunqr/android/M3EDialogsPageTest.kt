@@ -30,9 +30,8 @@ import org.junit.Test
  * their published numbers — a roll must never rewrite an old
  * entry's own words.
  *
- * Seventh batch (.285): the translation table size is nailed
- * exact (1245 here) in the closing version — the >= guard
- * is retired, every guard is now an exact pin.
+ * Eighth batch (.286): the translation table size is guarded
+ * by >= (1249 here) — the >= guard rolls with each version.
  */
 class M3EDialogsPageTest {
 
@@ -41,15 +40,15 @@ class M3EDialogsPageTest {
 
     @Test
     fun changelog283Continuous() {
-        assertEquals(286, Changelog.ENTRIES.size)
-        assertEquals("1.0.285", Changelog.ENTRIES.first().version)
+        assertEquals(287, Changelog.ENTRIES.size)
+        assertEquals("1.0.286", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.285, no gaps.
+        // v1.0.0 through v1.0.286, no gaps.
         assertEquals(
-            (0..285).map { "1.0.$it" }.toSet(),
+            (0..286).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.284", Changelog.previous().first().version)
+        assertEquals("1.0.285", Changelog.previous().first().version)
     }
 
     @Test
@@ -57,8 +56,8 @@ class M3EDialogsPageTest {
         // 1233 (v1.0.282) + 4 new v1.0.283 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Seventh batch (.285): exact pin (1245), closing version.
-        assertEquals(1245, AppStrings.TABLE.size)
+        // Eighth batch (.286): >= guard (1249), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1249)
     }
 
     @Test
