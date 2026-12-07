@@ -46,16 +46,16 @@ class M3EThemeFont296Test {
 
     @Test
     fun changelog297ThemeFont() {
-        assertEquals(300, Changelog.ENTRIES.size)
-        assertEquals("1.0.299", Changelog.ENTRIES.first().version)
+        assertEquals(301, Changelog.ENTRIES.size)
+        assertEquals("1.0.300", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.299, no gaps.
+        // v1.0.0 through v1.0.300, no gaps.
         assertEquals(
-            (0..299).map { "1.0.$it" }.toSet(),
+            (0..300).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.298", Changelog.previous().first().version)
-        assertEquals(299, Changelog.previous().size)
+        assertEquals("1.0.299", Changelog.previous().first().version)
+        assertEquals(300, Changelog.previous().size)
     }
 
     @Test
@@ -63,8 +63,8 @@ class M3EThemeFont296Test {
         // 1285 (v1.0.295) + 4 new v1.0.296 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Twelfth batch (.299): >= guard (1301), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1301)
+        // Twelfth batch (.300): exact pin (1305), closing version.
+        assertEquals(1305, AppStrings.TABLE.size)
     }
 
     @Test

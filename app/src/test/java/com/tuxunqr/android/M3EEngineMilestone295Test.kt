@@ -40,7 +40,7 @@ import org.junit.Test
  * hit. This test nails the wiring those numbers rest on, so a
  * later drift in any gate shows up here first.
  *
- * Twelfth batch (.299): >= guard (1301), non-closing version.
+ * Twelfth batch (.300): exact pin (1305), closing version.
  */
 class M3EEngineMilestone295Test {
 
@@ -289,15 +289,15 @@ class M3EEngineMilestone295Test {
 
     @Test
     fun changelog296Continuous() {
-        assertEquals(300, Changelog.ENTRIES.size)
-        assertEquals("1.0.299", Changelog.ENTRIES.first().version)
+        assertEquals(301, Changelog.ENTRIES.size)
+        assertEquals("1.0.300", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.299, no gaps.
+        // v1.0.0 through v1.0.300, no gaps.
         assertEquals(
-            (0..299).map { "1.0.$it" }.toSet(),
+            (0..300).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.298", Changelog.previous().first().version)
+        assertEquals("1.0.299", Changelog.previous().first().version)
     }
 
     @Test
@@ -305,8 +305,8 @@ class M3EEngineMilestone295Test {
         // 1281 (v1.0.294) + 4 new v1.0.295 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Twelfth batch (.299): >= guard (1301), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1301)
+        // Twelfth batch (.300): exact pin (1305), closing version.
+        assertEquals(1305, AppStrings.TABLE.size)
     }
 
     @Test
