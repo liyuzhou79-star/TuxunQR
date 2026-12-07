@@ -44,7 +44,7 @@ import org.junit.Test
  * its published numbers — a roll must never rewrite an old
  * entry's own words.
  *
- * Eleventh batch (.296): >= guard (1289), non-closing version.
+ * Eleventh batch (.297): exact pin (1293), closing version.
  */
 class M3EClipboardWidgetsAuditTest {
 
@@ -54,16 +54,16 @@ class M3EClipboardWidgetsAuditTest {
 
     @Test
     fun changelog295Continuous() {
-        assertEquals(297, Changelog.ENTRIES.size)
-        assertEquals("1.0.296", Changelog.ENTRIES.first().version)
+        assertEquals(298, Changelog.ENTRIES.size)
+        assertEquals("1.0.297", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.296, no gaps.
+        // v1.0.0 through v1.0.297, no gaps.
         assertEquals(
-            (0..296).map { "1.0.$it" }.toSet(),
+            (0..297).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.295", Changelog.previous().first().version)
-        assertEquals(296, Changelog.previous().size)
+        assertEquals("1.0.296", Changelog.previous().first().version)
+        assertEquals(297, Changelog.previous().size)
     }
 
     @Test
@@ -71,8 +71,8 @@ class M3EClipboardWidgetsAuditTest {
         // 1277 (v1.0.293) + 4 new v1.0.294 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Eleventh batch (.296): >= guard (1289), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1289)
+        // Eleventh batch (.297): exact pin (1293), closing version.
+        assertEquals(1293, AppStrings.TABLE.size)
     }
 
     @Test
