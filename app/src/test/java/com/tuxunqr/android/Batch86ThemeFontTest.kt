@@ -54,15 +54,15 @@ class Batch86ThemeFontTest {
 
     @Test
     fun changelog261ThemeFont() {
-        assertEquals(303, Changelog.ENTRIES.size)
-        assertEquals("1.0.302", Changelog.ENTRIES.first().version)
+        assertEquals(304, Changelog.ENTRIES.size)
+        assertEquals("1.0.303", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.302, no gaps.
+        // v1.0.0 through v1.0.303, no gaps.
         assertEquals(
-            (0..302).map { "1.0.$it" }.toSet(),
+            (0..303).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.301", Changelog.previous().first().version)
+        assertEquals("1.0.302", Changelog.previous().first().version)
     }
 
     @Test
@@ -70,7 +70,7 @@ class Batch86ThemeFontTest {
         // 1135 (v1.0.259) + 4 new v1.0.260 changelog lines.
         // The section title "審計" is reused, as is the
         // signature line, so neither adds a key.
-        assertTrue(AppStrings.TABLE.size >= 1313)
+        assertEquals(1317, AppStrings.TABLE.size)
     }
 
     @Test
