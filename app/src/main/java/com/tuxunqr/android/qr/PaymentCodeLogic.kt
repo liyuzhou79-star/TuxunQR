@@ -15,11 +15,11 @@ import com.tuxunqr.android.data.LanguageLogic
  *  - Alipay: any URL on host qr.alipay.com — personal collection
  *    codes (fkx…) and merchant payment links live on that host.
  *  - UnionPay （云闪付）: a strict EMVCo merchant-presented payload —
- *    full TLV walk, CRC-16/CCITT-FALSE verified — carrying a
- *    UnionPay merchant account template (ids 15/16 are EMVCo's
- *    UnionPay range), or a 26..51 template whose global identifier
- *    starts with the UnionPay AID A000000333 together with country
- *    code CN.
+ *    full TLV walk, CRC-16/CCITT-FALSE verified, no repeated
+ *    top-level id — carrying a UnionPay merchant account template
+ *    (ids 15/16 are EMVCo's UnionPay range), or a 26..51 template
+ *    whose global identifier starts with the UnionPay AID
+ *    A000000333 together with country code CN.
  *
  * Anything else is deliberately not labelled: a wrong "payment
  * code" claim would be worse than none.
@@ -112,6 +112,13 @@ object PaymentCodeLogic {
     fun isUnionPayEmv(text: String): Boolean {
         if (!text.startsWith("000201")) return false
         val fields = emvFields(text) ?: return false
+        // EMVCo data objects are unique within a payload: a
+        // repeated top-level id is malformed, not a second value
+        // to keep (v1.0.304). Without this, a crafted payload
+        // with a duplicated UnionPay template — or a duplicated
+        // country code whose last copy reads CN — and a valid
+        // CRC would be mislabelled UnionPay.
+        if (fields.map { it.id }.toSet().size != fields.size) return false
         val first = fields.firstOrNull() ?: return false
         if (first.id != "00" || first.value != "01") return false
         val crcField = fields.last()
