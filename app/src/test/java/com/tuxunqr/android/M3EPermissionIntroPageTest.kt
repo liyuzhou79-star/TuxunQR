@@ -27,8 +27,8 @@ import org.junit.Test
  * .280 and .281 nails stay at their published numbers — a roll
  * must never rewrite an old entry's own words.
  *
- * Thirteenth batch (.301): the translation table size is guarded
- * by >= (1309 here) — the >= guard rolls with each version.
+ * Thirteenth batch (.302): the translation table size is guarded
+ * by >= (1313 here) — the >= guard rolls with each version.
  */
 class M3EPermissionIntroPageTest {
 
@@ -37,15 +37,15 @@ class M3EPermissionIntroPageTest {
 
     @Test
     fun changelog282Continuous() {
-        assertEquals(302, Changelog.ENTRIES.size)
-        assertEquals("1.0.301", Changelog.ENTRIES.first().version)
+        assertEquals(303, Changelog.ENTRIES.size)
+        assertEquals("1.0.302", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.301, no gaps.
+        // v1.0.0 through v1.0.302, no gaps.
         assertEquals(
-            (0..301).map { "1.0.$it" }.toSet(),
+            (0..302).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.300", Changelog.previous().first().version)
+        assertEquals("1.0.301", Changelog.previous().first().version)
     }
 
     @Test
@@ -53,8 +53,8 @@ class M3EPermissionIntroPageTest {
         // 1229 (v1.0.281) + 4 new v1.0.282 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Thirteenth batch (.301): >= guard (1309), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1309)
+        // Thirteenth batch (.302): >= guard (1313), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1313)
     }
 
     @Test
