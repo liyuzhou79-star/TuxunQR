@@ -13,6 +13,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +41,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -2230,7 +2234,7 @@ fun CreateScreen(
 
                     Spacer(Modifier.height(20.dp))
                     val generateInteraction = remember { MutableInteractionSource() }
-                    val generateScale = rememberPressScale(generateInteraction)
+                    val generateScale = rememberCreateExpressivePressScale(generateInteraction)
                     ExpressiveCreateEnter(9) {
                         Button(
                             onClick = {
@@ -2596,6 +2600,30 @@ fun CreateScreen(
     } else {
         ClassicCreateLayout()
     }
+}
+
+/**
+ * Expressive press scale (v1.0.299, Beta sample): 0.97 with an
+ * expressive spring, used only by the new create layout's generate
+ * button. The shared rememberPressScale stays 0.98 for the classic
+ * layout and every other page — the expressive button was the one
+ * place still on the shared 0.98, and the v1.0.290 design card
+ * recorded it as 0.97 by mistake (both layouts measured 0.98).
+ */
+@Composable
+private fun rememberCreateExpressivePressScale(
+    interactionSource: MutableInteractionSource
+): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "createExpressivePressScale"
+    )
+    return scale
 }
 
 /**

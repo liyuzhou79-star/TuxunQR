@@ -1426,6 +1426,7 @@ fun SettingsDataScreen(
                         modifier = Modifier.clickable(
                             enabled = currentUsage.shareCacheBytes > 0
                         ) {
+                            com.tuxunqr.android.util.Feedback.lightTap(context)
                             scope.launch {
                                 val freed = kotlinx.coroutines.withContext(
                                     kotlinx.coroutines.Dispatchers.IO
@@ -1645,6 +1646,7 @@ fun SettingsDataScreen(
                                     modifier = Modifier.clickable(
                                         enabled = currentUsage.shareCacheBytes > 0
                                     ) {
+                                        com.tuxunqr.android.util.Feedback.lightTap(context)
                                         scope.launch {
                                             val freed = kotlinx.coroutines.withContext(
                                                 kotlinx.coroutines.Dispatchers.IO
