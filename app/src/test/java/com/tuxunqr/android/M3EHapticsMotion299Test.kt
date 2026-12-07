@@ -29,7 +29,7 @@ import org.junit.Test
  * the 15 silent dialog buttons, the 0.97 / 0.98 press scales) live
  * in hidden/i18n299_audit.py and hidden/sweep299.py.
  *
- * Fourteenth batch (.304): >= guard (1321), non-closing version.
+ * Fourteenth batch (.305): >= guard (1325), non-closing version.
  */
 class M3EHapticsMotion299Test {
 
@@ -41,16 +41,16 @@ class M3EHapticsMotion299Test {
 
     @Test
     fun changelog300Continuous() {
-        assertEquals(305, Changelog.ENTRIES.size)
-        assertEquals("1.0.304", Changelog.ENTRIES.first().version)
+        assertEquals(306, Changelog.ENTRIES.size)
+        assertEquals("1.0.305", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.304, no gaps.
+        // v1.0.0 through v1.0.305, no gaps.
         assertEquals(
-            (0..304).map { "1.0.$it" }.toSet(),
+            (0..305).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.303", Changelog.previous().first().version)
-        assertEquals(304, Changelog.previous().size)
+        assertEquals("1.0.304", Changelog.previous().first().version)
+        assertEquals(305, Changelog.previous().size)
     }
 
     @Test
@@ -58,8 +58,8 @@ class M3EHapticsMotion299Test {
         // 1297 (v1.0.298) + 4 new v1.0.299 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Fourteenth batch (.304): >= guard (1321), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1321)
+        // Fourteenth batch (.305): >= guard (1325), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1325)
     }
 
     @Test
