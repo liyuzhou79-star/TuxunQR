@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -550,14 +552,43 @@ private fun ExpressiveEnter(
 }
 
 /**
- * New home page (v1.0.266, Material 3 Expressive 1.5.0): the
- * same order and content the user fixed — top icon + name +
- * version, two-line description, three big entry cards in order,
- * clipboard strip under the scan card, today card, footer line —
- * redrawn under MaterialExpressiveTheme with the expressive
+ * Position-aware corner shapes for the home entry group (v1.0.313,
+ * Beta sample): the group's outer corners stay extraLarge, the
+ * corners where two rows meet go small and flat, so the four rows
+ * read as one connected group. Every corner size is taken from
+ * the shapes tokens — no hand-written dp corner anywhere. The
+ * middle rows use shapes.small as-is.
+ */
+@Composable
+private fun homeGroupTopShape(): Shape = RoundedCornerShape(
+    topStart = MaterialTheme.shapes.extraLarge.topStart,
+    topEnd = MaterialTheme.shapes.extraLarge.topEnd,
+    bottomStart = MaterialTheme.shapes.small.bottomStart,
+    bottomEnd = MaterialTheme.shapes.small.bottomEnd
+)
+
+@Composable
+private fun homeGroupBottomShape(): Shape = RoundedCornerShape(
+    topStart = MaterialTheme.shapes.small.topStart,
+    topEnd = MaterialTheme.shapes.small.topEnd,
+    bottomStart = MaterialTheme.shapes.extraLarge.bottomStart,
+    bottomEnd = MaterialTheme.shapes.extraLarge.bottomEnd
+)
+
+/**
+ * New home page (v1.0.266, Material 3 Expressive 1.5.0; grouped
+ * v1.0.313): the same order and content the user fixed — top icon
+ * + name + version, two-line description, three big entry cards in
+ * order, clipboard strip under the scan card, today card, footer
+ * line — redrawn under MaterialExpressiveTheme with the expressive
  * motion scheme, emphasised type, shapes tokens only, staggered
- * entrance and a 0.97 press scale. The colour scheme is the
- * app's own current four-theme palette, passed straight through.
+ * entrance and a 0.97 press scale. Since v1.0.313 the three entry
+ * cards and the clipboard strip form one connected group (small
+ * 「開始」 group title above, 4dp seams inside, big outer corners
+ * and small flat adjoining corners); the block rhythm is one
+ * steady beat (16dp between blocks, 24dp before the group title).
+ * The colour scheme is the app's own current four-theme palette,
+ * passed straight through.
  */
 @Composable
 private fun ExpressiveHomeLayout(
@@ -611,18 +642,25 @@ private fun ExpressiveHomeLayout(
             }
             ExpressiveEnter(2) {
                 Column {
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        tr("開始", lang),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveHomeEntryCard(
                         icon = Icons.Filled.QrCodeScanner,
                         title = tr("識別QR", lang),
                         subtitle = tr("相機掃描、相冊導入", lang),
-                        onClick = onScan
+                        onClick = onScan,
+                        shape = homeGroupTopShape()
                     )
                 }
             }
             ExpressiveEnter(3) {
                 Column {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveClipboardEntry(
                         kind = clipboardKind,
                         onClick = onClipboardTap
@@ -631,19 +669,21 @@ private fun ExpressiveHomeLayout(
             }
             ExpressiveEnter(4) {
                 Column {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveHomeEntryCard(
                         icon = Icons.Filled.QrCode2,
                         title = tr("製作QR", lang),
                         subtitle = tr("文字、網址、WiFi、名片", lang),
-                        onClick = onCreate
+                        onClick = onCreate,
+                        shape = MaterialTheme.shapes.small
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveHomeEntryCard(
                         icon = Icons.Filled.Apps,
                         title = tr("更多功能", lang),
                         subtitle = tr("歷史記錄、主題、設置、關於", lang),
-                        onClick = onMore
+                        onClick = onMore,
+                        shape = homeGroupBottomShape()
                     )
                 }
             }
@@ -657,7 +697,7 @@ private fun ExpressiveHomeLayout(
             }
             ExpressiveEnter(6) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         tr("開源軟件 · 本地識別 · 不收集任何數據", lang),
                         style = MaterialTheme.typography.bodySmall,
@@ -675,13 +715,19 @@ private fun ExpressiveHomeLayout(
  * Expressive version of the home entry card: same content and
  * order as the classic card, but with the expressive extra-large
  * shape token, emphasised title type and a 0.97 press scale.
+ * Since v1.0.313 the card takes its shape from the entry group:
+ * the group's first row keeps the extraLarge top corners and
+ * small bottom corners, middle rows go all small, the last row
+ * keeps the extraLarge bottom corners — the default (a lone
+ * card) is extraLarge all round.
  */
 @Composable
 private fun ExpressiveHomeEntryCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    shape: Shape = MaterialTheme.shapes.extraLarge
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -696,7 +742,7 @@ private fun ExpressiveHomeEntryCard(
             scaleX = pressScale
             scaleY = pressScale
         },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -739,7 +785,13 @@ private fun ExpressiveHomeEntryCard(
  * Expressive version of the clipboard strip: same three states
  * and the same tap routing as the classic strip, but the row
  * cross-fades between states with AnimatedContent instead of
- * swapping silently.
+ * swapping silently. Since v1.0.313 the strip is no longer a bare
+ * floating line: it sits in a slim surfaceContainerLow card (all
+ * small corners — it is a middle row of the home entry group),
+ * so it reads as part of the group instead of a stray line. The
+ * row itself is unchanged: centred icon + text, 48dp minimum
+ * touch height, greyed out and untappable when the clipboard
+ * holds neither an image nor text.
  */
 @Composable
 private fun ExpressiveClipboardEntry(
@@ -747,6 +799,13 @@ private fun ExpressiveClipboardEntry(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
     AnimatedContent(
         targetState = kind,
         label = "clipboardKind"
@@ -784,6 +843,7 @@ private fun ExpressiveClipboardEntry(
                 color = MaterialTheme.colorScheme.primary
             )
         }
+    }
     }
 }
 
