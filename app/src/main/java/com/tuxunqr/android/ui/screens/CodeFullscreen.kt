@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -129,9 +130,18 @@ fun CodeFullscreenDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
                         translationY = offset.y
                     }
             )
+            // Scrim disc behind the close button (v1.0.322):
+            // the white icon sits over the image's white top-right
+            // corner (image padding 24dp, button 48dp from 12dp),
+            // so a bare icon is nearly invisible. The black disc
+            // shows on the white code and hides on the black
+            // background, leaving only the white icon — readable
+            // on both. Same scrim language as the pick layer's
+            // hint chip and the .321 scan page's floating controls.
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape)
             ) {
                 Icon(
                     Icons.Filled.Close,
@@ -139,15 +149,26 @@ fun CodeFullscreenDialog(bitmap: Bitmap, onDismiss: () -> Unit) {
                     tint = Color.White
                 )
             }
+            // Scrim chip under the hint (v1.0.322): bare white
+            // text overlapped the image's white bottom margin
+            // (image bottom edge 24dp up, text top ~8dp into it)
+            // and went unreadable. Same chip as the pick layer's
+            // hint — Black 0.55 + shapes.small, 10dp / 4dp inner
+            // padding, labelMedium; no fillMaxWidth, so the chip
+            // wraps the text instead of stretching full width.
             Text(
                 tr("雙指捏合縮放，拖動查看，雙擊恢復", lang),
                 color = Color.White,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
                     .padding(16.dp)
+                    .background(
+                        Color.Black.copy(alpha = 0.55f),
+                        MaterialTheme.shapes.small
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
     }

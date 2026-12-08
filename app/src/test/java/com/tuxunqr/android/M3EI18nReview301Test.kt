@@ -30,7 +30,7 @@ import org.junit.Test
  * missing-line set against remote .300, the sweep counts) live
  * in hidden/i18n301_audit.py.
  *
- * Layout round (.321): exact pin (1389), closing version.
+ * Layout round (.322): >= guard (1393), non-closing version.
  */
 class M3EI18nReview301Test {
 
@@ -42,16 +42,16 @@ class M3EI18nReview301Test {
 
     @Test
     fun changelog302Continuous() {
-        assertEquals(322, Changelog.ENTRIES.size)
-        assertEquals("1.0.321", Changelog.ENTRIES.first().version)
+        assertEquals(323, Changelog.ENTRIES.size)
+        assertEquals("1.0.322", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.321, no gaps.
+        // v1.0.0 through v1.0.322, no gaps.
         assertEquals(
-            (0..321).map { "1.0.$it" }.toSet(),
+            (0..322).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.320", Changelog.previous().first().version)
-        assertEquals(321, Changelog.previous().size)
+        assertEquals("1.0.321", Changelog.previous().first().version)
+        assertEquals(322, Changelog.previous().size)
     }
 
     @Test
@@ -59,8 +59,8 @@ class M3EI18nReview301Test {
         // 1305 (v1.0.300) + 4 new v1.0.301 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.321): exact pin (1389), closing version.
-        assertEquals(1389, AppStrings.TABLE.size)
+        // Layout round (.322): >= guard (1393), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1393)
     }
 
     @Test

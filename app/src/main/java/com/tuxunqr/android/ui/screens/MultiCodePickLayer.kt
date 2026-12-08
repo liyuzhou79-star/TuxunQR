@@ -163,7 +163,18 @@ fun MultiCodePickLayer(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
+            // Scrim behind the cancel button (v1.0.322): a
+            // bare white TextButton vanishes over a bright photo,
+            // while the hint chip directly above it already
+            // carries the Black 0.55 scrim. Same chip, same rank.
+            TextButton(
+                onClick = onCancel,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.background(
+                    Color.Black.copy(alpha = 0.55f),
+                    MaterialTheme.shapes.small
+                )
+            ) {
                 Text(tr("取消", lang), color = Color.White)
             }
         }
