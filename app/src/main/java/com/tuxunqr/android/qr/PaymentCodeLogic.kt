@@ -16,8 +16,8 @@ import com.tuxunqr.android.data.LanguageLogic
  *    codes (fkx…) and merchant payment links live on that host.
  *  - UnionPay （云闪付）: a strict EMVCo merchant-presented payload —
  *    full TLV walk, CRC-16/CCITT-FALSE verified, no repeated
- *    top-level id — carrying a UnionPay merchant account template
- *    (ids 15/16 are EMVCo's UnionPay range), or a 26..51 template
+ *    top-level id — carrying a non-empty UnionPay merchant
+ *    account template (ids 15/16 are EMVCo's UnionPay range), or a 26..51 template
  *    whose global identifier starts with the UnionPay AID
  *    A000000333 together with country code CN.
  *
@@ -129,7 +129,12 @@ object PaymentCodeLogic {
         if (crc16Ccitt(text.dropLast(4)) != expected) return false
         val byId = HashMap<String, String>()
         for (f in fields) byId[f.id] = f.value
-        if (byId.containsKey("15") || byId.containsKey("16")) return true
+        // An empty merchant-account template carries no account:
+        // ids 15/16 with a zero-length value (length 00) and a
+        // valid CRC used to count as UnionPay (v1.0.307). Only a
+        // non-empty template claims membership — the 26..51 path
+        // below already rejects an empty template the same way.
+        if (!byId["15"].isNullOrEmpty() || !byId["16"].isNullOrEmpty()) return true
         if (byId["58"] != "CN") return false
         return fields.any { f ->
             val n = f.id.toIntOrNull() ?: -1

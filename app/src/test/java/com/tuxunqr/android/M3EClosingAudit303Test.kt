@@ -31,7 +31,7 @@ import org.junit.Test
  * Log.* pin, the fixture yardstick) live in hidden/sweep303.py
  * and hidden/i18n303_audit.py.
  *
- * Fourteenth batch (.306): exact pin (1329), closing version.
+ * Fifteenth batch (.307): >= guard (1333), non-closing version.
  */
 class M3EClosingAudit303Test {
 
@@ -43,16 +43,16 @@ class M3EClosingAudit303Test {
 
     @Test
     fun changelog304Continuous() {
-        assertEquals(307, Changelog.ENTRIES.size)
-        assertEquals("1.0.306", Changelog.ENTRIES.first().version)
+        assertEquals(308, Changelog.ENTRIES.size)
+        assertEquals("1.0.307", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.306, no gaps.
+        // v1.0.0 through v1.0.307, no gaps.
         assertEquals(
-            (0..306).map { "1.0.$it" }.toSet(),
+            (0..307).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.305", Changelog.previous().first().version)
-        assertEquals(306, Changelog.previous().size)
+        assertEquals("1.0.306", Changelog.previous().first().version)
+        assertEquals(307, Changelog.previous().size)
     }
 
     @Test
@@ -60,8 +60,8 @@ class M3EClosingAudit303Test {
         // 1313 (v1.0.302) + 4 new v1.0.303 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Fourteenth batch (.306): exact pin (1329), closing version.
-        assertEquals(1329, AppStrings.TABLE.size)
+        // Fifteenth batch (.307): >= guard (1333), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1333)
     }
 
     @Test

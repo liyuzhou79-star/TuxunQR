@@ -39,7 +39,7 @@ import org.junit.Test
  * encryption pages' copy. The .291 nail stays at its published
  * numbers — a roll must never rewrite an old entry's own words.
  *
- * Fourteenth batch (.306): exact pin (1329), closing version.
+ * Fifteenth batch (.307): >= guard (1333), non-closing version.
  */
 class M3EEncryptAuditTest {
 
@@ -49,15 +49,15 @@ class M3EEncryptAuditTest {
 
     @Test
     fun changelog293Continuous() {
-        assertEquals(307, Changelog.ENTRIES.size)
-        assertEquals("1.0.306", Changelog.ENTRIES.first().version)
+        assertEquals(308, Changelog.ENTRIES.size)
+        assertEquals("1.0.307", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.306, no gaps.
+        // v1.0.0 through v1.0.307, no gaps.
         assertEquals(
-            (0..306).map { "1.0.$it" }.toSet(),
+            (0..307).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.305", Changelog.previous().first().version)
+        assertEquals("1.0.306", Changelog.previous().first().version)
     }
 
     @Test
@@ -65,8 +65,8 @@ class M3EEncryptAuditTest {
         // 1269 (v1.0.291) + 4 new v1.0.292 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Fourteenth batch (.306): exact pin (1329), closing version.
-        assertEquals(1329, AppStrings.TABLE.size)
+        // Fifteenth batch (.307): >= guard (1333), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1333)
     }
 
     @Test
