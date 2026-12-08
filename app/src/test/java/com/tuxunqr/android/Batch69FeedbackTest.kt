@@ -88,14 +88,14 @@ class Batch69FeedbackTest {
 
     @Test
     fun changelog218Continuous() {
-        assertEquals(315, Changelog.ENTRIES.size)
-        assertEquals("1.0.314", Changelog.ENTRIES.first().version)
+        assertEquals(316, Changelog.ENTRIES.size)
+        assertEquals("1.0.315", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
         assertEquals(
-            (0..314).map { "1.0.$it" }.toSet(),
+            (0..315).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.313", Changelog.previous().first().version)
+        assertEquals("1.0.314", Changelog.previous().first().version)
     }
 
     @Test
@@ -103,7 +103,7 @@ class Batch69FeedbackTest {
         // 937 (v1.0.210) + 4 new v1.0.211 changelog lines + 1 new section title key. The
         // fifth line (signature) and the "掃描" section title
         // reuse keys that are already in the table.
-        assertTrue(AppStrings.TABLE.size >= 1361)
+        assertEquals(1365, AppStrings.TABLE.size)
     }
 
     @Test

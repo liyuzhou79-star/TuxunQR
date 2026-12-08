@@ -249,15 +249,15 @@ class Batch82EngineMilestoneTest {
 
     @Test
     fun changelog250Continuous() {
-        assertEquals(315, Changelog.ENTRIES.size)
-        assertEquals("1.0.314", Changelog.ENTRIES.first().version)
+        assertEquals(316, Changelog.ENTRIES.size)
+        assertEquals("1.0.315", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.314, no gaps.
+        // v1.0.0 through v1.0.315, no gaps.
         assertEquals(
-            (0..314).map { "1.0.$it" }.toSet(),
+            (0..315).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.313", Changelog.previous().first().version)
+        assertEquals("1.0.314", Changelog.previous().first().version)
     }
 
     @Test
@@ -265,7 +265,7 @@ class Batch82EngineMilestoneTest {
         // 1091 (v1.0.248) + 4 new v1.0.249 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        assertTrue(AppStrings.TABLE.size >= 1361)
+        assertEquals(1365, AppStrings.TABLE.size)
     }
 
     @Test

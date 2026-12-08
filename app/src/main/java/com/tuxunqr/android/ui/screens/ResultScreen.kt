@@ -1137,7 +1137,13 @@ fun ResultScreen(
                         .padding(20.dp)
                 ) {
                     ExpressiveResultEnter(0) {
-                    AssistChip(
+                    Column {
+                        Text(
+                            typeLabel,
+                            style = MaterialTheme.typography.titleLargeEmphasized
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        AssistChip(
                             onClick = { },
                             // Display-only badge (never an action): strip the
                             // button semantics so a screen reader reads it as
@@ -1147,6 +1153,7 @@ fun ResultScreen(
                             },
                             label = { Text("$typeLabel · $formatLabel") }
                         )
+                    }
                     }
                     Spacer(Modifier.height(16.dp))
 
@@ -1314,6 +1321,18 @@ fun ResultScreen(
                         Spacer(Modifier.height(16.dp))
                     }
 
+                    // Content group (v1.0.315): the GS1 card and the
+                    // content card read as one group under the reused
+                    // "內容" title (4dp to the first card, 4dp seam
+                    // between the two cards); the title sits outside
+                    // the stagger blocks, like the scan-info and
+                    // line-copy titles below.
+                    Text(
+                        tr("內容", lang),
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
                     if (gs1Place != null || gs1Special != null || gs1Check != null) {
                         ExpressiveResultEnter(3) {
                         InfoCard(expressive = true,
@@ -1324,7 +1343,7 @@ fun ResultScreen(
                                 )
                             )
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(4.dp))
                     }
 
                     ExpressiveResultEnter(4) {
@@ -1419,7 +1438,7 @@ fun ResultScreen(
                                 // later card covers the earlier one.
                                 val urlLines =
                                     com.tuxunqr.android.qr.UrlParts.cardLines(content.url, lang)
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     RawTextCard(content.raw, expressive = true)
                                     if (urlLines != null) {
                                         InfoCard(expressive = true, lines = urlLines)
@@ -1441,9 +1460,9 @@ fun ResultScreen(
                     val scanInfoLines = com.tuxunqr.android.qr.ScanInfoLogic
                         .displayLines(effectiveFormat, metadata, lang)
                     if (scanInfoLines.isNotEmpty()) {
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text(tr("掃描資訊", lang), style = MaterialTheme.typography.titleMediumEmphasized)
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(4.dp))
                         ExpressiveResultEnter(5) {
                         InfoCard(expressive = true, lines = scanInfoLines)
                         }
@@ -1458,7 +1477,7 @@ fun ResultScreen(
                                 com.tuxunqr.android.qr.LineCopyLogic.linesOf(content.raw)
                             val overflow =
                                 com.tuxunqr.android.qr.LineCopyLogic.overflowCount(content.raw)
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(16.dp))
                             Text(tr("分行複製", lang), style = MaterialTheme.typography.titleMediumEmphasized)
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -1531,7 +1550,7 @@ fun ResultScreen(
                     // neither means no card at all. Both render bare
                     // inside it, divided by a hairline.
                     if (pinned != null || note != null) {
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(16.dp))
                         ExpressiveResultEnter(7) {
                         Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1594,7 +1613,7 @@ fun ResultScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     // Primary action per type
                     ExpressiveResultEnter(8) {
@@ -1665,7 +1684,7 @@ fun ResultScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(4.dp))
                     // Secondary actions as an icon grid (v1.0.102): the
                     // wall of identical full-width capsules became small
                     // tiles — icon over label — so the primary action
@@ -1874,9 +1893,39 @@ fun ResultScreen(
                     }
                     ExpressiveResultEnter(10) {
                     if (showRecreate && recreateBitmap != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // Recreated-code hero (v1.0.315): the doubled
+                            // top gap is gone — the old first-child
+                            // Spacer(12.dp) stacked with this Column's
+                            // spacedBy(12.dp) for 24dp against the
+                            // classic page's single 12dp. The leading
+                            // 12dp is now one Spacer in a plain Column
+                            // (no spacedBy to stack with), the section
+                            // gains a small "生成同款碼" group title
+                            // (4dp to the hero card), and the code sits
+                            // in a hero card (surfaceContainerLow,
+                            // extraLarge, 16dp padding) instead of
+                            // floating bare in the column.
+                            Column {
                                 Spacer(Modifier.height(12.dp))
-                                ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
+                                Text(
+                                    tr("生成同款碼", lang),
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                ) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        ZoomableCodeCard(bitmap = recreateBitmap, wide = recreateWide)
+                                    }
+                                }
                                 if (com.tuxunqr.android.qr.ImageSizeLogic
                                         .isOneDimensional(recreateFormat)
                                 ) {
@@ -1984,10 +2033,11 @@ fun ResultScreen(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) { Text(tr("打印同款碼", lang)) }
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
                 if (confirmHttpOpen && content is ScanContent.Url) {
                     val host = com.tuxunqr.android.qr.UrlParts

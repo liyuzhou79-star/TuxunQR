@@ -30,7 +30,7 @@ import org.junit.Test
  * DataBar logs, the cadence constants, the texture probes) live
  * in hidden/i18n300_audit.py.
  *
- * Layout round (.314): >= guard (1361), non-closing version.
+ * Layout round (.315): exact pin (1365), closing version.
  */
 class M3EClosingAudit300Test {
 
@@ -42,16 +42,16 @@ class M3EClosingAudit300Test {
 
     @Test
     fun changelog301Continuous() {
-        assertEquals(315, Changelog.ENTRIES.size)
-        assertEquals("1.0.314", Changelog.ENTRIES.first().version)
+        assertEquals(316, Changelog.ENTRIES.size)
+        assertEquals("1.0.315", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.314, no gaps.
+        // v1.0.0 through v1.0.315, no gaps.
         assertEquals(
-            (0..314).map { "1.0.$it" }.toSet(),
+            (0..315).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.313", Changelog.previous().first().version)
-        assertEquals(314, Changelog.previous().size)
+        assertEquals("1.0.314", Changelog.previous().first().version)
+        assertEquals(315, Changelog.previous().size)
     }
 
     @Test
@@ -59,8 +59,8 @@ class M3EClosingAudit300Test {
         // 1301 (v1.0.299) + 4 new v1.0.300 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.314): >= guard (1361), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1361)
+        // Layout round (.315): exact pin (1365), closing version.
+        assertEquals(1365, AppStrings.TABLE.size)
     }
 
     @Test
