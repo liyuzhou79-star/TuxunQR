@@ -62,11 +62,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.SettingsRowCard
+import com.tuxunqr.android.ui.components.settingsGroupBottomShape
+import com.tuxunqr.android.ui.components.settingsGroupTopShape
 import kotlinx.coroutines.launch
 
 /**
@@ -139,28 +143,28 @@ fun SettingsScreen(
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
                 ) {
                     ExpressiveSettingsEnter(0) {
-                        GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup, expressive = true)
+                        GroupEntry(Icons.Filled.QrCodeScanner, tr("掃描", lang), tr("震動、提示音、反色識別、掃描習慣", lang), onScanGroup, expressive = true, shape = settingsGroupTopShape())
                     }
                     ExpressiveSettingsEnter(1) {
-                        GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup, expressive = true)
+                        GroupEntry(Icons.Filled.QrCode2, tr("製作", lang), tr("生成 QR 碼時的預設", lang), onCreateGroup, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveSettingsEnter(2) {
-                        GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup, expressive = true)
+                        GroupEntry(Icons.Filled.Tune, tr("通用", lang), tr("打開 App 時先到哪一頁", lang), onGeneralGroup, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveSettingsEnter(3) {
-                        GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes, expressive = true)
+                        GroupEntry(Icons.Filled.Palette, tr("外觀", lang), tr("主題，當前：%s", lang).format(themeLabel), onThemes, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveSettingsEnter(4) {
-                        GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup, expressive = true)
+                        GroupEntry(Icons.Filled.History, tr("數據", lang), tr("歷史記錄、備份、導出、清空", lang), onDataGroup, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveSettingsEnter(5) {
-                        GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions, expressive = true)
+                        GroupEntry(Icons.Filled.Lock, tr("權限", lang), tr("逐項看授權狀態", lang), onPermissions, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveSettingsEnter(6) {
-                        GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true)
+                        GroupEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true, shape = settingsGroupBottomShape())
                     }
                 }
             }
@@ -308,7 +312,8 @@ private fun GroupEntry(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    expressive: Boolean = false
+    expressive: Boolean = false,
+    shape: Shape? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Card(
@@ -317,7 +322,7 @@ private fun GroupEntry(
             onClick()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        shape = shape ?: if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -499,7 +504,7 @@ fun SettingsScanScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressiveScanEnter(0) {
                         SwitchRow(
@@ -510,9 +515,11 @@ fun SettingsScanScreen(
                                 vibrate = it
                                 settings.vibrateOnScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = settingsGroupTopShape()
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanEnter(1) {
                         SwitchRow(
                             title = tr("掃描成功提示音", lang),
@@ -522,9 +529,11 @@ fun SettingsScanScreen(
                                 sound = it
                                 settings.soundOnScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanEnter(2) {
                         SwitchRow(
                             title = tr("反色碼識別", lang),
@@ -534,9 +543,11 @@ fun SettingsScanScreen(
                                 invert = it
                                 settings.invertScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanEnter(3) {
                         SwitchRow(
                             title = tr("暗光自動開手電筒", lang),
@@ -546,9 +557,11 @@ fun SettingsScanScreen(
                                 autoTorch = it
                                 settings.autoTorchOnLowLight = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanEnter(4) {
                         SwitchRow(
                             title = tr("掃描時保持屏幕常亮", lang),
@@ -558,9 +571,11 @@ fun SettingsScanScreen(
                                 keepScreenOn = it
                                 settings.keepScreenOnScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanEnter(5) {
                         SwitchRow(
                             title = tr("節能掃描", lang),
@@ -570,73 +585,84 @@ fun SettingsScanScreen(
                                 powerSave = it
                                 settings.powerSaveScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = settingsGroupBottomShape()
                         )
                     }
+                    Spacer(Modifier.height(16.dp))
                     ExpressiveScanEnter(6) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 tr("取景框大小", lang),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                             com.tuxunqr.android.qr.ViewfinderLogic.STEPS.forEach { step ->
-                                ListItem(
-                                    headlineContent = {
-                                        Text(tr("取景框 · ", lang) + com.tuxunqr.android.qr.ViewfinderLogic.label(step, lang))
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            when (step) {
-                                                com.tuxunqr.android.qr.ViewfinderLogic.SMALL ->
-                                                    tr("框更小，近距離掃小碼更順手", lang)
-                                                com.tuxunqr.android.qr.ViewfinderLogic.LARGE ->
-                                                    tr("框更大，大碼和遠一點的碼更好對準", lang)
-                                                else -> tr("不大不小，平時用這個就好", lang)
-                                            }
-                                        )
-                                    },
-                                    leadingContent = {
-                                        // Accessibility (v1.0.243): same unnamed-radio
-                                        // gap as the export dialog — the button's own
-                                        // onClick kept it outside the row's merged
-                                        // semantics. The row now carries
-                                        // selectable(Role.RadioButton); the button is
-                                        // click-less, so one stop reads the option
-                                        // name plus "radio button, selected".
-                                        RadioButton(
+                                val rowShape = when (step) {
+                                    com.tuxunqr.android.qr.ViewfinderLogic.SMALL -> settingsGroupTopShape()
+                                    com.tuxunqr.android.qr.ViewfinderLogic.LARGE -> settingsGroupBottomShape()
+                                    else -> MaterialTheme.shapes.small
+                                }
+                                SettingsRowCard(rowShape) {
+                                    ListItem(
+                                        headlineContent = {
+                                            Text(tr("取景框 · ", lang) + com.tuxunqr.android.qr.ViewfinderLogic.label(step, lang))
+                                        },
+                                        supportingContent = {
+                                            Text(
+                                                when (step) {
+                                                    com.tuxunqr.android.qr.ViewfinderLogic.SMALL ->
+                                                        tr("框更小，近距離掃小碼更順手", lang)
+                                                    com.tuxunqr.android.qr.ViewfinderLogic.LARGE ->
+                                                        tr("框更大，大碼和遠一點的碼更好對準", lang)
+                                                    else -> tr("不大不小，平時用這個就好", lang)
+                                                }
+                                            )
+                                        },
+                                        leadingContent = {
+                                            // Accessibility (v1.0.243): same unnamed-radio
+                                            // gap as the export dialog — the button's own
+                                            // onClick kept it outside the row's merged
+                                            // semantics. The row now carries
+                                            // selectable(Role.RadioButton); the button is
+                                            // click-less, so one stop reads the option
+                                            // name plus "radio button, selected".
+                                            RadioButton(
+                                                selected = viewfinder == step,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = viewfinder == step,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = viewfinder == step,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        viewfinder = step
-                                        settings.viewfinderSize = step
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            viewfinder = step
+                                            settings.viewfinderSize = step
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
                     ExpressiveScanEnter(7) {
-                        ListItem(
-                            headlineContent = { Text(tr("掃描習慣", lang)) },
-                            supportingContent = { Text(tr("自動複製、自動打開網址、支付碼自動打開、連續掃描保存與去重", lang)) },
-                            leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
-                            trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-                            },
-                            modifier = Modifier.clickable {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                onHabits()
-                            }
-                        )
+                        SettingsRowCard(MaterialTheme.shapes.extraLarge) {
+                            ListItem(
+                                headlineContent = { Text(tr("掃描習慣", lang)) },
+                                supportingContent = { Text(tr("自動複製、自動打開網址、支付碼自動打開、連續掃描保存與去重", lang)) },
+                                leadingContent = { Icon(Icons.Filled.Tune, contentDescription = null) },
+                                trailingContent = {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                                },
+                                modifier = Modifier.clickable {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    onHabits()
+                                }
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -735,7 +761,7 @@ fun SettingsScanHabitsScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressiveScanHabitsEnter(0) {
                         SwitchRow(
@@ -746,9 +772,11 @@ fun SettingsScanHabitsScreen(
                                 autoCopy = it
                                 settings.autoCopyOnScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = settingsGroupTopShape()
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanHabitsEnter(1) {
                         SwitchRow(
                             title = tr("掃到網址自動打開", lang),
@@ -758,9 +786,11 @@ fun SettingsScanHabitsScreen(
                                 autoOpen = it
                                 settings.autoOpenUrlOnScan = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanHabitsEnter(2) {
                         SwitchRow(
                             title = tr("掃到支付碼自動打開", lang),
@@ -770,9 +800,11 @@ fun SettingsScanHabitsScreen(
                                 autoOpenPayment = it
                                 settings.autoOpenPaymentCode = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanHabitsEnter(3) {
                         SwitchRow(
                             title = tr("連續模式自動保存", lang),
@@ -782,9 +814,11 @@ fun SettingsScanHabitsScreen(
                                 contSave = it
                                 settings.continuousAutoSave = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = MaterialTheme.shapes.small
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveScanHabitsEnter(4) {
                         SwitchRow(
                             title = tr("同一條碼只記一次", lang),
@@ -794,10 +828,11 @@ fun SettingsScanHabitsScreen(
                                 dedupeOnce = it
                                 settings.continuousDedupeOnce = it
                             },
-                            expressive = true
+                            expressive = true,
+                            shape = settingsGroupBottomShape()
                         )
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -892,7 +927,7 @@ fun SettingsCreateScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressiveCreateEnter(0) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -900,53 +935,58 @@ fun SettingsCreateScreen(
                                 tr("預設糾錯等級", lang),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                             Text(
                                 tr("製作 QR 碼時默認用這個等級，製作頁裡也能臨時改。等級越高越耐遮擋，碼也越密。", lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     ExpressiveCreateEnter(1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("L", "M", "Q", "H").forEach { level ->
-                                ListItem(
-                                    headlineContent = { Text(tr("等級 %s", lang).format(level)) },
-                                    supportingContent = {
-                                        Text(
-                                            when (level) {
-                                                "L" -> tr("約能修復 7% 損壞，碼最疏", lang)
-                                                "M" -> tr("約能修復 15% 損壞，常用默認", lang)
-                                                "Q" -> tr("約能修復 25% 損壞", lang)
-                                                else -> tr("約能修復 30% 損壞，碼最密", lang)
-                                            }
-                                        )
-                                    },
-                                    leadingContent = {
-                                        // Accessibility (v1.0.243): radio-row fix,
-                                        // same as the viewfinder rows above.
-                                        RadioButton(
+                                val rowShape = when (level) {
+                                    "L" -> settingsGroupTopShape()
+                                    "H" -> settingsGroupBottomShape()
+                                    else -> MaterialTheme.shapes.small
+                                }
+                                SettingsRowCard(rowShape) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("等級 %s", lang).format(level)) },
+                                        supportingContent = {
+                                            Text(
+                                                when (level) {
+                                                    "L" -> tr("約能修復 7% 損壞，碼最疏", lang)
+                                                    "M" -> tr("約能修復 15% 損壞，常用默認", lang)
+                                                    "Q" -> tr("約能修復 25% 損壞", lang)
+                                                    else -> tr("約能修復 30% 損壞，碼最密", lang)
+                                                }
+                                            )
+                                        },
+                                        leadingContent = {
+                                            // Accessibility (v1.0.243): radio-row fix,
+                                            // same as the viewfinder rows above.
+                                            RadioButton(
+                                                selected = ecLevel == level,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = ecLevel == level,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = ecLevel == level,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        ecLevel = level
-                                        settings.defaultEcLevel = level
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            ecLevel = level
+                                            settings.defaultEcLevel = level
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -1116,7 +1156,7 @@ fun SettingsGeneralScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressiveGeneralEnter(0) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1124,56 +1164,56 @@ fun SettingsGeneralScreen(
                                 tr("打開 App 時", lang),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                             Text(
                                 tr("下次打開 TuxunQR 先到哪一頁。第一次使用時的主題和權限步驟還是會先走完。", lang),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     ExpressiveGeneralEnter(1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(
                                 com.tuxunqr.android.data.StartDestinationLogic.HOME to
                                     (tr("主頁", lang) to tr("先到主頁", lang)),
                                 com.tuxunqr.android.data.StartDestinationLogic.SCAN to
                                     (tr("直接掃描", lang) to tr("打開就進掃描頁", lang))
                             ).forEach { (value, texts) ->
-                                ListItem(
-                                    headlineContent = { Text(texts.first) },
-                                    supportingContent = { Text(texts.second) },
-                                    leadingContent = {
-                                        // Accessibility (v1.0.243): radio-row fix,
-                                        // same as the viewfinder rows above.
-                                        RadioButton(
+                                val rowShape = if (value == com.tuxunqr.android.data.StartDestinationLogic.HOME) settingsGroupTopShape() else settingsGroupBottomShape()
+                                SettingsRowCard(rowShape) {
+                                    ListItem(
+                                        headlineContent = { Text(texts.first) },
+                                        supportingContent = { Text(texts.second) },
+                                        leadingContent = {
+                                            // Accessibility (v1.0.243): radio-row fix,
+                                            // same as the viewfinder rows above.
+                                            RadioButton(
+                                                selected = startDestination == value,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = startDestination == value,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = startDestination == value,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        startDestination = value
-                                        settings.startDestination = value
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            startDestination = value
+                                            settings.startDestination = value
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                     ExpressiveGeneralEnter(2) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 com.tuxunqr.android.data.tr("語言", lang),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                             Text(
                                 com.tuxunqr.android.data.tr(
@@ -1182,7 +1222,6 @@ fun SettingsGeneralScreen(
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                             Text(
                                 com.tuxunqr.android.data.tr(
@@ -1191,19 +1230,23 @@ fun SettingsGeneralScreen(
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     ExpressiveGeneralEnter(3) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(
                                 com.tuxunqr.android.data.LanguageLogic.SYSTEM,
                                 com.tuxunqr.android.data.LanguageLogic.SIMPLIFIED,
                                 com.tuxunqr.android.data.LanguageLogic.TRADITIONAL,
                                 com.tuxunqr.android.data.LanguageLogic.ENGLISH
                             ).forEach { value ->
+                                val rowShape = when (value) {
+                                    com.tuxunqr.android.data.LanguageLogic.SYSTEM -> settingsGroupTopShape()
+                                    com.tuxunqr.android.data.LanguageLogic.ENGLISH -> settingsGroupBottomShape()
+                                    else -> MaterialTheme.shapes.small
+                                }
                                 val label = when (value) {
                                     com.tuxunqr.android.data.LanguageLogic.SIMPLIFIED ->
                                         tr("簡體中文", lang)
@@ -1213,33 +1256,35 @@ fun SettingsGeneralScreen(
                                         "English"
                                     else -> tr("跟隨系統", lang)
                                 }
-                                ListItem(
-                                    headlineContent = {
-                                        Text(
-                                            com.tuxunqr.android.data.tr(label, lang)
-                                        )
-                                    },
-                                    leadingContent = {
-                                        // Accessibility (v1.0.243): radio-row fix,
-                                        // same as the viewfinder rows above.
-                                        RadioButton(
+                                SettingsRowCard(rowShape) {
+                                    ListItem(
+                                        headlineContent = {
+                                            Text(
+                                                com.tuxunqr.android.data.tr(label, lang)
+                                            )
+                                        },
+                                        leadingContent = {
+                                            // Accessibility (v1.0.243): radio-row fix,
+                                            // same as the viewfinder rows above.
+                                            RadioButton(
+                                                selected = languageChoice == value,
+                                                onClick = null
+                                            )
+                                        },
+                                        modifier = Modifier.selectable(
                                             selected = languageChoice == value,
-                                            onClick = null
-                                        )
-                                    },
-                                    modifier = Modifier.selectable(
-                                        selected = languageChoice == value,
-                                        role = Role.RadioButton
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        languageChoice = value
-                                        onLanguageChange(value)
-                                    }
-                                )
+                                            role = Role.RadioButton
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            languageChoice = value
+                                            onLanguageChange(value)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -1506,196 +1551,227 @@ fun SettingsDataScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressiveDataEnter(0) {
                         Text(
                             tr("使用小結", lang),
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveDataEnter(1) {
                         // Derived on-device from the history itself (see
                         // UsageSummaryLogic); an empty history gets one
                         // guidance row instead of a card full of zeroes.
                         val summary = usageSummary
                         if (summary != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ListItem(
-                                    headlineContent = { Text(tr("累計掃描", lang)) },
-                                    supportingContent = { Text(tr("%s 條", lang).format(summary.scans)) },
-                                    leadingContent = {
-                                        Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
-                                    }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("累計製作", lang)) },
-                                    supportingContent = { Text(tr("%s 條", lang).format(summary.creates)) },
-                                    leadingContent = {
-                                        Icon(Icons.Filled.QrCode2, contentDescription = null)
-                                    }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("收藏", lang)) },
-                                    supportingContent = { Text(tr("%s 條", lang).format(summary.favorites)) },
-                                    leadingContent = {
-                                        Icon(Icons.Filled.Star, contentDescription = null)
-                                    }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("使用天數", lang)) },
-                                    supportingContent = { Text(tr("第 %s 天", lang).format(summary.daysUsed)) },
-                                    leadingContent = {
-                                        Icon(Icons.Filled.DateRange, contentDescription = null)
-                                    }
-                                )
-                                if (summary.topScanFormat != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SettingsRowCard(settingsGroupTopShape()) {
                                     ListItem(
-                                        headlineContent = { Text(tr("最常掃的格式", lang)) },
-                                        supportingContent = {
-                                            Text(
-                                                com.tuxunqr.android.qr.FormatNames
-                                                    .displayName(summary.topScanFormat, lang) +
-                                                    tr(" · %s 條", lang).format(summary.topScanFormatCount)
-                                            )
-                                        },
+                                        headlineContent = { Text(tr("累計掃描", lang)) },
+                                        supportingContent = { Text(tr("%s 條", lang).format(summary.scans)) },
                                         leadingContent = {
-                                            Icon(Icons.Filled.QrCode, contentDescription = null)
+                                            Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
                                         }
                                     )
                                 }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("累計製作", lang)) },
+                                        supportingContent = { Text(tr("%s 條", lang).format(summary.creates)) },
+                                        leadingContent = {
+                                            Icon(Icons.Filled.QrCode2, contentDescription = null)
+                                        }
+                                    )
+                                }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("收藏", lang)) },
+                                        supportingContent = { Text(tr("%s 條", lang).format(summary.favorites)) },
+                                        leadingContent = {
+                                            Icon(Icons.Filled.Star, contentDescription = null)
+                                        }
+                                    )
+                                }
+                                SettingsRowCard(if (summary.topScanFormat != null) MaterialTheme.shapes.small else settingsGroupBottomShape()) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("使用天數", lang)) },
+                                        supportingContent = { Text(tr("第 %s 天", lang).format(summary.daysUsed)) },
+                                        leadingContent = {
+                                            Icon(Icons.Filled.DateRange, contentDescription = null)
+                                        }
+                                    )
+                                }
+                                if (summary.topScanFormat != null) {
+                                    SettingsRowCard(settingsGroupBottomShape()) {
+                                        ListItem(
+                                            headlineContent = { Text(tr("最常掃的格式", lang)) },
+                                            supportingContent = {
+                                                Text(
+                                                    com.tuxunqr.android.qr.FormatNames
+                                                        .displayName(summary.topScanFormat, lang) +
+                                                        tr(" · %s 條", lang).format(summary.topScanFormatCount)
+                                                )
+                                            },
+                                            leadingContent = {
+                                                Icon(Icons.Filled.QrCode, contentDescription = null)
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         } else {
-                            ListItem(
-                                headlineContent = { Text(tr("還沒有記錄", lang)) },
-                                supportingContent = {
-                                    Text(tr("掃過或做過之後，這裡會統計你的使用情況", lang))
-                                },
-                                leadingContent = {
-                                    Icon(Icons.Filled.History, contentDescription = null)
-                                }
-                            )
+                            SettingsRowCard(MaterialTheme.shapes.extraLarge) {
+                                ListItem(
+                                    headlineContent = { Text(tr("還沒有記錄", lang)) },
+                                    supportingContent = {
+                                        Text(tr("掃過或做過之後，這裡會統計你的使用情況", lang))
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Filled.History, contentDescription = null)
+                                    }
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveDataEnter(2) {
                         Text(
                             tr("本機數據", lang),
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveDataEnter(3) {
                         val currentUsage = usage
                         if (currentUsage != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ListItem(
-                                    headlineContent = { Text(tr("歷史記錄", lang)) },
-                                    supportingContent = {
-                                        Text(
-                                            tr("%s 條 · ", lang).format(currentUsage.historyCount) +
-                                                com.tuxunqr.android.data.StorageLogic
-                                                    .formatBytes(currentUsage.historyBytes)
-                                        )
-                                    },
-                                    leadingContent = { Icon(Icons.Filled.History, contentDescription = null) }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("製作模板", lang)) },
-                                    supportingContent = { Text(tr("%s 個", lang).format(currentUsage.templateCount)) },
-                                    leadingContent = { Icon(Icons.Filled.QrCode2, contentDescription = null) }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("製作草稿", lang)) },
-                                    supportingContent = {
-                                        Text(
-                                            com.tuxunqr.android.data.StorageLogic
-                                                .formatBytes(currentUsage.draftBytes)
-                                        )
-                                    },
-                                    leadingContent = { Icon(Icons.Filled.EditNote, contentDescription = null) }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("分享緩存", lang)) },
-                                    supportingContent = {
-                                        Text(
-                                            com.tuxunqr.android.data.StorageLogic
-                                                .formatBytes(currentUsage.shareCacheBytes) +
-                                                tr("（分享圖片時留下的副本）", lang)
-                                        )
-                                    },
-                                    leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("合計", lang)) },
-                                    supportingContent = {
-                                        Text(
-                                            com.tuxunqr.android.data.StorageLogic
-                                                .formatBytes(currentUsage.totalBytes)
-                                        )
-                                    },
-                                    leadingContent = { Icon(Icons.Filled.Storage, contentDescription = null) }
-                                )
-                                ListItem(
-                                    headlineContent = { Text(tr("清理分享緩存", lang)) },
-                                    supportingContent = { Text(tr("只清分享留下的圖片副本，歷史、設置、模板都不動", lang)) },
-                                    leadingContent = {
-                                        Icon(Icons.Filled.CleaningServices, contentDescription = null)
-                                    },
-                                    modifier = Modifier.clickable(
-                                        enabled = currentUsage.shareCacheBytes > 0
-                                    ) {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        scope.launch {
-                                            val freed = kotlinx.coroutines.withContext(
-                                                kotlinx.coroutines.Dispatchers.IO
-                                            ) {
-                                                try {
-                                                    onClearShareCache()
-                                                } catch (e: Exception) {
-                                                    0L
-                                                }
-                                            }
-                                            refreshTick++
-                                            snackbar.showSnackbar(
-                                                tr("已清理分享緩存，騰出了 ", lang) +
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SettingsRowCard(settingsGroupTopShape()) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("歷史記錄", lang)) },
+                                        supportingContent = {
+                                            Text(
+                                                tr("%s 條 · ", lang).format(currentUsage.historyCount) +
                                                     com.tuxunqr.android.data.StorageLogic
-                                                        .formatBytes(freed)
+                                                        .formatBytes(currentUsage.historyBytes)
                                             )
+                                        },
+                                        leadingContent = { Icon(Icons.Filled.History, contentDescription = null) }
+                                    )
+                                }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("製作模板", lang)) },
+                                        supportingContent = { Text(tr("%s 個", lang).format(currentUsage.templateCount)) },
+                                        leadingContent = { Icon(Icons.Filled.QrCode2, contentDescription = null) }
+                                    )
+                                }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("製作草稿", lang)) },
+                                        supportingContent = {
+                                            Text(
+                                                com.tuxunqr.android.data.StorageLogic
+                                                    .formatBytes(currentUsage.draftBytes)
+                                            )
+                                        },
+                                        leadingContent = { Icon(Icons.Filled.EditNote, contentDescription = null) }
+                                    )
+                                }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("分享緩存", lang)) },
+                                        supportingContent = {
+                                            Text(
+                                                com.tuxunqr.android.data.StorageLogic
+                                                    .formatBytes(currentUsage.shareCacheBytes) +
+                                                    tr("（分享圖片時留下的副本）", lang)
+                                            )
+                                        },
+                                        leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) }
+                                    )
+                                }
+                                SettingsRowCard(MaterialTheme.shapes.small) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("合計", lang)) },
+                                        supportingContent = {
+                                            Text(
+                                                com.tuxunqr.android.data.StorageLogic
+                                                    .formatBytes(currentUsage.totalBytes)
+                                            )
+                                        },
+                                        leadingContent = { Icon(Icons.Filled.Storage, contentDescription = null) }
+                                    )
+                                }
+                                SettingsRowCard(settingsGroupBottomShape()) {
+                                    ListItem(
+                                        headlineContent = { Text(tr("清理分享緩存", lang)) },
+                                        supportingContent = { Text(tr("只清分享留下的圖片副本，歷史、設置、模板都不動", lang)) },
+                                        leadingContent = {
+                                            Icon(Icons.Filled.CleaningServices, contentDescription = null)
+                                        },
+                                        modifier = Modifier.clickable(
+                                            enabled = currentUsage.shareCacheBytes > 0
+                                        ) {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            scope.launch {
+                                                val freed = kotlinx.coroutines.withContext(
+                                                    kotlinx.coroutines.Dispatchers.IO
+                                                ) {
+                                                    try {
+                                                        onClearShareCache()
+                                                    } catch (e: Exception) {
+                                                        0L
+                                                    }
+                                                }
+                                                refreshTick++
+                                                snackbar.showSnackbar(
+                                                    tr("已清理分享緩存，騰出了 ", lang) +
+                                                        com.tuxunqr.android.data.StorageLogic
+                                                            .formatBytes(freed)
+                                                )
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
                     ExpressiveDataEnter(4) {
-                        ListItem(
-                            headlineContent = { Text(tr("歷史記錄", lang)) },
-                            supportingContent = { Text(tr("現在有 %s 條，備份、恢復、導出都在歷史頁裡", lang).format(historyCount)) },
-                            leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
-                            trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-                            },
-                            modifier = Modifier.clickable {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                onOpenHistory()
-                            }
-                        )
+                        SettingsRowCard(settingsGroupTopShape()) {
+                            ListItem(
+                                headlineContent = { Text(tr("歷史記錄", lang)) },
+                                supportingContent = { Text(tr("現在有 %s 條，備份、恢復、導出都在歷史頁裡", lang).format(historyCount)) },
+                                leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
+                                trailingContent = {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                                },
+                                modifier = Modifier.clickable {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    onOpenHistory()
+                                }
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(4.dp))
                     ExpressiveDataEnter(5) {
-                        ListItem(
-                            headlineContent = { Text(tr("清空歷史", lang)) },
-                            supportingContent = { Text(tr("把掃描和製作的記錄全刪掉，刪了找不回來", lang)) },
-                            leadingContent = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
-                            modifier = Modifier.clickable(enabled = historyCount > 0) {
-                                com.tuxunqr.android.util.Feedback.lightTap(context)
-                                confirmClear = true
-                            }
-                        )
+                        SettingsRowCard(settingsGroupBottomShape()) {
+                            ListItem(
+                                headlineContent = { Text(tr("清空歷史", lang)) },
+                                supportingContent = { Text(tr("把掃描和製作的記錄全刪掉，刪了找不回來", lang)) },
+                                leadingContent = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
+                                modifier = Modifier.clickable(enabled = historyCount > 0) {
+                                    com.tuxunqr.android.util.Feedback.lightTap(context)
+                                    confirmClear = true
+                                }
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
             if (confirmClear) {
@@ -1736,7 +1812,8 @@ private fun SwitchRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    expressive: Boolean = false
+    expressive: Boolean = false,
+    shape: Shape? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // The one switch row behind every settings toggle: the flip
@@ -1753,22 +1830,34 @@ private fun SwitchRow(
         com.tuxunqr.android.util.Feedback.lightTap(context)
         onCheckedChange(now)
     }
-    ListItem(
-        headlineContent = {
-            Text(
-                title,
-                style = if (expressive) MaterialTheme.typography.bodyLargeEmphasized
-                else MaterialTheme.typography.bodyLarge
+    // Group card (v1.0.317): the row itself stays a bare
+    // ListItem; the expressive layouts pass a position shape
+    // and the row gathers into its group card, the classic
+    // layouts pass nothing and keep the bare row.
+    @Composable
+    fun row() {
+        ListItem(
+            headlineContent = {
+                Text(
+                    title,
+                    style = if (expressive) MaterialTheme.typography.bodyLargeEmphasized
+                    else MaterialTheme.typography.bodyLarge
+                )
+            },
+            supportingContent = { Text(subtitle) },
+            trailingContent = {
+                Switch(checked = checked, onCheckedChange = null)
+            },
+            modifier = Modifier.toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = flip
             )
-        },
-        supportingContent = { Text(subtitle) },
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = null)
-        },
-        modifier = Modifier.toggleable(
-            value = checked,
-            role = Role.Switch,
-            onValueChange = flip
         )
-    )
+    }
+    if (expressive && shape != null) {
+        SettingsRowCard(shape) { row() }
+    } else {
+        row()
+    }
 }

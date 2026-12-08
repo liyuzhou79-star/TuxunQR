@@ -68,6 +68,9 @@ import com.tuxunqr.android.data.ThemeChoice
 import com.tuxunqr.android.ui.components.AppIconImage
 import com.tuxunqr.android.ui.components.BackTopBar
 import com.tuxunqr.android.ui.components.ThemeCard
+import com.tuxunqr.android.ui.components.SettingsRowCard
+import com.tuxunqr.android.ui.components.settingsGroupBottomShape
+import com.tuxunqr.android.ui.components.settingsGroupTopShape
 
 /** 更多功能: level-1 entries into history / settings / about. */
 @Composable
@@ -443,7 +446,7 @@ fun ThemesScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(4.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
                                     com.tuxunqr.android.data.AppearanceLogic.SYSTEM to
                                         (tr("跟隨系統", lang) to tr("跟著手機的深色模式走", lang)),
@@ -452,29 +455,36 @@ fun ThemesScreen(
                                     com.tuxunqr.android.data.AppearanceLogic.DARK to
                                         (tr("深色", lang) to tr("一直用深色", lang))
                                 ).forEach { (value, texts) ->
-                                    ListItem(
-                                        headlineContent = { Text(texts.first) },
-                                        supportingContent = { Text(texts.second) },
-                                        leadingContent = {
-                                            // Accessibility (v1.0.243): the button's own
-                                            // onClick kept it a separate unnamed node
-                                            // ("radio button, selected"); the row now
-                                            // carries selectable(Role.RadioButton) and
-                                            // the button is click-less, so one stop
-                                            // reads "label, radio button, selected".
-                                            RadioButton(
+                                    val rowShape = when (value) {
+                                        com.tuxunqr.android.data.AppearanceLogic.SYSTEM -> settingsGroupTopShape()
+                                        com.tuxunqr.android.data.AppearanceLogic.DARK -> settingsGroupBottomShape()
+                                        else -> MaterialTheme.shapes.small
+                                    }
+                                    SettingsRowCard(rowShape) {
+                                        ListItem(
+                                            headlineContent = { Text(texts.first) },
+                                            supportingContent = { Text(texts.second) },
+                                            leadingContent = {
+                                                // Accessibility (v1.0.243): the button's own
+                                                // onClick kept it a separate unnamed node
+                                                // ("radio button, selected"); the row now
+                                                // carries selectable(Role.RadioButton) and
+                                                // the button is click-less, so one stop
+                                                // reads "label, radio button, selected".
+                                                RadioButton(
+                                                    selected = appearanceMode == value,
+                                                    onClick = null
+                                                )
+                                            },
+                                            modifier = Modifier.selectable(
                                                 selected = appearanceMode == value,
-                                                onClick = null
-                                            )
-                                        },
-                                        modifier = Modifier.selectable(
-                                            selected = appearanceMode == value,
-                                            role = Role.RadioButton
-                                        ) {
-                                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                                            onAppearanceMode(value)
-                                        }
-                                    )
+                                                role = Role.RadioButton
+                                            ) {
+                                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                                onAppearanceMode(value)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -492,30 +502,33 @@ fun ThemesScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(Modifier.height(4.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
                                     com.tuxunqr.android.data.UiStyle.EXPRESSIVE to
                                         (tr("最新 M3E", lang) to tr("新版 expressive 首頁，大圓角、強調字階與活潑動效", lang)),
                                     com.tuxunqr.android.data.UiStyle.CLASSIC to
                                         (tr("經典 UI", lang) to tr("原來的首頁與配色，行為不變", lang))
                                 ).forEach { (value, texts) ->
-                                    ListItem(
-                                        headlineContent = { Text(texts.first) },
-                                        supportingContent = { Text(texts.second) },
-                                        leadingContent = {
-                                            RadioButton(
+                                    val rowShape = if (value == com.tuxunqr.android.data.UiStyle.EXPRESSIVE) settingsGroupTopShape() else settingsGroupBottomShape()
+                                    SettingsRowCard(rowShape) {
+                                        ListItem(
+                                            headlineContent = { Text(texts.first) },
+                                            supportingContent = { Text(texts.second) },
+                                            leadingContent = {
+                                                RadioButton(
+                                                    selected = uiStyle == value,
+                                                    onClick = null
+                                                )
+                                            },
+                                            modifier = Modifier.selectable(
                                                 selected = uiStyle == value,
-                                                onClick = null
-                                            )
-                                        },
-                                        modifier = Modifier.selectable(
-                                            selected = uiStyle == value,
-                                            role = Role.RadioButton
-                                        ) {
-                                            com.tuxunqr.android.util.Feedback.lightTap(context)
-                                            onUiStyle(value)
-                                        }
-                                    )
+                                                role = Role.RadioButton
+                                            ) {
+                                                com.tuxunqr.android.util.Feedback.lightTap(context)
+                                                onUiStyle(value)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

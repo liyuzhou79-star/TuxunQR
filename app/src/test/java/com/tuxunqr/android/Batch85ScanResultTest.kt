@@ -66,15 +66,15 @@ class Batch85ScanResultTest {
 
     @Test
     fun changelog258Continuous() {
-        assertEquals(317, Changelog.ENTRIES.size)
-        assertEquals("1.0.316", Changelog.ENTRIES.first().version)
+        assertEquals(318, Changelog.ENTRIES.size)
+        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.316, no gaps.
+        // v1.0.0 through v1.0.317, no gaps.
         assertEquals(
-            (0..316).map { "1.0.$it" }.toSet(),
+            (0..317).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.315", Changelog.previous().first().version)
+        assertEquals("1.0.316", Changelog.previous().first().version)
     }
 
     @Test
@@ -82,7 +82,7 @@ class Batch85ScanResultTest {
         // 1123 (v1.0.256) + 4 new v1.0.257 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertTrue(AppStrings.TABLE.size >= 1369)
+        assertTrue(AppStrings.TABLE.size >= 1373)
     }
 
     @Test

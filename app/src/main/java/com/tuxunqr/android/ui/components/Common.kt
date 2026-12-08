@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -212,6 +214,57 @@ fun ThemeCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * Position-aware corner shapes for a settings row group (v1.0.317,
+ * Beta sample, same language as the home group in .313): the group's
+ * outer corners stay extraLarge, the corners where two rows meet go
+ * small and flat, so the rows read as one connected group. Every
+ * corner size is taken from the shapes tokens — no hand-written dp
+ * corner anywhere. The middle rows use shapes.small as-is, a lone
+ * row uses shapes.extraLarge as-is.
+ */
+@Composable
+fun settingsGroupTopShape(): Shape = RoundedCornerShape(
+    topStart = MaterialTheme.shapes.extraLarge.topStart,
+    topEnd = MaterialTheme.shapes.extraLarge.topEnd,
+    bottomStart = MaterialTheme.shapes.small.bottomStart,
+    bottomEnd = MaterialTheme.shapes.small.bottomEnd
+)
+
+@Composable
+fun settingsGroupBottomShape(): Shape = RoundedCornerShape(
+    topStart = MaterialTheme.shapes.small.topStart,
+    topEnd = MaterialTheme.shapes.small.topEnd,
+    bottomStart = MaterialTheme.shapes.extraLarge.bottomStart,
+    bottomEnd = MaterialTheme.shapes.extraLarge.bottomEnd
+)
+
+/**
+ * The shared row container for the seven settings groups
+ * (v1.0.317): one surfaceContainerLow card around a bare settings
+ * row (a SwitchRow, a radio ListItem or a navigation ListItem).
+ * A container only — it carries no onClick of its own, so the
+ * row's own toggleable / selectable / clickable and its TalkBack
+ * semantics stay exactly where they were. The caller passes the
+ * position shape (top / small / bottom / extraLarge) so the rows
+ * of one group join up with 4dp seams and big outer corners.
+ */
+@Composable
+fun SettingsRowCard(
+    shape: Shape,
+    content: @Composable () -> Unit
+) {
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        content()
     }
 }
 

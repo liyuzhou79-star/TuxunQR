@@ -44,7 +44,7 @@ import org.junit.Test
  * its published numbers — a roll must never rewrite an old
  * entry's own words.
  *
- * Layout round (.316): >= guard (1369), non-closing version.
+ * Layout round (.317): >= guard (1373), non-closing version.
  */
 class M3EClipboardWidgetsAuditTest {
 
@@ -54,16 +54,16 @@ class M3EClipboardWidgetsAuditTest {
 
     @Test
     fun changelog295Continuous() {
-        assertEquals(317, Changelog.ENTRIES.size)
-        assertEquals("1.0.316", Changelog.ENTRIES.first().version)
+        assertEquals(318, Changelog.ENTRIES.size)
+        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.316, no gaps.
+        // v1.0.0 through v1.0.317, no gaps.
         assertEquals(
-            (0..316).map { "1.0.$it" }.toSet(),
+            (0..317).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.315", Changelog.previous().first().version)
-        assertEquals(316, Changelog.previous().size)
+        assertEquals("1.0.316", Changelog.previous().first().version)
+        assertEquals(317, Changelog.previous().size)
     }
 
     @Test
@@ -71,8 +71,8 @@ class M3EClipboardWidgetsAuditTest {
         // 1277 (v1.0.293) + 4 new v1.0.294 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.316): >= guard (1369), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1369)
+        // Layout round (.317): >= guard (1373), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1373)
     }
 
     @Test

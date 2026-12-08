@@ -33,7 +33,7 @@ import kotlin.math.abs
  * sizes, the BackHandlers, the collapse-proof enters) live in
  * hidden/sweep305.py and hidden/i18n305_audit.py.
  *
- * Layout round (.316): >= guard (1369), non-closing version.
+ * Layout round (.317): >= guard (1373), non-closing version.
  */
 class M3EBigImportPick305Test {
 
@@ -45,16 +45,16 @@ class M3EBigImportPick305Test {
 
     @Test
     fun changelog306Continuous() {
-        assertEquals(317, Changelog.ENTRIES.size)
-        assertEquals("1.0.316", Changelog.ENTRIES.first().version)
+        assertEquals(318, Changelog.ENTRIES.size)
+        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.316, no gaps.
+        // v1.0.0 through v1.0.317, no gaps.
         assertEquals(
-            (0..316).map { "1.0.$it" }.toSet(),
+            (0..317).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.315", Changelog.previous().first().version)
-        assertEquals(316, Changelog.previous().size)
+        assertEquals("1.0.316", Changelog.previous().first().version)
+        assertEquals(317, Changelog.previous().size)
     }
 
     @Test
@@ -62,8 +62,8 @@ class M3EBigImportPick305Test {
         // 1321 (v1.0.304) + 4 new v1.0.305 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.316): >= guard (1369), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1369)
+        // Layout round (.317): >= guard (1373), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1373)
     }
 
     @Test
