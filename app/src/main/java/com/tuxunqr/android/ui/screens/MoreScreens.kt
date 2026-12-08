@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -144,13 +145,13 @@ fun MoreScreen(
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ExpressiveMoreEnter(0) {
-                        MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide, expressive = true)
+                        MoreEntry(Icons.Filled.Apps, tr("功能導覽", lang), tr("主要功能都在這裡，能直達的點一下就過去", lang), onGuide, expressive = true, shape = settingsGroupTopShape())
                     }
                     ExpressiveMoreEnter(1) {
-                        MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory, expressive = true)
+                        MoreEntry(Icons.Filled.History, tr("歷史記錄", lang), tr("掃過和做過的都在這裡，可搜、可刪、可導出", lang), onHistory, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveMoreEnter(2) {
                         MoreEntry(
@@ -162,14 +163,14 @@ fun MoreScreen(
                                 tr("還沒有收藏，點歷史記錄裡的星標就能收進來", lang)
                             },
                             onFavorites,
-                            expressive = true
+                            expressive = true, shape = MaterialTheme.shapes.small
                         )
                     }
                     ExpressiveMoreEnter(3) {
-                        MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings, expressive = true)
+                        MoreEntry(Icons.Filled.Settings, tr("設置", lang), tr("通用、掃描、製作、外觀、數據、權限、關於，都分好組了", lang), onSettings, expressive = true, shape = MaterialTheme.shapes.small)
                     }
                     ExpressiveMoreEnter(4) {
-                        MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true)
+                        MoreEntry(Icons.Filled.Info, tr("關於", lang), tr("版本與更新記錄", lang), onAbout, expressive = true, shape = settingsGroupBottomShape())
                     }
                 }
             }
@@ -221,7 +222,8 @@ private fun MoreEntry(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    expressive: Boolean = false
+    expressive: Boolean = false,
+    shape: Shape? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Card(
@@ -230,7 +232,7 @@ private fun MoreEntry(
             onClick()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        shape = shape ?: if (expressive) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -541,13 +543,13 @@ fun ThemesScreen(
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(4.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 val choices = ThemeChoice.entries
                                 for (rowStart in choices.indices step 2) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         ThemeCard(
                                             choice = choices[rowStart],

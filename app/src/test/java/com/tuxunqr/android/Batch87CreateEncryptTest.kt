@@ -54,15 +54,15 @@ class Batch87CreateEncryptTest {
 
     @Test
     fun changelog265Continuous() {
-        assertEquals(318, Changelog.ENTRIES.size)
-        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
+        assertEquals(319, Changelog.ENTRIES.size)
+        assertEquals("1.0.318", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.317, no gaps.
+        // v1.0.0 through v1.0.318, no gaps.
         assertEquals(
-            (0..317).map { "1.0.$it" }.toSet(),
+            (0..318).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.316", Changelog.previous().first().version)
+        assertEquals("1.0.317", Changelog.previous().first().version)
     }
 
     @Test
@@ -70,7 +70,7 @@ class Batch87CreateEncryptTest {
         // 1151 (v1.0.263) + 4 new v1.0.264 changelog lines: the
         // section title ("審計") and the signature line are reused
         // keys, so only the four content lines are new.
-        assertTrue(AppStrings.TABLE.size >= 1373)
+        assertEquals(1377, AppStrings.TABLE.size)
     }
 
     @Test

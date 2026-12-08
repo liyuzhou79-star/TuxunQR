@@ -39,7 +39,7 @@ import org.junit.Test
  * .290 nail stays at its published numbers — a roll must never
  * rewrite an old entry's own words.
  *
- * Layout round (.317): >= guard (1373), non-closing version.
+ * Layout round (.318): exact pin (1377), closing version.
  */
 class M3EMoreAboutAuditTest {
 
@@ -49,15 +49,15 @@ class M3EMoreAboutAuditTest {
 
     @Test
     fun changelog292Continuous() {
-        assertEquals(318, Changelog.ENTRIES.size)
-        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
+        assertEquals(319, Changelog.ENTRIES.size)
+        assertEquals("1.0.318", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.317, no gaps.
+        // v1.0.0 through v1.0.318, no gaps.
         assertEquals(
-            (0..317).map { "1.0.$it" }.toSet(),
+            (0..318).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.316", Changelog.previous().first().version)
+        assertEquals("1.0.317", Changelog.previous().first().version)
     }
 
     @Test
@@ -65,8 +65,8 @@ class M3EMoreAboutAuditTest {
         // 1265 (v1.0.290) + 4 new v1.0.291 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.317): >= guard (1373), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1373)
+        // Layout round (.318): exact pin (1377), closing version.
+        assertEquals(1377, AppStrings.TABLE.size)
     }
 
     @Test
@@ -214,7 +214,7 @@ class M3EMoreAboutAuditTest {
         assertFalse(LoginAuthLogic.matchesQuery("https://example.com", "微信", trad))
 
         // ---- about: the full history renders, old entries verbatim ----
-        assertEquals(317, Changelog.previous().size)
+        assertEquals(318, Changelog.previous().size)
         val entry204 = Changelog.ENTRIES.first { it.version == "1.0.204" }
         val entry205 = Changelog.ENTRIES.first { it.version == "1.0.205" }
         assertFalse(Changelog.supportsLanguages(entry204))

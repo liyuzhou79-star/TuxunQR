@@ -33,7 +33,7 @@ import org.junit.Test
  * layout and production tree) live in hidden/sweep315.py and
  * hidden/i18n315_audit.py.
  *
- * Layout round (.317): >= guard (1373), non-closing version.
+ * Layout round (.318): exact pin (1377), closing version.
  */
 class M3EResultLayout315Test {
 
@@ -45,16 +45,16 @@ class M3EResultLayout315Test {
 
     @Test
     fun changelog316Continuous() {
-        assertEquals(318, Changelog.ENTRIES.size)
-        assertEquals("1.0.317", Changelog.ENTRIES.first().version)
+        assertEquals(319, Changelog.ENTRIES.size)
+        assertEquals("1.0.318", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.317, no gaps.
+        // v1.0.0 through v1.0.318, no gaps.
         assertEquals(
-            (0..317).map { "1.0.$it" }.toSet(),
+            (0..318).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.316", Changelog.previous().first().version)
-        assertEquals(317, Changelog.previous().size)
+        assertEquals("1.0.317", Changelog.previous().first().version)
+        assertEquals(318, Changelog.previous().size)
     }
 
     @Test
@@ -62,8 +62,8 @@ class M3EResultLayout315Test {
         // 1361 (v1.0.314) + 4 new v1.0.315 changelog lines: the
         // section title "掃描結果" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.317): >= guard (1373), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1373)
+        // Layout round (.318): exact pin (1377), closing version.
+        assertEquals(1377, AppStrings.TABLE.size)
     }
 
     @Test
