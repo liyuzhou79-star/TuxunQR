@@ -1675,7 +1675,13 @@ fun ScanScreen(
                     )
                 }
 
-                // Top bar + continuous toggle over the preview. The fixed
+                // Top bar over the preview: back + title only
+                // (v1.0.321). The continuous-scan switch used to
+                // share this row with the title — back + big title
+                // + label + Switch in one row crowded narrow
+                // screens — so it moved down into the bottom
+                // controls zone, next to the batch bar it controls.
+                // The fixed
                 // 40dp top padding became the real status-bar inset plus
                 // a small gap (v1.0.102): 40dp overshot on short status
                 // bars and undershot on tall ones.
@@ -1706,233 +1712,270 @@ fun ScanScreen(
                                 style = MaterialTheme.typography.titleLargeEmphasized,
                                 color = Color.White
                             )
-                            Spacer(Modifier.weight(1f))
-                            Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
-                            Spacer(Modifier.width(6.dp))
-                            Switch(
-                                checked = continuous,
-                                modifier = Modifier.semantics {
-                                    contentDescription = tr("連續掃描", lang)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = scanAccent
-                                ),
-                                onCheckedChange = { on ->
-                                    Feedback.lightTap(context)
-                                    continuous = on
-                                    onScanMemoryChange(on, useFrontCamera)
-                                    if (!on) {
-                                        batch = emptyList()
-                                        dedupGate.reset()
-                                        dedupSkipped = 0
-                                        batchExpanded = false
-                                    }
-                                }
-                            )
                         }
                     }
                 }
 
                 // Bottom area (portrait) / side column (landscape):
-                // batch bar, zoom slider, controls
+                // info cards scroll, controls stay fixed (v1.0.321).
+                // The info zone (snackbar, low-light card, latest
+                // strip, batch bar) scrolls above; the controls zone
+                // (continuous toggle, zoom slider, four round
+                // buttons) is pinned to the bottom edge so it never
+                // scrolls away on short screens. Seams are one
+                // rhythm: 12dp between blocks, 16dp between zones.
                 ExpressiveScanEnter(
                     1,
                     modifier = if (landscape) {
                         Modifier
                             .align(Alignment.CenterEnd)
                             .width(com.tuxunqr.android.qr.LayoutLogic.SCAN_SIDE_RAIL_DP.dp)
+                            .fillMaxHeight()
                     } else {
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .fillMaxHeight()
                     }
                 ) {
                     Column(
                         modifier = if (landscape) {
                             Modifier
-                                .verticalScroll(rememberScrollState())
+                                .fillMaxSize()
                                 .padding(16.dp)
                         } else {
                             Modifier
-                                .verticalScroll(rememberScrollState())
+                                .fillMaxSize()
                                 .padding(20.dp)
                         },
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
                     ) {
-                        SnackbarHost(snackbar)
-                        Spacer(Modifier.height(8.dp))
-                        if (lowLight && !torchOn && !autoTorchOnLowLight &&
-                            rig.camera?.cameraInfo?.hasFlashUnit() == true
+                        // Info zone: scrolls when the cards outgrow
+                        // the space; short content sits on the
+                        // controls zone, not at the top.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Card(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
+                            SnackbarHost(snackbar)
+                            Spacer(Modifier.height(12.dp))
+                            if (lowLight && !torchOn && !autoTorchOnLowLight &&
+                                rig.camera?.cameraInfo?.hasFlashUnit() == true
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Filled.FlashlightOff, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        tr("太暗了，開手電筒看得更清", lang),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    TextButton(onClick = {
-                                        Feedback.lightTap(context)
-                                        manualTorch(true)
-                                    }, shapes = ButtonDefaults.shapes()) { Text(tr("開啟", lang)) }
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        // Most-recent-entry strip: newest history row, one tap
-                        // opens it (scan → result page, create → code view),
-                        // exactly like tapping the row on the history page.
-                        // No history yet means no strip at all.
-                        val latest = latestEntry
-                        if (latest != null) {
-                            val summary = remember(latest, lang) {
-                                com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
-                                    latest,
-                                    java.text.SimpleDateFormat(
-                                        "MM-dd HH:mm", java.util.Locale.getDefault()
-                                    ).format(java.util.Date(latest.timestamp))
-                                , lang)
-                            }
-                            if (summary != null) {
                                 Card(
-                                    onClick = {
-                                        Feedback.lightTap(context)
-                                        onOpenLatest(latest)
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
                                     shape = MaterialTheme.shapes.extraLarge,
                                     colors = CardDefaults.cardColors(
-                                        containerColor =
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                     )
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            if (summary.kind ==
-                                                com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
-                                            ) {
-                                                Icons.Filled.Create
-                                            } else {
-                                                Icons.Filled.QrCodeScanner
-                                            },
-                                            contentDescription = null
+                                        Icon(Icons.Filled.FlashlightOff, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            tr("太暗了，開手電筒看得更清", lang),
+                                            style = MaterialTheme.typography.bodyMedium
                                         )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                summary.contentPreview,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                            Text(
-                                                summary.metaLine,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Icon(
-                                            Icons.Filled.ChevronRight,
-                                            contentDescription = tr("打開最近一條", lang)
-                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        TextButton(onClick = {
+                                            Feedback.lightTap(context)
+                                            manualTorch(true)
+                                        }, shapes = ButtonDefaults.shapes()) { Text(tr("開啟", lang)) }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            // Most-recent-entry strip: newest history row, one tap
+                            // opens it (scan → result page, create → code view),
+                            // exactly like tapping the row on the history page.
+                            // No history yet means no strip at all.
+                            val latest = latestEntry
+                            if (latest != null) {
+                                val summary = remember(latest, lang) {
+                                    com.tuxunqr.android.data.RecentHistoryLogic.summaryFor(
+                                        latest,
+                                        java.text.SimpleDateFormat(
+                                            "MM-dd HH:mm", java.util.Locale.getDefault()
+                                        ).format(java.util.Date(latest.timestamp))
+                                    , lang)
+                                }
+                                if (summary != null) {
+                                    Card(
+                                        onClick = {
+                                            Feedback.lightTap(context)
+                                            onOpenLatest(latest)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.extraLarge,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                if (summary.kind ==
+                                                    com.tuxunqr.android.data.HistoryEntry.KIND_CREATE
+                                                ) {
+                                                    Icons.Filled.Create
+                                                } else {
+                                                    Icons.Filled.QrCodeScanner
+                                                },
+                                                contentDescription = null
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    summary.contentPreview,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                                Text(
+                                                    summary.metaLine,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Icon(
+                                                Icons.Filled.ChevronRight,
+                                                contentDescription = tr("打開最近一條", lang)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                }
+                            }
+                            if (continuous) {
+                                BatchBar(
+                                    batch = batch,
+                                    expressive = true,
+                                    expanded = batchExpanded,
+                                    onToggleExpand = { batchExpanded = !batchExpanded },
+                                    onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
+                                    onFinish = { finishBatch() },
+                                    onExport = exportBatch,
+                                    dedupeOnce = continuousDedupeOnce,
+                                    dedupSkipped = dedupSkipped
+                                )
+                                Spacer(Modifier.height(12.dp))
                             }
                         }
-                        if (continuous) {
-                            BatchBar(
-                                batch = batch,
-                                expressive = true,
-                                expanded = batchExpanded,
-                                onToggleExpand = { batchExpanded = !batchExpanded },
-                                onDeleteItem = { item -> batch = batch.filterNot { it.id == item.id } },
-                                onFinish = { finishBatch() },
-                                onExport = exportBatch,
-                                dedupeOnce = continuousDedupeOnce,
-                                dedupSkipped = dedupSkipped
-                            )
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
+                        Spacer(Modifier.height(16.dp))
+                        // Controls zone: pinned to the bottom edge,
+                        // never scrolls. The continuous-scan toggle
+                        // moved here from the top bar (v1.0.321):
+                        // label + Switch, same wiring, next to the
+                        // batch bar it controls.
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Slider(
-                                    value = rig.zoom,
-                                    onValueChange = { setZoom(it) },
-                                    valueRange = 1f..rig.maxZoom,
-                                    colors = SliderDefaults.colors(
-                                        activeTrackColor = scanAccent,
-                                        thumbColor = scanAccent
+                                Text(tr("連續掃描", lang), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                                Spacer(Modifier.weight(1f))
+                                Switch(
+                                    checked = continuous,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = tr("連續掃描", lang)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedTrackColor = scanAccent
                                     ),
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                        .semantics { contentDescription = tr("掃描縮放", lang) }
-                                )
-                                // The readout is the CURRENT zoom (v1.0.102);
-                                // it used to show the maximum, which read as
-                                // if the camera were already zoomed in.
-                                Text(
-                                    "${(rig.zoom * 10).roundToInt() / 10f}×",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        }
-                        // One quiet row of round icon buttons with small
-                        // labels (v1.0.102): the four wide tonal capsules
-                        // were the loudest thing on the page. Same four
-                        // actions, same order, nothing removed.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            ExpressiveScanControlButton(
-                                icon = Icons.Filled.PhotoLibrary,
-                                label = tr("相冊導入", lang),
-                                onClick = openGallery
-                            )
-                            if (hasPermission) {
-                                if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
-                                    ExpressiveScanControlButton(
-                                        icon = if (torchOn) Icons.Filled.FlashlightOn
-                                        else Icons.Filled.FlashlightOff,
-                                        label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
-                                        onClick = { manualTorch(!torchOn) }
-                                    )
-                                }
-                                ExpressiveScanControlButton(
-                                    icon = Icons.Filled.Cameraswitch,
-                                    label = tr("切換", lang),
-                                    onClick = {
-                                        val nextFront = !useFrontCamera
-                                        useFrontCamera = nextFront
-                                        torchOn = false
-                                        autoTorch.reset()
-                                        onScanMemoryChange(continuous, nextFront)
+                                    onCheckedChange = { on ->
+                                        Feedback.lightTap(context)
+                                        continuous = on
+                                        onScanMemoryChange(on, useFrontCamera)
+                                        if (!on) {
+                                            batch = emptyList()
+                                            dedupGate.reset()
+                                            dedupSkipped = 0
+                                            batchExpanded = false
+                                        }
                                     }
                                 )
                             }
-                            ExpressiveScanControlButton(
-                                icon = Icons.Filled.History,
-                                label = tr("歷史", lang),
-                                onClick = onOpenHistory
-                            )
+                            Spacer(Modifier.height(12.dp))
+                            if (hasPermission && bindState == CameraBindState.Ready && rig.maxZoom > 1f) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Slider(
+                                        value = rig.zoom,
+                                        onValueChange = { setZoom(it) },
+                                        valueRange = 1f..rig.maxZoom,
+                                        colors = SliderDefaults.colors(
+                                            activeTrackColor = scanAccent,
+                                            thumbColor = scanAccent
+                                        ),
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                            .semantics { contentDescription = tr("掃描縮放", lang) }
+                                    )
+                                    // The readout is the CURRENT zoom (v1.0.102);
+                                    // it used to show the maximum, which read as
+                                    // if the camera were already zoomed in.
+                                    Text(
+                                        "${(rig.zoom * 10).roundToInt() / 10f}×",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            // One quiet row of round icon buttons with small
+                            // labels (v1.0.102): the four wide tonal capsules
+                            // were the loudest thing on the page. Same four
+                            // actions, same order, nothing removed.
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                ExpressiveScanControlButton(
+                                    icon = Icons.Filled.PhotoLibrary,
+                                    label = tr("相冊導入", lang),
+                                    onClick = openGallery
+                                )
+                                if (hasPermission) {
+                                    if (rig.camera?.cameraInfo?.hasFlashUnit() == true) {
+                                        ExpressiveScanControlButton(
+                                            icon = if (torchOn) Icons.Filled.FlashlightOn
+                                            else Icons.Filled.FlashlightOff,
+                                            label = if (torchOn) tr("關手電筒", lang) else tr("手電筒", lang),
+                                            onClick = { manualTorch(!torchOn) }
+                                        )
+                                    }
+                                    ExpressiveScanControlButton(
+                                        icon = Icons.Filled.Cameraswitch,
+                                        label = tr("切換", lang),
+                                        onClick = {
+                                            val nextFront = !useFrontCamera
+                                            useFrontCamera = nextFront
+                                            torchOn = false
+                                            autoTorch.reset()
+                                            onScanMemoryChange(continuous, nextFront)
+                                        }
+                                    )
+                                }
+                                ExpressiveScanControlButton(
+                                    icon = Icons.Filled.History,
+                                    label = tr("歷史", lang),
+                                    onClick = onOpenHistory
+                                )
+                            }
                         }
                     }
                 }

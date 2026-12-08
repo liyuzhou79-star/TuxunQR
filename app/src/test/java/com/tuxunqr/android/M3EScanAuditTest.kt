@@ -28,7 +28,7 @@ import org.junit.Test
  * the scan page's copy. The .285 nail stays at its published
  * numbers — a roll must never rewrite an old entry's own words.
  *
- * Layout round (.320): >= guard (1385), non-closing version.
+ * Layout round (.321): exact pin (1389), closing version.
  */
 class M3EScanAuditTest {
 
@@ -37,15 +37,15 @@ class M3EScanAuditTest {
 
     @Test
     fun changelog287Continuous() {
-        assertEquals(321, Changelog.ENTRIES.size)
-        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
+        assertEquals(322, Changelog.ENTRIES.size)
+        assertEquals("1.0.321", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.320, no gaps.
+        // v1.0.0 through v1.0.321, no gaps.
         assertEquals(
-            (0..320).map { "1.0.$it" }.toSet(),
+            (0..321).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.319", Changelog.previous().first().version)
+        assertEquals("1.0.320", Changelog.previous().first().version)
     }
 
     @Test
@@ -53,8 +53,8 @@ class M3EScanAuditTest {
         // 1245 (v1.0.285) + 4 new v1.0.286 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.320): >= guard (1385), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1385)
+        // Layout round (.321): exact pin (1389), closing version.
+        assertEquals(1389, AppStrings.TABLE.size)
     }
 
     @Test

@@ -29,15 +29,15 @@ class Batch79WidgetSettingsTest {
 
     @Test
     fun changelog241Continuous() {
-        assertEquals(321, Changelog.ENTRIES.size)
-        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
+        assertEquals(322, Changelog.ENTRIES.size)
+        assertEquals("1.0.321", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.320, no gaps.
+        // v1.0.0 through v1.0.321, no gaps.
         assertEquals(
-            (0..320).map { "1.0.$it" }.toSet(),
+            (0..321).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.319", Changelog.previous().first().version)
+        assertEquals("1.0.320", Changelog.previous().first().version)
     }
 
     @Test
@@ -45,7 +45,7 @@ class Batch79WidgetSettingsTest {
         // 1055 (v1.0.239) + 4 new v1.0.240 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertTrue(AppStrings.TABLE.size >= 1385)
+        assertEquals(1389, AppStrings.TABLE.size)
     }
 
     @Test

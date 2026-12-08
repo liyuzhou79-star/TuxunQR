@@ -28,7 +28,7 @@ import org.junit.Test
  * rhythm, the untouched classic layout and production tree) live
  * in hidden/sweep313.py and hidden/i18n313_audit.py.
  *
- * Layout round (.320): >= guard (1385), non-closing version.
+ * Layout round (.321): exact pin (1389), closing version.
  */
 class M3EHomeLayout313Test {
 
@@ -40,16 +40,16 @@ class M3EHomeLayout313Test {
 
     @Test
     fun changelog314Continuous() {
-        assertEquals(321, Changelog.ENTRIES.size)
-        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
+        assertEquals(322, Changelog.ENTRIES.size)
+        assertEquals("1.0.321", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.320, no gaps.
+        // v1.0.0 through v1.0.321, no gaps.
         assertEquals(
-            (0..320).map { "1.0.$it" }.toSet(),
+            (0..321).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.319", Changelog.previous().first().version)
-        assertEquals(320, Changelog.previous().size)
+        assertEquals("1.0.320", Changelog.previous().first().version)
+        assertEquals(321, Changelog.previous().size)
     }
 
     @Test
@@ -57,8 +57,8 @@ class M3EHomeLayout313Test {
         // 1353 (v1.0.312) + 4 new v1.0.313 changelog lines: the
         // section title "主頁" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.320): >= guard (1385), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1385)
+        // Layout round (.321): exact pin (1389), closing version.
+        assertEquals(1389, AppStrings.TABLE.size)
     }
 
     @Test
