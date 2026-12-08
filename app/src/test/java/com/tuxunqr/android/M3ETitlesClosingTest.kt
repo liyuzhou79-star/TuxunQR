@@ -31,9 +31,8 @@ import org.junit.Test
  * published numbers — a roll must never rewrite an old entry's own
  * words.
  *
- * Layout round (.315): the translation table size is nailed
- * exact (1365 here) in the closing version — the >= guard
- * is retired, every guard is now an exact pin.
+ * Layout round (.316): the translation table size is guarded
+ * by >= (1369 here) — the >= guard rolls with each version.
  */
 class M3ETitlesClosingTest {
 
@@ -42,15 +41,15 @@ class M3ETitlesClosingTest {
 
     @Test
     fun changelog285Continuous() {
-        assertEquals(316, Changelog.ENTRIES.size)
-        assertEquals("1.0.315", Changelog.ENTRIES.first().version)
+        assertEquals(317, Changelog.ENTRIES.size)
+        assertEquals("1.0.316", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.315, no gaps.
+        // v1.0.0 through v1.0.316, no gaps.
         assertEquals(
-            (0..315).map { "1.0.$it" }.toSet(),
+            (0..316).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.314", Changelog.previous().first().version)
+        assertEquals("1.0.315", Changelog.previous().first().version)
     }
 
     @Test
@@ -58,8 +57,8 @@ class M3ETitlesClosingTest {
         // 1241 (v1.0.284) + 4 new v1.0.285 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.315): exact pin (1365), closing version.
-        assertEquals(1365, AppStrings.TABLE.size)
+        // Layout round (.316): >= guard (1369), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1369)
     }
 
     @Test

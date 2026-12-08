@@ -1286,33 +1286,53 @@ fun HistoryScreen(
                     if (entries.isNotEmpty()) {
                       item(key = "history-stats") {
                         ExpressiveHistoryEnter(0) {
-                        Card(
+                        Column(
                             modifier = Modifier.fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            shape = MaterialTheme.shapes.extraLarge,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            )
+                                .padding(vertical = 8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                StatCell(tr("總數", lang), stats.total, expressive = true)
-                                StatCell(tr("收藏", lang), stats.favorites, expressive = true)
-                                StatCell(tr("今日", lang), stats.today, expressive = true)
-                            }
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
+                            Text(
+                                tr("數據", lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
                             )
-                            WeeklyChart(weekSeries)
-                            if (formatDist.isNotEmpty()) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                            Spacer(Modifier.height(4.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                                 )
-                                FormatDistribution(formatDist)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    StatCell(tr("總數", lang), stats.total, expressive = true)
+                                    StatCell(tr("收藏", lang), stats.favorites, expressive = true)
+                                    StatCell(tr("今日", lang), stats.today, expressive = true)
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            ) {
+                                WeeklyChart(weekSeries)
+                            }
+                            if (formatDist.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                ) {
+                                    FormatDistribution(formatDist)
+                                }
                             }
                         }
                         }
@@ -1335,8 +1355,16 @@ fun HistoryScreen(
                     }
                     item(key = "history-type-chips") {
                     ExpressiveHistoryEnter(2) {
-                    LazyRow(
+                    Card(
                         modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(HistoryFilter.entries) { item ->
@@ -1352,12 +1380,20 @@ fun HistoryScreen(
                     }
                     }
                     }
+                    }
                     if (formatOptions.isNotEmpty()) {
                       item(key = "history-format-chips") {
                         ExpressiveHistoryEnter(3) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             item {
@@ -1389,13 +1425,21 @@ fun HistoryScreen(
                             }
                         }
                         }
+                        }
                       }
                     }
                     item(key = "history-time-chips") {
                     ExpressiveHistoryEnter(4) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(com.tuxunqr.android.data.HistoryLogic.TimeRange.entries) { range ->
@@ -1422,11 +1466,19 @@ fun HistoryScreen(
                     }
                     }
                     }
+                    }
                     item(key = "history-sort-chips") {
                     ExpressiveHistoryEnter(5) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(com.tuxunqr.android.data.HistoryLogic.SortOrder.entries) { order ->
@@ -1450,6 +1502,7 @@ fun HistoryScreen(
                                 }
                             )
                         }
+                    }
                     }
                     }
                     }

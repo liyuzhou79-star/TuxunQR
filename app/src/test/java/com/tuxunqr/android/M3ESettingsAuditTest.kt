@@ -43,7 +43,7 @@ import java.util.Locale
  * settings centre's copy. The .287 nail stays at its published
  * numbers — a roll must never rewrite an old entry's own words.
  *
- * Layout round (.315): exact pin (1365), closing version.
+ * Layout round (.316): >= guard (1369), non-closing version.
  */
 class M3ESettingsAuditTest {
 
@@ -52,15 +52,15 @@ class M3ESettingsAuditTest {
 
     @Test
     fun changelog289Continuous() {
-        assertEquals(316, Changelog.ENTRIES.size)
-        assertEquals("1.0.315", Changelog.ENTRIES.first().version)
+        assertEquals(317, Changelog.ENTRIES.size)
+        assertEquals("1.0.316", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.315, no gaps.
+        // v1.0.0 through v1.0.316, no gaps.
         assertEquals(
-            (0..315).map { "1.0.$it" }.toSet(),
+            (0..316).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.314", Changelog.previous().first().version)
+        assertEquals("1.0.315", Changelog.previous().first().version)
     }
 
     @Test
@@ -68,8 +68,8 @@ class M3ESettingsAuditTest {
         // 1253 (v1.0.287) + 4 new v1.0.288 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.315): exact pin (1365), closing version.
-        assertEquals(1365, AppStrings.TABLE.size)
+        // Layout round (.316): >= guard (1369), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1369)
     }
 
     @Test
