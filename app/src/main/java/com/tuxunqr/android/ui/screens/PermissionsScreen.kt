@@ -56,6 +56,9 @@ import com.tuxunqr.android.data.PermissionActionLogic
 import com.tuxunqr.android.data.SettingsStore
 import com.tuxunqr.android.ui.components.AppIconImage
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.SettingsRowCard
+import com.tuxunqr.android.ui.components.settingsGroupBottomShape
+import com.tuxunqr.android.ui.components.settingsGroupTopShape
 import com.tuxunqr.android.util.PermissionCatalog
 
 private fun isGranted(context: android.content.Context, permission: String): Boolean =
@@ -528,80 +531,88 @@ fun PermissionsSettingsScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     ExpressivePermissionsEnter(0) {
                         Text(
                             tr("這個 App 用到的權限都在這裡。寫著「系統自動給」的裝上就有，不用你管。", lang),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     }
                     ExpressivePermissionsEnter(1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            entries.forEach { entry ->
-                                val permission = entry.runtimePermission
-                                if (permission == null) {
-                                    ListItem(
-                                        headlineContent = { Text(entry.title) },
-                                        supportingContent = { Text(entry.description) },
-                                        trailingContent = {
-                                            Text(
-                                                entry.autoNote,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    )
-                                } else {
-                                    val granted = statuses[permission] == true
-                                    val declined = settings.declinedPermissions.contains(permission)
-                                    ListItem(
-                                        headlineContent = { Text(entry.title) },
-                                        supportingContent = {
-                                            Text(
-                                                when {
-                                                    granted -> tr("已授權。%s", lang).format(entry.description)
-                                                    declined -> tr("你之前拒絕過，要用得去系統設置裡開。%s", lang).format(entry.description)
-                                                    else -> tr("未授權。%s", lang).format(entry.description)
-                                                }
-                                            )
-                                        },
-                                        trailingContent = {
-                                            when (PermissionActionLogic.actionFor(granted, declined)) {
-                                                PermissionActionLogic.Action.NONE -> Text(
-                                                    tr("已授權", lang),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.colorScheme.primary
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            entries.forEachIndexed { index, entry ->
+                                val rowShape = when {
+                                    entries.size == 1 -> MaterialTheme.shapes.extraLarge
+                                    index == 0 -> settingsGroupTopShape()
+                                    index == entries.lastIndex -> settingsGroupBottomShape()
+                                    else -> MaterialTheme.shapes.small
+                                }
+                                SettingsRowCard(rowShape) {
+                                    val permission = entry.runtimePermission
+                                    if (permission == null) {
+                                        ListItem(
+                                            headlineContent = { Text(entry.title) },
+                                            supportingContent = { Text(entry.description) },
+                                            trailingContent = {
+                                                Text(
+                                                    entry.autoNote,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
-                                                PermissionActionLogic.Action.SETTINGS_ONLY ->
-                                                    TextButton(
-                                                        shapes = ButtonDefaults.shapes(),
-                                                        onClick = { openAppSettings() }) {
-                                                        Text(tr("去系統設置", lang))
+                                            }
+                                        )
+                                    } else {
+                                        val granted = statuses[permission] == true
+                                        val declined = settings.declinedPermissions.contains(permission)
+                                        ListItem(
+                                            headlineContent = { Text(entry.title) },
+                                            supportingContent = {
+                                                Text(
+                                                    when {
+                                                        granted -> tr("已授權。%s", lang).format(entry.description)
+                                                        declined -> tr("你之前拒絕過，要用得去系統設置裡開。%s", lang).format(entry.description)
+                                                        else -> tr("未授權。%s", lang).format(entry.description)
                                                     }
-                                                PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
-                                                    horizontalAlignment = Alignment.End
-                                                ) {
-                                                    TextButton(
-                                                        shapes = ButtonDefaults.shapes(),
-                                                        onClick = {
-                                                        pendingPermission = permission
-                                                        launcher.launch(permission)
-                                                    }) { Text(tr("去授權", lang)) }
-                                                    TextButton(
-                                                        shapes = ButtonDefaults.shapes(),
-                                                        onClick = { openAppSettings() }) {
-                                                        Text(
-                                                            tr("去系統設置", lang),
-                                                            style = MaterialTheme.typography.labelMedium
-                                                        )
+                                                )
+                                            },
+                                            trailingContent = {
+                                                when (PermissionActionLogic.actionFor(granted, declined)) {
+                                                    PermissionActionLogic.Action.NONE -> Text(
+                                                        tr("已授權", lang),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    PermissionActionLogic.Action.SETTINGS_ONLY ->
+                                                        TextButton(
+                                                            shapes = ButtonDefaults.shapes(),
+                                                            onClick = { openAppSettings() }) {
+                                                            Text(tr("去系統設置", lang))
+                                                        }
+                                                    PermissionActionLogic.Action.REQUEST_AND_SETTINGS -> Column(
+                                                        horizontalAlignment = Alignment.End
+                                                    ) {
+                                                        TextButton(
+                                                            shapes = ButtonDefaults.shapes(),
+                                                            onClick = {
+                                                            pendingPermission = permission
+                                                            launcher.launch(permission)
+                                                        }) { Text(tr("去授權", lang)) }
+                                                        TextButton(
+                                                            shapes = ButtonDefaults.shapes(),
+                                                            onClick = { openAppSettings() }) {
+                                                            Text(
+                                                                tr("去系統設置", lang),
+                                                                style = MaterialTheme.typography.labelMedium
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }

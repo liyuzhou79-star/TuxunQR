@@ -218,13 +218,13 @@ private fun ExpressiveThemePickLayout(
                     )
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(16.dp))
             val choices = ThemeChoice.entries
             for (rowStart in choices.indices step 2) {
                 ExpressiveThemePickEnter(rowStart / 2 + 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ThemeCard(
                             choice = choices[rowStart],
@@ -244,7 +244,7 @@ private fun ExpressiveThemePickLayout(
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
             }
             Spacer(Modifier.height(12.dp))
             val context = androidx.compose.ui.platform.LocalContext.current

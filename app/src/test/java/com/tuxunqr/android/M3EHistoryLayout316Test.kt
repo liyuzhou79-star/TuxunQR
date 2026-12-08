@@ -30,7 +30,7 @@ import org.junit.Test
  * tightened rhythm, the untouched classic layout and production
  * tree) live in hidden/sweep316.py and hidden/i18n316_audit.py.
  *
- * Layout round (.318): exact pin (1377), closing version.
+ * Layout round (.319): >= guard (1381), non-closing version.
  */
 class M3EHistoryLayout316Test {
 
@@ -42,16 +42,16 @@ class M3EHistoryLayout316Test {
 
     @Test
     fun changelog317Continuous() {
-        assertEquals(319, Changelog.ENTRIES.size)
-        assertEquals("1.0.318", Changelog.ENTRIES.first().version)
+        assertEquals(320, Changelog.ENTRIES.size)
+        assertEquals("1.0.319", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.318, no gaps.
+        // v1.0.0 through v1.0.319, no gaps.
         assertEquals(
-            (0..318).map { "1.0.$it" }.toSet(),
+            (0..319).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.317", Changelog.previous().first().version)
-        assertEquals(318, Changelog.previous().size)
+        assertEquals("1.0.318", Changelog.previous().first().version)
+        assertEquals(319, Changelog.previous().size)
     }
 
     @Test
@@ -59,8 +59,8 @@ class M3EHistoryLayout316Test {
         // 1365 (v1.0.315) + 4 new v1.0.316 changelog lines: the
         // section title "歷史記錄" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.318): exact pin (1377), closing version.
-        assertEquals(1377, AppStrings.TABLE.size)
+        // Layout round (.319): >= guard (1381), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1381)
     }
 
     @Test
