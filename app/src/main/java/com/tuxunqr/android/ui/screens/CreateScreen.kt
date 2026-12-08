@@ -1708,19 +1708,27 @@ fun CreateScreen(
                         ).map { CreateType.valueOf(it) }
                     }
                     ExpressiveCreateEnter(0) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(orderedCreateTypes) { item ->
-                                FilterChip(
-                                    selected = type == item,
-                                    onClick = {
-                                        com.tuxunqr.android.util.Feedback.lightTap(context)
-                                        type = item
-                                        generatedPayload = null
-                                        formError = null
-                                        clearBatchResults()
-                                    },
-                                    label = { Text(item.displayName(lang)) }
-                                )
+                        Column {
+                            Text(
+                                tr("內容", lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(orderedCreateTypes) { item ->
+                                    FilterChip(
+                                        selected = type == item,
+                                        onClick = {
+                                            com.tuxunqr.android.util.Feedback.lightTap(context)
+                                            type = item
+                                            generatedPayload = null
+                                            formError = null
+                                            clearBatchResults()
+                                        },
+                                        label = { Text(item.displayName(lang)) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -1857,249 +1865,267 @@ fun CreateScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     ExpressiveCreateEnter(4) {
-                        AnimatedContent(
-                            targetState = type,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "createForm"
-                        ) { current ->
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                when (current) {
-                                    CreateType.TEXT -> {
-                                        Field(
-                                            value = text,
-                                            onValueChange = { text = it; clearBatchResults() },
-                                            label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
-                                            multiLine = true
-                                        )
-                                    }
-                                    CreateType.URL -> {
-                                        Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
-                                        formHints.filter { it.field == "url" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                    }
-                                    CreateType.WIFI -> {
-                                        Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
-                                        Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
-                                        SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
-                                        formHints.filter { it.field == "wifiPassword" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                        FormSwitchRow(
-                                            label = tr("隱藏網絡", lang),
-                                            description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
-                                            checked = wifiHidden,
-                                            onCheckedChange = { wifiHidden = it }
-                                        )
-                                    }
-                                    CreateType.CONTACT -> {
-                                        Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
-                                        Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
-                                        formHints.filter { it.field == "phone" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                        Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
-                                        Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
-                                        formHints.filter { it.field == "email" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                        Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
-                                        Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
-                                        Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
-                                        Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
-                                    }
-                                    CreateType.PHONE -> {
-                                        Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
-                                        formHints.filter { it.field == "telNumber" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                    }
-                                    CreateType.EMAIL -> {
-                                        Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
-                                        formHints.filter { it.field == "mailAddress" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                        Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
-                                        Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
-                                    }
-                                    CreateType.SMS -> {
-                                        Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
-                                        formHints.filter { it.field == "smsNumber" }.forEach {
-                                            ValidationHintLine(it)
-                                        }
-                                        Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
-                                    }
-                                    CreateType.LOCATION -> {
-                                        Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
-                                        Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
-                                        Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
-                                        if (locationError != null) {
-                                            Text(
-                                                locationError!!,
-                                                color = MaterialTheme.colorScheme.error,
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                        }
-                                    }
-                                    CreateType.EVENT -> {
-                                        Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
-                                        FormSwitchRow(
-                                            label = tr("全天事件", lang),
-                                            description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
-                                            checked = eventAllDay,
-                                            onCheckedChange = { eventAllDay = it }
-                                        )
-                                        Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
-                                        Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
-                                        Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
-                                        Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
-                                        if (eventError != null) {
-                                            Text(
-                                                eventError!!,
-                                                color = MaterialTheme.colorScheme.error,
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                        }
-                                    }
-                                    CreateType.SECRET -> {
-                                        Field(
-                                            value = secretText,
-                                            onValueChange = { secretText = it },
-                                            label = if (secretFormNoise &&
-                                                !secretNoiseEncrypt
-                                            ) {
-                                                tr("要藏起來的內容", lang)
-                                            } else {
-                                                tr("要加密的內容", lang)
-                                            },
-                                            multiLine = true
-                                        )
-                                        Row(
-                                            horizontalArrangement =
-                                                Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            FilterChip(
-                                                selected = !secretFormNoise,
-                                                onClick = {
-                                                    com.tuxunqr.android.util
-                                                        .Feedback.lightTap(context)
-                                                    secretFormNoise = false
-                                                },
-                                                label = { Text(tr("普通 QR", lang)) }
-                                            )
-                                            FilterChip(
-                                                selected = secretFormNoise,
-                                                onClick = {
-                                                    com.tuxunqr.android.util
-                                                        .Feedback.lightTap(context)
-                                                    secretFormNoise = true
-                                                },
-                                                label = { Text(tr("噪點碼", lang)) }
-                                            )
-                                        }
-                                        if (secretFormNoise) {
-                                            Row(
-                                                verticalAlignment =
-                                                    Alignment.CenterVertically
-                                            ) {
-                                                Switch(
-                                                    checked = secretNoiseEncrypt,
-                                                    onCheckedChange = {
-                                                        com.tuxunqr.android.util
-                                                            .Feedback.lightTap(context)
-                                                        secretNoiseEncrypt = it
-                                                    },
-                                                    modifier = Modifier.semantics {
-                                                        contentDescription =
-                                                            tr("加密（需要密碼）", lang)
-                                                    }
-                                                )
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    tr("加密（需要密碼）", lang),
-                                                    style = MaterialTheme.typography
-                                                        .bodyMedium
+                        Column {
+                            Text(
+                                type.displayName(lang),
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                AnimatedContent(
+                                    targetState = type,
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "createForm"
+                                ) { current ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        when (current) {
+                                            CreateType.TEXT -> {
+                                                Field(
+                                                    value = text,
+                                                    onValueChange = { text = it; clearBatchResults() },
+                                                    label = if (batchMode) tr("文字內容（一行一個）", lang) else tr("文字內容", lang),
+                                                    multiLine = true
                                                 )
                                             }
-                                        }
-                                        if (!secretFormNoise || secretNoiseEncrypt) {
-                                            Field(
-                                                value = secretPassword,
-                                                onValueChange = {
-                                                    secretPassword = it
-                                                },
-                                                label = tr("密碼", lang)
-                                            )
-                                        }
-                                        Text(
-                                            when {
-                                                !secretFormNoise ->
-                                                    tr("生成的是普通 QR：任何 App ", lang) +
-                                                        tr("都能掃，但看到的只是", lang) +
-                                                        tr("一串密文，只有知道密碼", lang) +
-                                                        tr("的人能解開。密碼和內容", lang) +
-                                                        tr("不會存進草稿或模板。", lang)
-                                                secretNoiseEncrypt ->
-                                                    tr("噪點碼沒有定位角，整幅是", lang) +
-                                                        tr("噪點樣方塊：別的掃碼 ", lang) +
-                                                        tr("App 認不出這是碼，只有", lang) +
-                                                        tr("本 App 能讀，讀出後一樣", lang) +
-                                                        tr("要輸密碼。噪點碼裝得下", lang) +
-                                                        tr("的內容不多（最多約 ", lang) +
-                                                        tr("244 個英文字節的明文）。", lang)
-                                                else ->
-                                                    tr("噪點碼不加密只有偽裝、", lang) +
-                                                        tr("沒有真加密：拿到本 ", lang) +
-                                                        tr("App 的人掃了就能直接", lang) +
-                                                        tr("看內容，別拿它當保險箱。", lang)
-                                            },
-                                            color = MaterialTheme.colorScheme
-                                                .onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                    CreateType.BARCODE -> {
-                                        BarcodeFormatDropdown(
-                                            selected = barcodeFormat,
-                                            onSelect = {
-                                                barcodeFormat = it
-                                                // In batch mode the old plan belongs
-                                                // to the old format — clear it, same
-                                                // rule as editing the input (v1.0.93).
-                                                if (batchMode) clearBatchResults()
+                                            CreateType.URL -> {
+                                                Field(value = url, onValueChange = { url = it }, label = tr("網址（可不寫 https://）", lang))
+                                                formHints.filter { it.field == "url" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
                                             }
-                                        )
-                                        Field(
-                                            value = barcodeInput,
-                                            onValueChange = { barcodeInput = it; clearBatchResults() },
-                                            label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
-                                            multiLine = batchMode
-                                        )
-                                        if (!batchMode) {
-                                            when (val v = barcodeValidation) {
-                                                is BarcodeValidation.Error -> Text(
-                                                    v.message,
-                                                    color = MaterialTheme.colorScheme.error,
-                                                    style = MaterialTheme.typography.bodyMedium
+                                            CreateType.WIFI -> {
+                                                Field(value = ssid, onValueChange = { ssid = it }, label = tr("WiFi 名稱（SSID）", lang))
+                                                Field(value = wifiPassword, onValueChange = { wifiPassword = it }, label = tr("WiFi 密碼", lang))
+                                                SecurityDropdown(selected = wifiSecurity, onSelect = { wifiSecurity = it })
+                                                formHints.filter { it.field == "wifiPassword" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                                FormSwitchRow(
+                                                    label = tr("隱藏網絡", lang),
+                                                    description = tr("這個 WiFi 沒有廣播自己的名字時打開，掃碼的手機才能直接連上", lang),
+                                                    checked = wifiHidden,
+                                                    onCheckedChange = { wifiHidden = it }
                                                 )
-                                                is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                            }
+                                            CreateType.CONTACT -> {
+                                                Field(value = name, onValueChange = { name = it }, label = tr("姓名", lang))
+                                                Field(value = phone, onValueChange = { phone = it }, label = tr("電話（可選）", lang))
+                                                formHints.filter { it.field == "phone" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                                Field(value = phone2, onValueChange = { phone2 = it }, label = tr("第二個電話（可選）", lang))
+                                                Field(value = email, onValueChange = { email = it }, label = tr("郵箱（可選）", lang))
+                                                formHints.filter { it.field == "email" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                                Field(value = org, onValueChange = { org = it }, label = tr("公司（可選）", lang))
+                                                Field(value = contactAddress, onValueChange = { contactAddress = it }, label = tr("地址（可選）", lang))
+                                                Field(value = contactUrl, onValueChange = { contactUrl = it }, label = tr("網址（可選）", lang))
+                                                Field(value = contactNote, onValueChange = { contactNote = it }, label = tr("備註（可選）", lang), multiLine = true)
+                                            }
+                                            CreateType.PHONE -> {
+                                                Field(value = telNumber, onValueChange = { telNumber = it }, label = tr("電話號碼", lang))
+                                                formHints.filter { it.field == "telNumber" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                            }
+                                            CreateType.EMAIL -> {
+                                                Field(value = mailAddress, onValueChange = { mailAddress = it }, label = tr("郵箱地址", lang))
+                                                formHints.filter { it.field == "mailAddress" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                                Field(value = mailSubject, onValueChange = { mailSubject = it }, label = tr("主題（可選）", lang))
+                                                Field(value = mailBody, onValueChange = { mailBody = it }, label = tr("正文（可選）", lang), multiLine = true)
+                                            }
+                                            CreateType.SMS -> {
+                                                Field(value = smsNumber, onValueChange = { smsNumber = it }, label = tr("手機號碼", lang))
+                                                formHints.filter { it.field == "smsNumber" }.forEach {
+                                                    ValidationHintLine(it)
+                                                }
+                                                Field(value = smsBody, onValueChange = { smsBody = it }, label = tr("短信內容（可選）", lang), multiLine = true)
+                                            }
+                                            CreateType.LOCATION -> {
+                                                Field(value = latitude, onValueChange = { latitude = it }, label = tr("緯度（例如 31.2304）", lang))
+                                                Field(value = longitude, onValueChange = { longitude = it }, label = tr("經度（例如 121.4737）", lang))
+                                                Field(value = geoQuery, onValueChange = { geoQuery = it }, label = tr("地點名稱（可選）", lang))
+                                                if (locationError != null) {
                                                     Text(
-                                                        if (barcodeFormat == "CODABAR") {
-                                                            tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
-                                                        } else {
-                                                            tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
-                                                        },
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        locationError!!,
+                                                        color = MaterialTheme.colorScheme.error,
                                                         style = MaterialTheme.typography.bodyMedium
                                                     )
                                                 }
-                                                null -> Unit
+                                            }
+                                            CreateType.EVENT -> {
+                                                Field(value = eventTitle, onValueChange = { eventTitle = it }, label = tr("標題", lang))
+                                                FormSwitchRow(
+                                                    label = tr("全天事件", lang),
+                                                    description = tr("只按日期算，不帶具體時間；結束日期就是最後一天", lang),
+                                                    checked = eventAllDay,
+                                                    onCheckedChange = { eventAllDay = it }
+                                                )
+                                                Field(value = eventStart, onValueChange = { eventStart = it }, label = if (eventAllDay) tr("開始日期（2026-12-01 00:00）", lang) else tr("開始時間（2026-12-01 10:00）", lang))
+                                                Field(value = eventEnd, onValueChange = { eventEnd = it }, label = if (eventAllDay) tr("結束日期（可選，不填就是當天一天）", lang) else tr("結束時間（可選，不填按 1 小時算）", lang))
+                                                Field(value = eventLocation, onValueChange = { eventLocation = it }, label = tr("地點（可選）", lang))
+                                                Field(value = eventDescription, onValueChange = { eventDescription = it }, label = tr("備註（可選）", lang), multiLine = true)
+                                                if (eventError != null) {
+                                                    Text(
+                                                        eventError!!,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                }
+                                            }
+                                            CreateType.SECRET -> {
+                                                Field(
+                                                    value = secretText,
+                                                    onValueChange = { secretText = it },
+                                                    label = if (secretFormNoise &&
+                                                        !secretNoiseEncrypt
+                                                    ) {
+                                                        tr("要藏起來的內容", lang)
+                                                    } else {
+                                                        tr("要加密的內容", lang)
+                                                    },
+                                                    multiLine = true
+                                                )
+                                                Row(
+                                                    horizontalArrangement =
+                                                        Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    FilterChip(
+                                                        selected = !secretFormNoise,
+                                                        onClick = {
+                                                            com.tuxunqr.android.util
+                                                                .Feedback.lightTap(context)
+                                                            secretFormNoise = false
+                                                        },
+                                                        label = { Text(tr("普通 QR", lang)) }
+                                                    )
+                                                    FilterChip(
+                                                        selected = secretFormNoise,
+                                                        onClick = {
+                                                            com.tuxunqr.android.util
+                                                                .Feedback.lightTap(context)
+                                                            secretFormNoise = true
+                                                        },
+                                                        label = { Text(tr("噪點碼", lang)) }
+                                                    )
+                                                }
+                                                if (secretFormNoise) {
+                                                    Row(
+                                                        verticalAlignment =
+                                                            Alignment.CenterVertically
+                                                    ) {
+                                                        Switch(
+                                                            checked = secretNoiseEncrypt,
+                                                            onCheckedChange = {
+                                                                com.tuxunqr.android.util
+                                                                    .Feedback.lightTap(context)
+                                                                secretNoiseEncrypt = it
+                                                            },
+                                                            modifier = Modifier.semantics {
+                                                                contentDescription =
+                                                                    tr("加密（需要密碼）", lang)
+                                                            }
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(
+                                                            tr("加密（需要密碼）", lang),
+                                                            style = MaterialTheme.typography
+                                                                .bodyMedium
+                                                        )
+                                                    }
+                                                }
+                                                if (!secretFormNoise || secretNoiseEncrypt) {
+                                                    Field(
+                                                        value = secretPassword,
+                                                        onValueChange = {
+                                                            secretPassword = it
+                                                        },
+                                                        label = tr("密碼", lang)
+                                                    )
+                                                }
+                                                Text(
+                                                    when {
+                                                        !secretFormNoise ->
+                                                            tr("生成的是普通 QR：任何 App ", lang) +
+                                                                tr("都能掃，但看到的只是", lang) +
+                                                                tr("一串密文，只有知道密碼", lang) +
+                                                                tr("的人能解開。密碼和內容", lang) +
+                                                                tr("不會存進草稿或模板。", lang)
+                                                        secretNoiseEncrypt ->
+                                                            tr("噪點碼沒有定位角，整幅是", lang) +
+                                                                tr("噪點樣方塊：別的掃碼 ", lang) +
+                                                                tr("App 認不出這是碼，只有", lang) +
+                                                                tr("本 App 能讀，讀出後一樣", lang) +
+                                                                tr("要輸密碼。噪點碼裝得下", lang) +
+                                                                tr("的內容不多（最多約 ", lang) +
+                                                                tr("244 個英文字節的明文）。", lang)
+                                                        else ->
+                                                            tr("噪點碼不加密只有偽裝、", lang) +
+                                                                tr("沒有真加密：拿到本 ", lang) +
+                                                                tr("App 的人掃了就能直接", lang) +
+                                                                tr("看內容，別拿它當保險箱。", lang)
+                                                    },
+                                                    color = MaterialTheme.colorScheme
+                                                        .onSurfaceVariant,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            }
+                                            CreateType.BARCODE -> {
+                                                BarcodeFormatDropdown(
+                                                    selected = barcodeFormat,
+                                                    onSelect = {
+                                                        barcodeFormat = it
+                                                        // In batch mode the old plan belongs
+                                                        // to the old format — clear it, same
+                                                        // rule as editing the input (v1.0.93).
+                                                        if (batchMode) clearBatchResults()
+                                                    }
+                                                )
+                                                Field(
+                                                    value = barcodeInput,
+                                                    onValueChange = { barcodeInput = it; clearBatchResults() },
+                                                    label = if (batchMode) tr("條碼內容（一行一個）", lang) else tr("條碼內容", lang),
+                                                    multiLine = batchMode
+                                                )
+                                                if (!batchMode) {
+                                                    when (val v = barcodeValidation) {
+                                                        is BarcodeValidation.Error -> Text(
+                                                            v.message,
+                                                            color = MaterialTheme.colorScheme.error,
+                                                            style = MaterialTheme.typography.bodyMedium
+                                                        )
+                                                        is BarcodeValidation.Ok -> if (v.value != barcodeInput.trim()) {
+                                                            Text(
+                                                                if (barcodeFormat == "CODABAR") {
+                                                                    tr("將按 %s 生成（已自動補上起止符或轉大寫）", lang).format(v.value)
+                                                                } else {
+                                                                    tr("將按 %s 生成（已自動補校驗位或轉大寫）", lang).format(v.value)
+                                                                },
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                style = MaterialTheme.typography.bodyMedium
+                                                            )
+                                                        }
+                                                        null -> Unit
+                                                    }
+                                                }
                                             }
                                         }
                                     }
+                                }
                                 }
                             }
                         }
@@ -2232,7 +2258,7 @@ fun CreateScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     val generateInteraction = remember { MutableInteractionSource() }
                     val generateScale = rememberCreateExpressivePressScale(generateInteraction)
                     ExpressiveCreateEnter(9) {
@@ -2270,17 +2296,27 @@ fun CreateScreen(
                             enter = scaleIn(initialScale = 0.85f) + fadeIn()
                         ) {
                             Column {
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(16.dp))
                                 if (generatedFormat == "QR_CODE") {
-                                    QrAppearanceOptions(
-                                        fgChoice = fgChoice,
-                                        onFgChoice = { fgChoice = it },
-                                        ecChoice = ecChoice,
-                                        onEcChoice = { ecChoice = it },
-                                        centerIcon = centerIcon,
-                                        onCenterIcon = { centerIcon = it },
-                                        expressive = true
-                                    )
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.extraLarge,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                        )
+                                    ) {
+                                        Column(modifier = Modifier.padding(16.dp)) {
+                                            QrAppearanceOptions(
+                                                fgChoice = fgChoice,
+                                                onFgChoice = { fgChoice = it },
+                                                ecChoice = ecChoice,
+                                                onEcChoice = { ecChoice = it },
+                                                centerIcon = centerIcon,
+                                                onCenterIcon = { centerIcon = it },
+                                                expressive = true
+                                            )
+                                        }
+                                    }
                                     Spacer(Modifier.height(16.dp))
                                 }
                                 ZoomableCodeCard(
@@ -2289,15 +2325,27 @@ fun CreateScreen(
                                         .isOneDimensional(generatedFormat)
                                 )
                                 Spacer(Modifier.height(16.dp))
-                                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
-                                if (com.tuxunqr.android.qr.ImageSizeLogic
-                                        .isOneDimensional(generatedFormat)
-                                ) {
-                                    Spacer(Modifier.height(12.dp))
-                                    BarcodeHeightRow(
-                                        tier = barcodeHeight,
-                                        onSelect = { barcodeHeight = it }, expressive = true
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                                     )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
+                                        if (com.tuxunqr.android.qr.ImageSizeLogic
+                                                .isOneDimensional(generatedFormat)
+                                        ) {
+                                            BarcodeHeightRow(
+                                                tier = barcodeHeight,
+                                                onSelect = { barcodeHeight = it }, expressive = true
+                                            )
+                                        }
+                                    }
                                 }
                                 Spacer(Modifier.height(12.dp))
                                 OutlinedTextField(
@@ -2424,21 +2472,31 @@ fun CreateScreen(
                                 }
                             }
                             Column {
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(16.dp))
                                 Text(
                                     tr("生成了 %s 個", lang).format(okCount) +
                                         if (okCount < planned.size) tr("，%s 行沒生成", lang).format(planned.size - okCount) else "",
                                     style = MaterialTheme.typography.titleMediumEmphasized
                                 )
                                 Spacer(Modifier.height(12.dp))
-                                SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
-                                if (com.tuxunqr.android.qr.ImageSizeLogic.isOneDimensional(resultFormat)) {
-                                    Column {
-                                        Spacer(Modifier.height(12.dp))
-                                        BarcodeHeightRow(
-                                            tier = barcodeHeight,
-                                            onSelect = { barcodeHeight = it }, expressive = true
-                                        )
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        SaveSizeRow(saveSize = saveSize, onSelect = { saveSize = it }, expressive = true)
+                                        if (com.tuxunqr.android.qr.ImageSizeLogic.isOneDimensional(resultFormat)) {
+                                            BarcodeHeightRow(
+                                                tier = barcodeHeight,
+                                                onSelect = { barcodeHeight = it }, expressive = true
+                                            )
+                                        }
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -2559,7 +2617,7 @@ fun CreateScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
 
                 BoxWithConstraints(
