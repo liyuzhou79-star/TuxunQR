@@ -27,8 +27,8 @@ import org.junit.Test
  * .280 and .281 nails stay at their published numbers — a roll
  * must never rewrite an old entry's own words.
  *
- * Layout round (.319): the translation table size is guarded
- * by >= (1381 here) — the >= guard rolls with each version.
+ * Layout round (.320): the translation table size is guarded
+ * by >= (1385 here) — the >= guard rolls with each version.
  */
 class M3EPermissionIntroPageTest {
 
@@ -37,15 +37,15 @@ class M3EPermissionIntroPageTest {
 
     @Test
     fun changelog282Continuous() {
-        assertEquals(320, Changelog.ENTRIES.size)
-        assertEquals("1.0.319", Changelog.ENTRIES.first().version)
+        assertEquals(321, Changelog.ENTRIES.size)
+        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.319, no gaps.
+        // v1.0.0 through v1.0.320, no gaps.
         assertEquals(
-            (0..319).map { "1.0.$it" }.toSet(),
+            (0..320).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.318", Changelog.previous().first().version)
+        assertEquals("1.0.319", Changelog.previous().first().version)
     }
 
     @Test
@@ -53,8 +53,8 @@ class M3EPermissionIntroPageTest {
         // 1229 (v1.0.281) + 4 new v1.0.282 keys: the four new
         // changelog lines. The "M3E" section title and the
         // signature line are reused keys, so they add nothing.
-        // Layout round (.319): >= guard (1381), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1381)
+        // Layout round (.320): >= guard (1385), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1385)
     }
 
     @Test

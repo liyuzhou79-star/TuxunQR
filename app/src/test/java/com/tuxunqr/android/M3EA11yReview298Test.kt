@@ -25,7 +25,7 @@ import org.junit.Test
  * 117 entrance blocks and 21 collapse-proof helpers) live in
  * hidden/i18n298_audit.py and hidden/sweep298.py.
  *
- * Layout round (.319): >= guard (1381), non-closing version.
+ * Layout round (.320): >= guard (1385), non-closing version.
  */
 class M3EA11yReview298Test {
 
@@ -37,16 +37,16 @@ class M3EA11yReview298Test {
 
     @Test
     fun changelog299Continuous() {
-        assertEquals(320, Changelog.ENTRIES.size)
-        assertEquals("1.0.319", Changelog.ENTRIES.first().version)
+        assertEquals(321, Changelog.ENTRIES.size)
+        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.319, no gaps.
+        // v1.0.0 through v1.0.320, no gaps.
         assertEquals(
-            (0..319).map { "1.0.$it" }.toSet(),
+            (0..320).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.318", Changelog.previous().first().version)
-        assertEquals(319, Changelog.previous().size)
+        assertEquals("1.0.319", Changelog.previous().first().version)
+        assertEquals(320, Changelog.previous().size)
     }
 
     @Test
@@ -54,8 +54,8 @@ class M3EA11yReview298Test {
         // 1293 (v1.0.297) + 4 new v1.0.298 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.319): >= guard (1381), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1381)
+        // Layout round (.320): >= guard (1385), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1385)
     }
 
     @Test

@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,24 @@ import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.Faq
 import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.settingsGroupBottomShape
+import com.tuxunqr.android.ui.components.settingsGroupTopShape
+
+/**
+ * FAQ groups, layout layer only (v1.0.320): the 16 questions fall
+ * into the same four groups as the feature guide's own taxonomy
+ * （掃描／製作／歷史／其他）, so the group titles reuse those four
+ * table keys and no new key is spent. Indices are 0-based into
+ * [Faq.ENTRIES], ascending inside each group; Faq.kt itself is
+ * untouched and the classic page still renders the table order.
+ * Group order matches the guide page: 掃描 → 製作 → 歷史 → 其他.
+ */
+private val faqGroups: List<Pair<String, List<Int>>> = listOf(
+    "掃描" to listOf(0, 3, 4, 5, 6, 8, 12),
+    "製作" to listOf(9, 10, 11),
+    "歷史" to listOf(1, 7, 13),
+    "其他" to listOf(2, 14, 15)
+)
 
 /**
  * 常見問題: fully offline Q&A. Each entry is a collapsible card
@@ -103,8 +122,8 @@ fun FaqScreen(
      * MaterialExpressiveTheme with the expressive motion scheme,
      * emphasised question titles and extra-large card shapes, with
      * a staggered entrance (one block for the intro line, one
-     * block for the whole list of cards, not one per card, so the
-     * entrance never fights a card's own expand/collapse). The
+     * block per group, not one per card, so the entrance never
+     * fights a card's own expand/collapse). The
      * colour scheme is the app's own current four-theme palette,
      * passed straight through. This page has no Button /
      * TextButton at all (each card header is a clickable Row), so
@@ -134,18 +153,33 @@ fun FaqScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    ExpressiveFaqEnter(1) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Faq.ENTRIES.forEach { entry ->
-                                FaqCard(
-                                    question = tr(entry.question, lang),
-                                    answer = tr(entry.answer, lang),
-                                    stateKey = entry.question,
-                                    expressive = true
+                    faqGroups.forEachIndexed { groupIndex, (titleKey, indices) ->
+                        ExpressiveFaqEnter(groupIndex + 1) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    tr(titleKey, lang),
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
+                                indices.forEachIndexed { index, entryIndex ->
+                                    val entry = Faq.ENTRIES[entryIndex]
+                                    val cardShape = when {
+                                        indices.size == 1 -> MaterialTheme.shapes.extraLarge
+                                        index == 0 -> settingsGroupTopShape()
+                                        index == indices.lastIndex -> settingsGroupBottomShape()
+                                        else -> MaterialTheme.shapes.small
+                                    }
+                                    FaqCard(
+                                        question = tr(entry.question, lang),
+                                        answer = tr(entry.answer, lang),
+                                        stateKey = entry.question,
+                                        expressive = true,
+                                        shape = cardShape
+                                    )
+                                }
                             }
                         }
                     }
@@ -199,7 +233,8 @@ private fun FaqCard(
     question: String,
     answer: String,
     stateKey: String,
-    expressive: Boolean = false
+    expressive: Boolean = false,
+    shape: Shape? = null
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -211,7 +246,7 @@ private fun FaqCard(
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = if (expressive) MaterialTheme.shapes.extraLarge
+        shape = shape ?: if (expressive) MaterialTheme.shapes.extraLarge
         else MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow

@@ -37,12 +37,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.tuxunqr.android.data.FeatureGuide
 import com.tuxunqr.android.data.GuideEntry
 import com.tuxunqr.android.data.UiStyle
 import com.tuxunqr.android.ui.components.BackTopBar
+import com.tuxunqr.android.ui.components.settingsGroupBottomShape
+import com.tuxunqr.android.ui.components.settingsGroupTopShape
 
 /** One icon per guide group, in [FeatureGuide.GROUPS] order. */
 private fun groupIcon(index: Int): ImageVector = when (index) {
@@ -143,19 +146,25 @@ fun FeatureGuideScreen(
                     }
                     FeatureGuide.GROUPS.forEachIndexed { index, group ->
                         ExpressiveGuideEnter(index + 1) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Spacer(Modifier.height(4.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     tr(group.title, lang),
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                group.entries.forEach { entry ->
+                                group.entries.forEachIndexed { entryIndex, entry ->
+                                    val cardShape = when {
+                                        group.entries.size == 1 -> MaterialTheme.shapes.extraLarge
+                                        entryIndex == 0 -> settingsGroupTopShape()
+                                        entryIndex == group.entries.lastIndex -> settingsGroupBottomShape()
+                                        else -> MaterialTheme.shapes.small
+                                    }
                                     GuideEntryCard(
                                         entry = entry,
                                         icon = groupIcon(index),
                                         onTarget = onTarget,
-                                        expressive = true
+                                        expressive = true,
+                                        shape = cardShape
                                     )
                                 }
                             }
@@ -208,7 +217,8 @@ private fun GuideEntryCard(
     entry: GuideEntry,
     icon: ImageVector,
     onTarget: (String) -> Unit,
-    expressive: Boolean = false
+    expressive: Boolean = false,
+    shape: Shape? = null
 ) {
     val lang = LocalAppLanguage.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -246,14 +256,14 @@ private fun GuideEntryCard(
                 onTarget(target)
             },
             modifier = Modifier.fillMaxWidth(),
-            shape = if (expressive) MaterialTheme.shapes.extraLarge
+            shape = shape ?: if (expressive) MaterialTheme.shapes.extraLarge
             else MaterialTheme.shapes.large,
             colors = colors
         ) { content() }
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = if (expressive) MaterialTheme.shapes.extraLarge
+            shape = shape ?: if (expressive) MaterialTheme.shapes.extraLarge
             else MaterialTheme.shapes.large,
             colors = colors
         ) { content() }

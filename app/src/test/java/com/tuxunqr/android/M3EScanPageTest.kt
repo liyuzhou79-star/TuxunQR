@@ -31,15 +31,15 @@ class M3EScanPageTest {
 
     @Test
     fun changelog268Continuous() {
-        assertEquals(320, Changelog.ENTRIES.size)
-        assertEquals("1.0.319", Changelog.ENTRIES.first().version)
+        assertEquals(321, Changelog.ENTRIES.size)
+        assertEquals("1.0.320", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.319, no gaps.
+        // v1.0.0 through v1.0.320, no gaps.
         assertEquals(
-            (0..319).map { "1.0.$it" }.toSet(),
+            (0..320).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.318", Changelog.previous().first().version)
+        assertEquals("1.0.319", Changelog.previous().first().version)
     }
 
     @Test
@@ -50,7 +50,7 @@ class M3EScanPageTest {
         // Rolled in v1.0.267: 1169 + 4 new scan-page changelog
         // lines = 1173. Third batch (.271): >= guard (1189) at the
         // time; closed in .272 with an exact equality (1193).
-        assertTrue(AppStrings.TABLE.size >= 1381)
+        assertTrue(AppStrings.TABLE.size >= 1385)
     }
 
     @Test
