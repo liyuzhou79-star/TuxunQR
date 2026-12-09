@@ -30,12 +30,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -704,20 +707,29 @@ fun AboutScreen(
     }
 
     /**
-     * New about page (v1.0.273, Material 3 Expressive 1.5.0):
-     * the same order and content the user fixed — the header,
-     * the FAQ entry, the current version's card on top, the
-     * older versions below, and the licence note — redrawn
-     * under MaterialExpressiveTheme with the expressive motion
-     * scheme, emphasised titles, extra-large card shapes and a
-     * staggered entrance. The colour scheme is the app's own
-     * current four-theme palette, passed straight through.
-     * This page has no Button / TextButton at all (the FAQ
-     * entry is a Card onClick, the card headers are clickable
-     * rows), so there is no shapes() call to make.
+     * New about page (v1.0.273, Material 3 Expressive 1.5.0;
+     * layout beautified v1.0.324): the header now sits in a
+     * big rounded hero card (icon + app name + version), the
+     * FAQ entry follows, then a new "About" group of three
+     * rows (view source / open source licences / get updates,
+     * each opening the browser), then the current version's
+     * card on top, the older versions below, and the licence
+     * note — redrawn under MaterialExpressiveTheme with the
+     * expressive motion scheme, emphasised titles, extra-large
+     * card shapes and a staggered entrance. The colour scheme
+     * is the app's own current four-theme palette, passed
+     * straight through. This page has no Button / TextButton
+     * at all (the rows are Cards onClick, the card headers
+     * are clickable rows), so there is no shapes() call to
+     * make. The "Debug" log group from the user's 2026-12-05
+     * About-page spec is NOT built here: the app has no log
+     * system at all (no log page, no save-log switch, no
+     * export-log), so that group needs a log system first —
+     * recorded as observation ㉙, awaiting his word.
      */
     @Composable
     fun ExpressiveAboutLayout() {
+        val context = androidx.compose.ui.platform.LocalContext.current
         MaterialExpressiveTheme(
             colorScheme = MaterialTheme.colorScheme,
             motionScheme = MotionScheme.expressive()
@@ -728,31 +740,40 @@ fun AboutScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        .padding(16.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ExpressiveAboutEnter(0) {
-                        Column(
-                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
                         ) {
-                            AppIconImage(80.dp)
-                            Spacer(Modifier.height(12.dp))
-                            Text("TuxunQR", style = MaterialTheme.typography.headlineMediumEmphasized)
-                            Text(
-                                "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                            ) {
+                                AppIconImage(80.dp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("TuxunQR", style = MaterialTheme.typography.headlineMediumEmphasized)
+                                Text(
+                                    "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    tr("免費開源的 QR 碼與條碼掃描器，本地識別、無廣告、無追蹤。", lang),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
                     ExpressiveAboutEnter(1) {
                         MoreEntry(
                             Icons.Filled.HelpOutline,
@@ -762,16 +783,57 @@ fun AboutScreen(
                             expressive = true
                         )
                     }
-                    Spacer(Modifier.height(24.dp))
                     ExpressiveAboutEnter(2) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MoreEntry(
+                                Icons.Filled.Code,
+                                tr("查看原始碼", lang),
+                                "github.com/liyuzhou79-star/TuxunQR",
+                                onClick = {
+                                    com.tuxunqr.android.util.Actions.openUrl(
+                                        context,
+                                        "https://github.com/liyuzhou79-star/TuxunQR"
+                                    )
+                                },
+                                expressive = true,
+                                shape = settingsGroupTopShape()
+                            )
+                            MoreEntry(
+                                Icons.Filled.Description,
+                                tr("開放原始碼許可", lang),
+                                "GPLv3",
+                                onClick = {
+                                    com.tuxunqr.android.util.Actions.openUrl(
+                                        context,
+                                        "https://github.com/liyuzhou79-star/TuxunQR/blob/main/LICENSE"
+                                    )
+                                },
+                                expressive = true,
+                                shape = MaterialTheme.shapes.small
+                            )
+                            MoreEntry(
+                                Icons.Filled.SystemUpdate,
+                                tr("取得更新", lang),
+                                "GitHub Releases",
+                                onClick = {
+                                    com.tuxunqr.android.util.Actions.openUrl(
+                                        context,
+                                        "https://github.com/liyuzhou79-star/TuxunQR/releases"
+                                    )
+                                },
+                                expressive = true,
+                                shape = settingsGroupBottomShape()
+                            )
+                        }
+                    }
+                    ExpressiveAboutEnter(3) {
                         ChangelogVersionCard(
                             entry = com.tuxunqr.android.data.Changelog.current(),
                             heading = tr("更新記錄 · v%s", lang).format(BuildConfig.VERSION_NAME),
                             expressive = true
                         )
                     }
-                    Spacer(Modifier.height(24.dp))
-                    ExpressiveAboutEnter(3) {
+                    ExpressiveAboutEnter(4) {
                         Text(
                             tr("以前的版本", lang),
                             style = MaterialTheme.typography.titleMediumEmphasized,
@@ -779,8 +841,7 @@ fun AboutScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    ExpressiveAboutEnter(4) {
+                    ExpressiveAboutEnter(5) {
                         Column {
                             com.tuxunqr.android.data.Changelog.previous().forEach { older ->
                                 ChangelogVersionCard(
@@ -792,8 +853,7 @@ fun AboutScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    ExpressiveAboutEnter(5) {
+                    ExpressiveAboutEnter(6) {
                         Column(
                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                         ) {

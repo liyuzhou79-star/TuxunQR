@@ -48,15 +48,15 @@ class Batch81ClipboardShareTest {
 
     @Test
     fun changelog246Continuous() {
-        assertEquals(324, Changelog.ENTRIES.size)
-        assertEquals("1.0.323", Changelog.ENTRIES.first().version)
+        assertEquals(325, Changelog.ENTRIES.size)
+        assertEquals("1.0.324", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.323, no gaps.
+        // v1.0.0 through v1.0.324, no gaps.
         assertEquals(
-            (0..323).map { "1.0.$it" }.toSet(),
+            (0..324).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.322", Changelog.previous().first().version)
+        assertEquals("1.0.323", Changelog.previous().first().version)
     }
 
     @Test
@@ -64,7 +64,7 @@ class Batch81ClipboardShareTest {
         // 1075 (v1.0.244) + 4 new v1.0.245 changelog lines. The
         // section title "審計" is reused, as is the signature
         // line, so neither adds a key.
-        assertTrue(AppStrings.TABLE.size >= 1397)
+        assertTrue(AppStrings.TABLE.size >= 1404)
     }
 
     @Test
