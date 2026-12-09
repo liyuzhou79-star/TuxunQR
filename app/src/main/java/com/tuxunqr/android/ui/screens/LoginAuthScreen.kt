@@ -476,7 +476,7 @@ fun LoginAuthScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 56.dp)
+                                        .heightIn(min = 56.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -488,7 +488,7 @@ fun LoginAuthScreen(
                                     onClick = copyAction,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 56.dp)
+                                        .heightIn(min = 56.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -501,7 +501,7 @@ fun LoginAuthScreen(
                                     onClick = copyAction,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 56.dp)
+                                        .heightIn(min = 56.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -597,7 +597,7 @@ fun LoginAuthScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = 56.dp),
                             shapes = ButtonDefaults.shapes()
                         ) {
                             Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
