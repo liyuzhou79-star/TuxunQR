@@ -31,15 +31,15 @@ class M3EResultPageTest {
 
     @Test
     fun changelog269Continuous() {
-        assertEquals(325, Changelog.ENTRIES.size)
-        assertEquals("1.0.324", Changelog.ENTRIES.first().version)
+        assertEquals(326, Changelog.ENTRIES.size)
+        assertEquals("1.0.325", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.324, no gaps.
+        // v1.0.0 through v1.0.325, no gaps.
         assertEquals(
-            (0..324).map { "1.0.$it" }.toSet(),
+            (0..325).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.323", Changelog.previous().first().version)
+        assertEquals("1.0.324", Changelog.previous().first().version)
     }
 
     @Test
@@ -49,7 +49,7 @@ class M3EResultPageTest {
         // signature line are reused keys, so they add nothing.
         // Third batch (.271): the table size is pinned with a
         // >= guard (1189), exact number only in .272.
-        assertTrue(AppStrings.TABLE.size >= 1404)
+        assertTrue(AppStrings.TABLE.size >= 1408)
     }
 
     @Test

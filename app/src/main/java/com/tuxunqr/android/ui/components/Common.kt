@@ -429,7 +429,8 @@ fun NoteSection(
                         "${com.tuxunqr.android.data.NoteLogic.normalize(draft).length}" +
                             " / ${com.tuxunqr.android.data.NoteLogic.MAX_CHARS}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.End)
                     )
                 }
             },

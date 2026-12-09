@@ -1901,7 +1901,7 @@ fun HistoryScreen(
                 AlertDialog(
                     onDismissRequest = { exportChoice = false },
                     shape = MaterialTheme.shapes.extraLarge,
-                    title = { Text(tr("導出歷史記錄", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
+                    title = { Text(tr("導出歷史記錄", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                     text = {
                         // Accessibility (v1.0.243): the three scope rows
                         // below are one radio group — mark it so TalkBack
@@ -1965,7 +1965,7 @@ fun HistoryScreen(
                 AlertDialog(
                     onDismissRequest = { confirmClear = false },
                     shape = MaterialTheme.shapes.extraLarge,
-                    title = { Text(tr("清空全部記錄？", lang), style = MaterialTheme.typography.titleMediumEmphasized) },
+                    title = { Text(tr("清空全部記錄？", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                     text = { Text(tr("掃描和製作的歷史都會刪掉，刪了就找不回來了。", lang)) },
                     confirmButton = {
                         Button(

@@ -2047,10 +2047,16 @@ fun ResultScreen(
                         shape = MaterialTheme.shapes.extraLarge,
                         title = { Text(tr("打開這個網址？", lang), style = MaterialTheme.typography.titleLargeEmphasized) },
                         text = {
-                            Text(
-                                "$host\n\n" +
+                            Column {
+                                Text(
+                                    host,
+                                    style = MaterialTheme.typography.bodyLargeEmphasized
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
                                     tr("這是未加密連接（http），內容在傳輸途中可能被別人看到。", lang)
-                            )
+                                )
+                            }
                         },
                         confirmButton = {
                             androidx.compose.material3.TextButton(
