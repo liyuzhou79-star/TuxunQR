@@ -35,7 +35,7 @@ import org.junit.Test
  * layouts, the copy wording, the collapse-proof enters) live in
  * hidden/sweep304.py and hidden/i18n304_audit.py.
  *
- * Layout round (.322): >= guard (1393), non-closing version.
+ * Layout round (.323): >= guard (1397), non-closing version.
  */
 class M3EPaymentMedical304Test {
 
@@ -47,16 +47,16 @@ class M3EPaymentMedical304Test {
 
     @Test
     fun changelog305Continuous() {
-        assertEquals(323, Changelog.ENTRIES.size)
-        assertEquals("1.0.322", Changelog.ENTRIES.first().version)
+        assertEquals(324, Changelog.ENTRIES.size)
+        assertEquals("1.0.323", Changelog.ENTRIES.first().version)
         assertEquals("1.0.0", Changelog.ENTRIES.last().version)
-        // v1.0.0 through v1.0.322, no gaps.
+        // v1.0.0 through v1.0.323, no gaps.
         assertEquals(
-            (0..322).map { "1.0.$it" }.toSet(),
+            (0..323).map { "1.0.$it" }.toSet(),
             Changelog.ENTRIES.map { it.version }.toSet()
         )
-        assertEquals("1.0.321", Changelog.previous().first().version)
-        assertEquals(322, Changelog.previous().size)
+        assertEquals("1.0.322", Changelog.previous().first().version)
+        assertEquals(323, Changelog.previous().size)
     }
 
     @Test
@@ -64,8 +64,8 @@ class M3EPaymentMedical304Test {
         // 1317 (v1.0.303) + 4 new v1.0.304 changelog lines: the
         // section title "審計" is reused; the four lines are new.
         // Only the signature line is reused, so it adds nothing.
-        // Layout round (.322): >= guard (1393), non-closing version.
-        assertTrue(AppStrings.TABLE.size >= 1393)
+        // Layout round (.323): >= guard (1397), non-closing version.
+        assertTrue(AppStrings.TABLE.size >= 1397)
     }
 
     @Test

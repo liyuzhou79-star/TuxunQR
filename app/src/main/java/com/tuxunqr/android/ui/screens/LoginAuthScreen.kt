@@ -343,7 +343,7 @@ fun LoginAuthScreen(
      * MaterialExpressiveTheme with the expressive motion scheme,
      * emphasised titles, extra-large card shapes and buttons on
      * ButtonDefaults.shapes(), with a staggered entrance across
-     * seven blocks. The colour scheme is the app's own current
+     * six blocks. The colour scheme is the app's own current
      * four-theme palette, passed straight through. The nine-platform
      * table and the package map (LoginAuthLogic) are untouched; the
      * "open the app" button still only launches the platform's own
@@ -372,7 +372,7 @@ fun LoginAuthScreen(
                     ExpressiveLoginEnter(0) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 tr("這是%s的登錄授權碼", lang).format(platformName),
@@ -385,55 +385,67 @@ fun LoginAuthScreen(
                             )
                         }
                     }
+                    // The two explainer cards are one group
+                    // (v1.0.323): "why it cannot be done" then
+                    // "what to do" — a two-step explanation, so
+                    // they join with a 4dp seam and positional
+                    // corners (same grouping language as the
+                    // settings rows in .317 and the FAQ groups
+                    // in .320), instead of two separate cards
+                    // at 12dp. Card colours, padding and text
+                    // ranks are untouched.
                     ExpressiveLoginEnter(1) {
-                        Card(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.extraLarge
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(
-                                    tr("為什麼辦不了", lang),
-                                    style = MaterialTheme.typography.titleMediumEmphasized
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
-                                        tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
-                                        tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
-                                        tr("別的 App 拿不到它，也變不出一張來，", lang) +
-                                        tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
-                                        tr("這不是碼壞了，是規矩就這樣。", lang),
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = com.tuxunqr.android.ui.components.settingsGroupTopShape()
+                            ) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(
+                                        tr("為什麼辦不了", lang),
+                                        style = MaterialTheme.typography.titleMediumEmphasized
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        tr("打個比方：這個碼是一張一次性的門票。掃門票只能走到門口，", lang) +
+                                            tr("最後點「確認登錄」那一下，還要刷你的身份證——", lang) +
+                                            tr("你的身份證只存在%s的 App 裡面。", lang).format(platformName) +
+                                            tr("別的 App 拿不到它，也變不出一張來，", lang) +
+                                            tr("所以不管用哪個 App 掃，都會卡在最後這一步。", lang) +
+                                            tr("這不是碼壞了，是規矩就這樣。", lang),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = com.tuxunqr.android.ui.components.settingsGroupBottomShape()
+                            ) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(
+                                        tr("該怎麼辦", lang),
+                                        style = MaterialTheme.typography.titleMediumEmphasized
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
+                                            tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                     ExpressiveLoginEnter(2) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.extraLarge
-                        ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(
-                                    tr("該怎麼辦", lang),
-                                    style = MaterialTheme.typography.titleMediumEmphasized
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    tr("打開%s，用它裡面的掃一掃，", lang).format(platformName) +
-                                        tr("對著原來的碼、用攝像頭掃一次，就能確認登錄。", lang),
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    tr("這類碼一般只管用很短時間，截圖存久了會作廢；要掃就趁早。", lang),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                    ExpressiveLoginEnter(3) {
                         RawContentCard(raw = content.raw, expressive = true)
                     }
                     val copyAction: () -> Unit = {
@@ -445,10 +457,10 @@ fun LoginAuthScreen(
                         )
                         scope.launch { snackbar.showSnackbar(tr("已複製", lang)) }
                     }
-                    ExpressiveLoginEnter(4) {
+                    ExpressiveLoginEnter(3) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (appInstalled && appPackage != null) {
                                 Button(
@@ -465,7 +477,6 @@ fun LoginAuthScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
-                                        .padding(vertical = 4.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -478,7 +489,6 @@ fun LoginAuthScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
-                                        .padding(vertical = 4.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -492,7 +502,6 @@ fun LoginAuthScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
-                                        .padding(vertical = 4.dp),
                                     shapes = ButtonDefaults.shapes()
                                 ) {
                                     Text(
@@ -517,7 +526,7 @@ fun LoginAuthScreen(
                     // With the gate outside, no record means no block
                     // at all — exactly like the classic layout.
                     if (pinned != null || note != null) {
-                        ExpressiveLoginEnter(5) {
+                        ExpressiveLoginEnter(4) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.extraLarge,
@@ -580,7 +589,7 @@ fun LoginAuthScreen(
                             }
                         }
                     }
-                    ExpressiveLoginEnter(6) {
+                    ExpressiveLoginEnter(5) {
                         OutlinedButton(
                             onClick = {
                                 Feedback.lightTap(context)
@@ -589,13 +598,12 @@ fun LoginAuthScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
-                                .padding(vertical = 4.dp),
                             shapes = ButtonDefaults.shapes()
                         ) {
                             Text(tr("返回掃描", lang), style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -617,7 +625,7 @@ fun LoginAuthScreen(
  * and folded to zero height after a state change on the user's
  * phone (.275 fix); this helper lays the content out at full
  * size always and only animates drawing, so it can never fold.
- * Blocks with several direct children (0: two title lines, 4:
+ * Blocks with several direct children (0: two title lines, 3:
  * the open/copy button if/else) wrap them in one Column first:
  * a Box stacks multiple children one on top of the other, so
  * unwrapped children would all pile at the top-left (.277 FAQ
